@@ -39,9 +39,8 @@ import { ThemeDialog } from './ThemeDialog';
 import { IdentityTab } from './tabs/IdentityTab';
 import { PresentationScreenCard } from './tabs/PresentationScreenCard';
 import { useModules } from '../../../hooks/useModules';
-import { ColorsTab, FineColorsCard } from './tabs/ColorsTab';
+import { ColorsTab } from './tabs/ColorsTab';
 import { OwnerBrandChecklist } from './OwnerBrandChecklist';
-import { SystemBarsCard } from './tabs/SystemBarsCard';
 import { BackgroundsTab } from './tabs/BackgroundsTab';
 import { FontsTab } from './tabs/FontsTab';
 import { StyleTab } from './tabs/StyleTab';
@@ -311,14 +310,9 @@ export function ThemeEditorShell({ tenant, active = true }: { tenant: Tenant; ac
               </div>
               {tab === 'identity' && <div className="space-y-4"><IdentityTab />{presentationEnabled && <PresentationScreenCard />}</div>}
               {tab === 'colors' && (
-                <div className="space-y-4">
-                  <ColorsTab />
-                  <SystemBarsCard />
-                  {activeRole === 'OWNER' && <button type="button" className="theme-secondary" onClick={() => setReviewedBars(barsKey)}>
-                    {reviewedBars === barsKey ? 'Cores das barras revisadas' : 'Confirmar revisão das barras'}
-                  </button>}
-                  <FineColorsCard />
-                </div>
+                <ColorsTab afterBars={activeRole === 'OWNER' && <button type="button" className="theme-secondary" onClick={() => setReviewedBars(barsKey)}>
+                  {reviewedBars === barsKey ? 'Cores das barras revisadas' : 'Confirmar revisão das barras'}
+                </button>} />
               )}
               {tab === 'backgrounds' && <BackgroundsTab />}
               {tab === 'fonts' && <FontsTab />}
