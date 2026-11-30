@@ -30,6 +30,16 @@ describe('logo definitiva', () => {
     expect(isDraftLogoConfirmed(t(B, B), t(A))).toBe(true);
   });
 
+  it('preserva confirmação pública em saves sem troca de logo, mesmo com meta do modelo vazia ou antiga', () => {
+    expect(logoConfirmedUrlToSave(t(A, ''), t(A))).toBe(A);
+    expect(logoConfirmedUrlToSave(t(A, B), t(A))).toBe(A);
+    expect(logoConfirmedUrlToSave(t(A, ''), t(A, A))).toBe(A);
+    expect(logoConfirmedUrlToSave(t(B, ''), t(A))).toBe(A);
+    expect(isDraftLogoConfirmed(t(B, ''), t(A))).toBe(false);
+    expect(isLogoConfirmed(t(B, A))).toBe(false);
+    expect(logoConfirmedUrlToSave(t(A, ''), t(A, ''))).toBe('');
+  });
+
   it('aviso de troca só quando havia logo confirmada e ela mudou', () => {
     expect(logoChangedAfterConfirmation(t(B), t(A))).toBe(true);
     expect(logoChangedAfterConfirmation(t(B), t(A, A))).toBe(true);
