@@ -1,3 +1,4 @@
+import { RADIAL_POSITIONS } from '../../types/theme';
 import { systemBarsFromTokens } from '../pwa/systemBars';
 /**
  * Motor Central de Design do App (DeliveryChannel)
@@ -247,7 +248,8 @@ export function formatCssBackground(bg: BackgroundStyleConfig): string {
 
     case 'gradient-radial': {
       const colors = resolveGradientColors(bg);
-      return `radial-gradient(circle at center, ${colors.join(', ')})`;
+      const position = bg.radialPosition && RADIAL_POSITIONS.includes(bg.radialPosition) ? bg.radialPosition : 'center';
+      return `radial-gradient(circle at ${position}, ${colors.join(', ')})`;
     }
 
     case 'image': {
