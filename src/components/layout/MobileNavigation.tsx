@@ -25,7 +25,6 @@ export const MobileNavigation: React.FC<MobileNavigationProps> = ({
   cartCount = 0,
   profileBadge = 0,
   ordersBadge = false,
-  primaryColor = '#15803d',
   theme,
 }) => {
   if (type === 'driver') {
@@ -106,11 +105,11 @@ export const MobileNavigation: React.FC<MobileNavigationProps> = ({
             aria-current={isActive ? 'page' : undefined}
             className="flex flex-col items-center gap-0.5 py-1 text-[10px] sm:text-[11px] font-semibold transition-all cursor-pointer active:scale-95"
             style={{
-              color: readablePaletteInkFor(tokens, background, isActive ? (theme ? tokens.palette.buttonBg : primaryColor) : tokens.palette.textSecondary),
+              color: readablePaletteInkFor(tokens, background, tokens.palette.iconColor),
             }}
           >
             {tab.icon}
-            <span className={isActive ? 'font-bold' : ''}>{tab.label}</span>
+            <span className={isActive ? 'font-extrabold underline underline-offset-2' : ''}>{tab.label}</span>
           </button>
         );
       })}

@@ -1,9 +1,8 @@
 import type { ThemeTokens } from '../../types/theme';
-import { normalizeBarColor, systemBarsFromTokens } from '../pwa/systemBars';
+import { normalizeBarColor } from '../pwa/systemBars';
+import { DEFAULT_PALETTE } from './themeEngine';
 
-/** Legacy themes retain their published color; normalized themes store it independently. */
+/** Fundo interno das abas, independente do cabeçalho e das barras Android. */
 export function appTabBarColor(tokens: ThemeTokens): string {
-  const color = tokens.meta?.appTabBarColor;
-  if (color === undefined) return systemBarsFromTokens(tokens).nav;
-  return normalizeBarColor(color) || systemBarsFromTokens({ palette: tokens.palette }).nav;
+  return normalizeBarColor(tokens.meta?.appTabBarColor) || normalizeBarColor(tokens.palette.bgMenu) || DEFAULT_PALETTE.bgMenu;
 }

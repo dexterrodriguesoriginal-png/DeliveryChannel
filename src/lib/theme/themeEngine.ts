@@ -1,5 +1,4 @@
 import { RADIAL_POSITIONS } from '../../types/theme';
-import { systemBarsFromTokens } from '../pwa/systemBars';
 /**
  * Motor Central de Design do App (DeliveryChannel)
  * Matemática de contraste WCAG AA, serialização de tokens, CSS Custom Properties e conversão bi-direcional.
@@ -720,9 +719,7 @@ export function themeToTokens(theme?: Partial<TenantTheme> | null): ThemeTokens 
       // Snapshot the old effective tab color once, before either bar can be edited.
       meta: {
         ...theme.tokens.meta,
-        appTabBarColor: theme.tokens.meta?.appTabBarColor === undefined
-          ? systemBarsFromTokens({ palette: mergedPalette, meta: theme.tokens.meta }).nav
-          : theme.tokens.meta.appTabBarColor,
+        appTabBarColor: theme.tokens.meta?.appTabBarColor ?? null,
       },
     };
   }

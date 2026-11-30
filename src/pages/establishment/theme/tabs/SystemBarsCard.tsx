@@ -15,9 +15,9 @@ const FIELDS: { key: Which; label: string; hint: string; testId: string }[] = [
   { key: 'navBarColor', label: 'Cor da barra de navegação', hint: 'Barra de baixo do Android (voltar, início, recentes).', testId: 'bar-nav' },
 ];
 
-/** Cores das barras do sistema do app instalado. Padrão: cor do cabeçalho do tema. */
+/** Barra interna independente; apenas as barras Android seguem o cabeçalho por padrão. */
 export function SystemBarsCard() {
-  const { draftTokens, updateSystemBars, updateAppTabBar, barsEnabled = { status: false, nav: false }, setBarsEnabled } = useThemeEditorContext();
+  const { draftTokens, updateTokens, updateSystemBars, updateAppTabBar, barsEnabled = { status: false, nav: false }, setBarsEnabled } = useThemeEditorContext();
   const bars = systemBarsFromTokens(draftTokens);
   const custom = { ...draftTokens.meta?.systemBars, appTabBarColor: draftTokens.meta?.appTabBarColor };
   const locked = (key: Which) => key === 'statusBarColor' ? !barsEnabled.status : key === 'navBarColor' ? !barsEnabled.nav : false;
@@ -31,7 +31,7 @@ export function SystemBarsCard() {
           Barras do celular
         </h3>
         <p className="text-xs text-gray-500">
-          Combine as barras do Android com o visual da sua loja. Por padrão usam a cor do cabeçalho. A barra de status pode atualizar na hora; a cor da barra inferior fica gravada na instalação. Em versões recentes do Android, o sistema pode impor uma barra clara ou escura. Cardápio, preços, banners e promoções atualizam na hora após salvar.
+          A barra de ícones interna é independente do cabeçalho. As barras do Android usam a cor do cabeçalho por padrão. A barra de status pode atualizar na hora; a cor da barra inferior fica gravada na instalação. Em versões recentes do Android, o sistema pode impor uma barra clara ou escura. Cardápio, preços, banners e promoções atualizam na hora após salvar.
         </p>
       </div>
       <BarSwitches enabled={barsEnabled} onChange={value => setBarsEnabled?.(value)} />
@@ -49,7 +49,7 @@ export function SystemBarsCard() {
               onClick={() => update(f.key, null)}
               className="theme-secondary text-[11px]"
             >
-              Usar cor do cabeçalho
+              {f.key === 'appTabBarColor' ? 'Usar cor padrão' : 'Usar cor do cabeçalho'}
             </button>
           </div>
           {f.key === 'navBarColor' && (
@@ -89,6 +89,15 @@ export function SystemBarsCard() {
             testIdPrefix={`${f.testId}-picker`}
           />
           </fieldset>
+          {f.key === 'appTabBarColor' && (
+            <section className="space-y-2 border-t border-gray-200 pt-3" data-testid="bar-icon-ink-field">
+              <p className="text-xs font-bold text-gray-800">Cor dos ícones da barra</p>
+              <p className="text-[11px] text-gray-500">Cor dos ícones ativos e inativos; o contraste é ajustado quando necessário.</p>
+              <ColorPicker color={draftTokens.palette.iconColor}
+                onChange={color => updateTokens(prev => ({ ...prev, palette: { ...prev.palette, iconColor: color } }))}
+                label="Cor dos ícones da barra" defaultColor={draftTokens.palette.iconColor} testIdPrefix="bar-icon-ink-picker" />
+            </section>
+          )}
         </div>
       ))}
     </Card>
