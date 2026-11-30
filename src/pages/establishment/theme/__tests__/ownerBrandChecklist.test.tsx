@@ -19,16 +19,18 @@ const theme = (confirmed: string, url = logo): TenantTheme => ({
 } as TenantTheme);
 
 describe('orientação de marca do dono', () => {
-  const props = { draftTheme: theme(logo), savedTheme: theme(logo), barsReviewed: false, previewViewed: false, slug: 'loja', storeName: 'Loja', onNavigate: vi.fn() };
+  const props = { draftTheme: theme(logo), savedTheme: theme(logo), barsReviewed: false, previewViewed: false, slug: 'loja', storeName: 'Loja' };
   it('orienta sem bloquear a divulgação e encaminha à confirmação existente', () => {
-    const navigate = vi.fn();
-    const ui = render(<OwnerBrandChecklist {...props} draftTheme={theme('')} savedTheme={theme('')} onNavigate={navigate} />);
+    const ui = render(<OwnerBrandChecklist {...props} draftTheme={theme('')} savedTheme={theme('')} />);
     expect(ui.getByText('Sua marca merece ser reconhecida')).toBeTruthy();
     expect(ui.getByText(/WhatsApp/)).toBeTruthy();
     expect(ui.getByTestId('brand-step-identity').textContent).toContain('pendente');
     expect(ui.queryByTestId('brand-share-highlight')).toBeNull();
-    fireEvent.click(ui.getByText('Revisar logo'));
-    expect(navigate).toHaveBeenCalledWith('identity');
+    expect(ui.queryByRole('button', { name: 'Revisar logo' })).toBeNull();
+    expect(ui.queryByRole('button', { name: 'Revisar cores' })).toBeNull();
+    expect(ui.queryByRole('button', { name: 'Ver prévia' })).toBeNull();
+    expect(ui.getByTestId('owner-brand-checklist').classList.contains('bg-emerald-50')).toBe(true);
+    expect(ui.getByTestId('owner-brand-checklist').classList.contains('border-emerald-200')).toBe(true);
   });
   it('não conclui logo confirmada somente no rascunho ou trocada sem salvar', () => {
     const ui = render(<OwnerBrandChecklist {...props} savedTheme={theme('')} barsReviewed previewViewed />);
@@ -73,6 +75,9 @@ describe('orientação de marca do dono', () => {
   it('seleciona as três áreas diretamente no celular e pelos atalhos acessíveis', () => {
     const ui = render(<OwnerBrandChecklist {...props} />);
     const phone = within(ui.getByTestId('brand-phone'));
+    const icon = phone.getAllByRole('button', { name: 'Ícone na tela inicial' })[0].firstElementChild;
+    expect(icon?.classList.contains('rounded-full')).toBe(true);
+    expect(icon?.classList.contains('rounded-xl')).toBe(false);
     const explanation = ui.getByTestId('brand-phone-explanation');
     const areas = within(phone.getByRole('group', { name: 'Áreas do celular' }));
     expect(explanation.textContent).toContain('24 a 72 horas');
