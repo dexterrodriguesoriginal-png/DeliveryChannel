@@ -65,7 +65,7 @@ export const InstallStoreAppHint: React.FC<Props> = ({ tenantId, storeName, colo
     : undefined;
   const deferred = useSyncExternalStore(subscribeInstall, getDeferredPrompt, () => null);
   const appInstalledEvt = useSyncExternalStore(subscribeInstall, wasAppInstalledEvent, () => false);
-  const [installed, setInstalled] = useState(() => audience === 'customer' ? isStandalone(window) || wasAppInstalledEvent() : isMarkedInstalled(localStorage, tenantId));
+  const [installed, setInstalled] = useState(() => isMarkedInstalled(localStorage, tenantId) || (audience === 'customer' && (isStandalone(window) || wasAppInstalledEvent())));
   const [invite, setInvite] = useState<{ kind: InviteKind; trigger: InviteTrigger } | null>(null);
   const [help, setHelp] = useState(false);
   const [nativeNotice, setNativeNotice] = useState(false);
@@ -122,7 +122,7 @@ export const InstallStoreAppHint: React.FC<Props> = ({ tenantId, storeName, colo
     let alive = true;
     const check = () => {
       if (isStandalone(window)) { markInstalled(localStorage, tenantId); setInstalled(true); return; }
-      detectInstalledApp().then(v => { if (alive && v) { markInstalled(localStorage, tenantId); setInstalled(true); } }).catch(() => {});
+      detectInstalledApp().then(v => { if (alive && v === true) { markInstalled(localStorage, tenantId); setInstalled(true); } }).catch(() => {});
     };
     const id = window.setInterval(check, 2000);
     const onVis = () => { if (document.visibilityState === 'visible') check(); };
@@ -138,12 +138,12 @@ export const InstallStoreAppHint: React.FC<Props> = ({ tenantId, storeName, colo
     const check = () => {
       detectInstalledApp().then(v => {
         if (!alive || wasAppInstalledEvent()) return;
-        if (v) {
+        if (v === true) {
           markInstalled(localStorage, tenantId);
           setInstalled(true);
           setAppDetected(true);
           setInvite(null);
-        } else if (audience === 'customer' && !testOpenBar()) {
+        } else if (v === false && audience === 'customer' && !testOpenBar()) {
           try { localStorage.removeItem(`deliverychannel_pwa_installed_${tenantId}`); } catch { /* ignora */ }
           setInstalled(false);
           setAppDetected(false);
@@ -180,11 +180,11 @@ export const InstallStoreAppHint: React.FC<Props> = ({ tenantId, storeName, colo
   }, [tenantId, audience]);
   // Se o app foi removido do aparelho, o navegador volta a oferecer beforeinstallprompt: volta a convidar.
   useEffect(() => {
-    if (deferred && installed && !standalone && !appInstalledEvt) {
+    if (audience !== 'customer' && deferred && installed && !standalone && !appInstalledEvt) {
       try { localStorage.removeItem(`deliverychannel_pwa_installed_${tenantId}`); } catch { /* ignora */ }
       setInstalled(false);
     }
-  }, [deferred, installed, standalone, appInstalledEvt, tenantId]);
+  }, [deferred, installed, standalone, appInstalledEvt, tenantId, audience]);
 
   const tryInvite = useCallback((trigger: InviteTrigger) => {
     const kind = decideInvite({
