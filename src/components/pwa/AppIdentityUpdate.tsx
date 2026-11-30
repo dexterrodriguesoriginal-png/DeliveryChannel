@@ -1,3 +1,4 @@
+import { DEFAULT_PALETTE } from '../../lib/theme/themeEngine';
 import React, { useLayoutEffect } from 'react';
 import { setIconNoticeVisible, setReplacedScreenVisible } from '../client/IconUpdateNotice';
 import { APP_IDENTITY_META, APP_IDENTITY_RE, versionedStartUrl } from '../../lib/pwa/appIdentity';
@@ -32,7 +33,7 @@ export function AppIdentityUpdate({ slug, currentIdentity }: { slug: string; cur
       </p>
       <a href={nextUrl} data-testid="identity-open-new-version"
         style={{
-          background: 'var(--dc-primary)', color: 'var(--dc-button-text)',
+          background: DEFAULT_PALETTE.primary, color: 'white',
           border: '1px solid var(--dc-border)', borderRadius: 12,
           padding: '12px 20px', fontWeight: 700, textDecoration: 'none',
         }}>

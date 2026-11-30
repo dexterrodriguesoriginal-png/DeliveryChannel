@@ -1,3 +1,4 @@
+import { DEFAULT_PALETTE } from '../../../lib/theme/themeEngine';
 import React, { useState } from 'react';
 import { Power, ExternalLink, Copy, Check, QrCode, Megaphone } from 'lucide-react';
 import type { Tenant } from '../../../types';
@@ -39,7 +40,7 @@ export const StoreHeaderCard: React.FC<Props> = ({ tenant, isOpen, canToggleOpen
   return (
     <div data-testid="store-header-card" className="bg-white border border-slate-200 rounded-xl p-3 shadow-sm flex flex-col lg:flex-row lg:items-center gap-3">
       <div className="flex items-center gap-3 min-w-0 flex-1">
-        <StoreLogo logoUrl={tenant.theme?.logoUrl} name={name} color={tenant.theme?.primaryColor || '#15803d'} className="w-12 h-12 shrink-0" />
+        <StoreLogo logoUrl={tenant.theme?.logoUrl} name={name} color={DEFAULT_PALETTE.primary} className="w-12 h-12 shrink-0" />
         <div className="min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
             <h2 className="text-base font-black text-slate-900 truncate">{name}</h2>
@@ -85,7 +86,7 @@ export const StoreHeaderCard: React.FC<Props> = ({ tenant, isOpen, canToggleOpen
       </div>
 
       <Modal isOpen={qrOpen} onClose={() => setQrOpen(false)} title={`QR Code de ${name}`} size="sm">
-        <QRCodeCard slug={tenant.slug} storeName={name} primaryColor={tenant.theme?.primaryColor || '#15803d'} />
+        <QRCodeCard slug={tenant.slug} storeName={name} />
       </Modal>
     </div>
   );

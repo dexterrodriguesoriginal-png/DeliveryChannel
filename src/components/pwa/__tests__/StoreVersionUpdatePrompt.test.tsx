@@ -1,5 +1,7 @@
 // @vitest-environment happy-dom
 import React from 'react';
+import { DEFAULT_PALETTE } from '../../../lib/theme/themeEngine';
+
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { StoreVersionUpdatePrompt } from '../StoreVersionUpdatePrompt';
@@ -13,6 +15,15 @@ const props = {
 beforeEach(() => { localStorage.clear(); vi.useFakeTimers(); vi.setSystemTime(new Date('2026-01-01T12:00:00Z')); });
 afterEach(() => { cleanup(); localStorage.clear(); vi.useRealTimers(); });
 describe('aviso de nova versão', () => {
+  it('mantém o botão no verde oficial mesmo com primary customizada', () => {
+    const ui = render(<div style={{ '--dc-primary': 'purple', '--dc-button-text': 'black' } as React.CSSProperties}>
+      <StoreVersionUpdatePrompt {...props} />
+    </div>);
+    const button = ui.getByRole('button', { name: 'Baixar nova versão' });
+    expect(button.style.backgroundColor).toBe(DEFAULT_PALETTE.primary);
+    expect(button.style.color).toBe('white');
+    expect(button.getAttribute('style')).not.toContain('--dc-primary');
+  });
   it('mostra no app antigo e legado, nunca no atual ou durante fluxos protegidos', () => {
     const base = { ...props, now: Date.now(), justInstalled: null, snoozeUntil: 0 };
     expect(shouldShowStoreUpdatePrompt(base)).toBe(true);

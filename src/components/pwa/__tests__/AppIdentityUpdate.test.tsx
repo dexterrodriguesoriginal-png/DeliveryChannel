@@ -1,5 +1,7 @@
 // @vitest-environment happy-dom
 import React from 'react';
+import { DEFAULT_PALETTE } from '../../../lib/theme/themeEngine';
+
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppIdentityUpdate, readAppIdentityMeta } from '../AppIdentityUpdate';
@@ -26,6 +28,24 @@ async function render() {
   });
 }
 describe('instalação antiga substituída', () => {
+  it('mantém o link de atualização no verde oficial mesmo com primary customizada', async () => {
+    container.style.setProperty('--dc-primary', 'purple');
+    container.style.setProperty('--dc-button-text', 'black');
+    await render();
+    const link = container.querySelector('[data-testid="identity-open-new-version"]') as HTMLAnchorElement;
+    expect(link.style.background).toBe(DEFAULT_PALETTE.primary);
+    expect(link.style.color).toBe('white');
+    expect(link.getAttribute('style')).not.toContain('--dc-primary');
+  });
+
+  it('ClientApp entrega ao convite de instalação a cor oficial, com ou sem logo', () => {
+    const client = readFileSync(resolve(process.cwd(), 'src/pages/client/ClientApp.tsx'), 'utf8');
+    const hint = client.match(/<InstallStoreAppHint\b[\s\S]*?\/>/)?.[0];
+    expect(hint).toBeDefined();
+    expect(hint).toContain('color={DEFAULT_PALETTE.primary}');
+    expect(hint).toContain('logoUrl={theme.logoUrl}');
+    expect(hint).not.toContain('theme.primaryColor');
+  });
   it('ClientApp antigo não bloqueia o catálogo mesmo após o novo app ser aberto', () => {
     const client = readFileSync(resolve(process.cwd(), 'src/pages/client/ClientApp.tsx'), 'utf8');
     expect(client).not.toContain('<AppIdentityUpdate');

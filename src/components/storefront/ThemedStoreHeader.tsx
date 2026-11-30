@@ -8,7 +8,7 @@
  */
 
 import React from 'react';
-import { getSurfaceBackgroundStyle } from '../../lib/theme/themeEngine';
+import { DEFAULT_PALETTE, getSurfaceBackgroundStyle } from '../../lib/theme/themeEngine';
 import { ThemeTokens } from '../../types/theme';
 import { Clock, Store } from 'lucide-react';
 
@@ -81,7 +81,7 @@ export const ThemedStoreHeader: React.FC<ThemedStoreHeaderProps> = ({
           ) : (
             <div
               className="w-14 h-14 rounded-2xl flex items-center justify-center text-white shadow-sm"
-              style={{ backgroundColor: 'var(--dc-primary, #15803d)' }}
+              style={{ backgroundColor: DEFAULT_PALETTE.primary }}
             >
               <Store className="w-7 h-7" />
             </div>
@@ -201,7 +201,7 @@ export const ThemedStoreHeader: React.FC<ThemedStoreHeaderProps> = ({
           ) : (
             <div
               className="w-8 h-8 rounded-lg flex items-center justify-center text-white shrink-0"
-              style={{ backgroundColor: 'var(--dc-primary, #15803d)' }}
+              style={{ backgroundColor: DEFAULT_PALETTE.primary }}
             >
               <Store className="w-4 h-4" />
             </div>
@@ -251,7 +251,7 @@ export const ThemedStoreHeader: React.FC<ThemedStoreHeaderProps> = ({
         ) : (
           <div
             className="w-10 h-10 rounded-xl flex items-center justify-center text-white shrink-0 shadow-2xs"
-            style={{ backgroundColor: 'var(--dc-primary, #15803d)' }}
+            style={{ backgroundColor: DEFAULT_PALETTE.primary }}
           >
             <Store className="w-5 h-5" />
           </div>

@@ -1,5 +1,4 @@
 import { RADIAL_POSITIONS } from '../../types/theme';
-import { systemBarsFromTokens } from '../pwa/systemBars';
 /**
  * Motor Central de Design do App (DeliveryChannel)
  * Matemática de contraste WCAG AA, serialização de tokens, CSS Custom Properties e conversão bi-direcional.
@@ -248,7 +247,13 @@ export function formatCssBackground(bg: BackgroundStyleConfig): string {
 
     case 'gradient-radial': {
       const colors = resolveGradientColors(bg);
-      const position = bg.radialPosition && RADIAL_POSITIONS.includes(bg.radialPosition) ? bg.radialPosition : 'center';
+      let position: string = bg.radialPosition && RADIAL_POSITIONS.includes(bg.radialPosition) ? bg.radialPosition : 'center';
+      if (typeof bg.radialAngle === 'number' && Number.isFinite(bg.radialAngle)) {
+        const theta = (bg.radialAngle % 360) * Math.PI / 180;
+        const x = Math.round((50 + 50 * Math.sin(theta)) * 100) / 100;
+        const y = Math.round((50 - 50 * Math.cos(theta)) * 100) / 100;
+        position = `${x}% ${y}%`;
+      }
       return `radial-gradient(circle at ${position}, ${colors.join(', ')})`;
     }
 
@@ -561,7 +566,7 @@ export function createDefaultThemeTokens(base?: Partial<TenantTheme>): ThemeToke
   const secondary = base?.secondaryColor || DEFAULT_DELIVERY_CHANNEL_THEME.secondaryColor;
   const bgGeneral = base?.backgroundColor || DEFAULT_DELIVERY_CHANNEL_THEME.backgroundColor;
   const bgCard = base?.cardColor || DEFAULT_DELIVERY_CHANNEL_THEME.cardColor;
-  const buttonBg = base?.buttonColor || primary;
+  const buttonBg = base?.buttonColor || DEFAULT_PALETTE.buttonBg;
   const textTitle = base?.textColor || DEFAULT_DELIVERY_CHANNEL_THEME.textColor;
   const borderRadius = base?.borderRadius || DEFAULT_DELIVERY_CHANNEL_THEME.borderRadius;
   const fontFamily = base?.fontFamily || DEFAULT_DELIVERY_CHANNEL_THEME.fontFamily || 'Inter';
@@ -714,9 +719,7 @@ export function themeToTokens(theme?: Partial<TenantTheme> | null): ThemeTokens 
       // Snapshot the old effective tab color once, before either bar can be edited.
       meta: {
         ...theme.tokens.meta,
-        appTabBarColor: theme.tokens.meta?.appTabBarColor === undefined
-          ? systemBarsFromTokens({ palette: mergedPalette, meta: theme.tokens.meta }).nav
-          : theme.tokens.meta.appTabBarColor,
+        appTabBarColor: theme.tokens.meta?.appTabBarColor ?? null,
       },
     };
   }
@@ -788,7 +791,7 @@ export function generateCssVariables(tokens: ThemeTokens): Record<string, string
   const layout = tokens.layout || DEFAULT_LAYOUT;
 
   return {
-    '--dc-primary': p.primary,
+    '--dc-primary': DEFAULT_PALETTE.primary,
     '--dc-secondary': p.secondary,
     '--dc-accent': p.accent,
     '--dc-bg-general': bgGeneralCss,

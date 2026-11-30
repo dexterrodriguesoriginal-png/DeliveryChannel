@@ -14,6 +14,7 @@ export interface BackgroundStyleConfig {
   gradientStops?: number; // Número de paradas (2 a 5)
   gradientColors?: ColorHex[];
   angle?: number; // 0 a 360 graus para linear
+  radialAngle?: number; // 0 a 360 graus para o centro radial, independente do linear
   radialPosition?: RadialPosition; // Centro do gradiente radial (padrão: center)
   imageUrl?: string;
   position?: 'center' | 'top' | 'bottom';
@@ -85,7 +86,7 @@ export interface ThemeMeta {
   legacyPresetId?: string;
   storeDefault?: Omit<ThemeTokens, 'meta'>;
   /** Cores das barras do sistema Android (status e navegação) do app instalado. Vazio = cor do cabeçalho. */
-  /** Fundo das abas do app. null = cabeçalho; ausente = configuração legada. */
+  /** Fundo das abas do app. null ou ausente = palette.bgMenu, independente do cabeçalho. */
   appTabBarColor?: string | null;
   systemBars?: { statusBarColor?: string; navBarColor?: string };
   /** Logo que a loja confirmou como definitiva ('' = não confirmou; ausente = loja antiga, logo atual vale). Ver src/lib/pwa/logoConfirmation.ts. */

@@ -10,6 +10,7 @@ import {
   Ban,
   Maximize2,
 } from 'lucide-react';
+import { LogoIconFramer } from './LogoIconFramer';
 import { supabase } from '../../../lib/supabase';
 import {
   ThemeImageType,
@@ -45,6 +46,7 @@ export const ThemeImageUploader: React.FC<ThemeImageUploaderProps> = ({
   const [uploadSuccess, setUploadSuccess] = useState(false);
   const [urlInput, setUrlInput] = useState(value);
   const [isDragging, setIsDragging] = useState(false);
+  const [framing, setFraming] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
@@ -314,6 +316,17 @@ export const ThemeImageUploader: React.FC<ThemeImageUploaderProps> = ({
           >
             <X className="w-4 h-4" />
           </button>
+        </div>
+      )}
+
+      {imageType === 'logo' && value && (
+        <div className="space-y-2">
+          <button type="button" disabled={disabled || isUploading} onClick={() => setFraming(v => !v)}
+            className="theme-secondary inline-flex items-center gap-2">
+            <Maximize2 className="w-4 h-4" /> {framing ? 'Fechar enquadramento' : 'Recortar e enquadrar ícone'}
+          </button>
+          {framing && <LogoIconFramer key={value} source={value} disabled={disabled || isUploading}
+            onApply={async file => { await handleFileSelect(file); }} />}
         </div>
       )}
 

@@ -33,7 +33,8 @@ describe('vitrine aplica as edições salvas por cima do modelo', () => {
     expect(header).toContain('var(--dc-text-title)');
     expect(header).not.toMatch(/text-gray-900|text-emerald-700/);
     const bar = src.slice(src.indexOf('data-testid="staff-preview-bar"'), src.indexOf('data-testid="staff-preview-bar"') + 1500);
-    expect(bar).toContain('var(--dc-primary)');
+    expect(bar).toContain('DEFAULT_PALETTE.primary');
+    expect(bar).not.toContain('var(--dc-primary)');
     expect(bar).not.toMatch(/bg-slate-950|bg-emerald-700/);
   });
 });

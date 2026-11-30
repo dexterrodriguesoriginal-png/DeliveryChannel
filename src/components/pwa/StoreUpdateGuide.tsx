@@ -1,3 +1,4 @@
+import { DEFAULT_PALETTE } from '../../lib/theme/themeEngine';
 import React, { useEffect, useState, useSyncExternalStore } from 'react';
 import { ArrowUpRight, X } from 'lucide-react';
 import { versionedStoreScope } from '../../lib/pwa/appIdentity';
@@ -70,7 +71,7 @@ export function StoreUpdateGuide({ slug, currentIdentity }: { slug: string; curr
       <div data-testid="store-update-bar" className="sticky z-[45] flex items-center justify-end px-3"
         style={{ top: SAFE_TOP, height: STORE_UPDATE_BAR_HEIGHT, backgroundColor: 'var(--dc-bg-card-color)' }}>
         <Button type="button" variant="primary" size="sm" className="rounded-full px-4 font-semibold text-sm"
-          style={{ backgroundColor: 'var(--dc-primary)', color: 'var(--dc-button-text)', borderColor: 'var(--dc-border)' }}
+          style={{ backgroundColor: DEFAULT_PALETTE.primary, color: 'white', borderColor: DEFAULT_PALETTE.primary }}
           data-testid="store-update-open-guide" onClick={() => setOpen(true)}>Atualizar</Button>
       </div>
       {open && (
@@ -106,7 +107,7 @@ export function StoreUpdateGuide({ slug, currentIdentity }: { slug: string; curr
               <div className="flex justify-end">
                 <ArrowUpRight data-testid="store-update-arrow" aria-hidden="true"
                   className="h-10 w-10 motion-safe:animate-bounce motion-reduce:animate-none"
-                  style={{ color: 'var(--dc-primary)' }} />
+                  style={{ color: DEFAULT_PALETTE.primary }} />
               </div>
               <ol className="space-y-3 text-sm list-decimal pl-5">
                 <li>{customTab ? UPDATE_GUIDE_STEP_1_TAB : UPDATE_GUIDE_STEP_1_CHROME}</li>

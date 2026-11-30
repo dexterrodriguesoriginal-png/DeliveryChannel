@@ -64,7 +64,7 @@ import { applyNavBarCanvasColor, enableEdgeToEdgeViewport, SAFE_BOTTOM, SAFE_TOP
 import { resolveSystemBars } from '../../lib/pwa/systemBars';
 import { SystemBarFills } from '../../components/client/SystemBarFills';
 import { THEME_REFRESH_MIN_MS, subscribeThemeRefresh } from '../../lib/theme/silentThemeRefresh';
-import { SAFE_FONT_FAMILIES, themeToTokens, generateCssVariables, getSurfaceBackgroundStyle } from '../../lib/theme/themeEngine';
+import { DEFAULT_PALETTE, SAFE_FONT_FAMILIES, themeToTokens, generateCssVariables, getSurfaceBackgroundStyle } from '../../lib/theme/themeEngine';
 import { ThemedProductList } from '../../components/storefront/ThemedProductList';
 import { cartStorageKey } from '../../lib/pwa/storeManifest';
 import { tenantModuleRepository } from '../../repositories/tenantModuleRepository';
@@ -911,8 +911,7 @@ export const ClientApp: React.FC<{ forcedSlug?: string }> = ({ forcedSlug }) => 
     tagline: '',
   };
 
-  const primaryColor = theme.primaryColor || '#15803d';
-  const buttonColor = theme.buttonColor || primaryColor;
+  const buttonColor = theme.buttonColor || theme.tokens?.palette?.buttonBg || DEFAULT_PALETTE.buttonBg;
   const borderRadius = theme.borderRadius || '1rem';
   const activeTokens = useMemo(() => themeToTokens(theme), [theme]);
   const activeCssVars = useMemo(() => generateCssVariables(activeTokens) as React.CSSProperties, [activeTokens]);
@@ -1887,7 +1886,7 @@ export const ClientApp: React.FC<{ forcedSlug?: string }> = ({ forcedSlug }) => 
       >
         {/* 19/10: loja do pedido sempre explícita (o histórico é por loja; evita confundir lojas). */}
         <div className="flex items-center gap-2 min-w-0" data-testid="order-store">
-          <StoreLogo logoUrl={theme.logoUrl} name={orderStoreName} color={primaryColor} className="w-6 h-6 text-[10px] shrink-0" />
+          <StoreLogo logoUrl={theme.logoUrl} name={orderStoreName} color={DEFAULT_PALETTE.primary} className="w-6 h-6 text-[10px] shrink-0" />
           <span className="text-xs font-bold text-gray-700 truncate">{orderStoreName}</span>
         </div>
         {isN1N6Backend() && !order.isDemo && <OnlineOrderPaymentPanel orderId={order.id} />}
@@ -2063,7 +2062,7 @@ export const ClientApp: React.FC<{ forcedSlug?: string }> = ({ forcedSlug }) => 
       {!previewMode && appStatus === 'current' && !isVisualUpdateSession(window.location.search) && !iconNoticeVisible && isLogoConfirmed(theme) && <InstallStoreAppHint
         tenantId={storeData.tenant.id}
         storeName={theme.storeName || storeData.tenant.name}
-        color={theme.primaryColor || '#334155'}
+        color={DEFAULT_PALETTE.primary}
         logoUrl={theme.logoUrl}
         hidden={isCheckoutOpen || isPromoCheckoutOpen || addressFlow.open || navTab === 'cart'}
         busy={pushPromptOpen}
@@ -2071,7 +2070,7 @@ export const ClientApp: React.FC<{ forcedSlug?: string }> = ({ forcedSlug }) => 
       />}
       {/* Barra de Retorno ao Painel: só para a equipe autenticada DESTE estabelecimento. */}
       {!previewMode && isStaffPreview(!!supabaseUser, activeTenant?.id, storeData.tenant.id) && (
-      <div data-testid="staff-preview-bar" className="text-xs px-3.5 py-2 flex items-center justify-between border-b border-black/10 z-40 relative" style={{ backgroundColor: 'var(--dc-primary)', color: 'var(--dc-button-text)' }}>
+      <div data-testid="staff-preview-bar" className="text-xs px-3.5 py-2 flex items-center justify-between border-b border-black/10 z-40 relative" style={{ backgroundColor: DEFAULT_PALETTE.primary, color: 'white' }}>
         <div className="flex items-center gap-2 min-w-0">
           <span className="w-2 h-2 rounded-full shrink-0 animate-pulse" style={{ backgroundColor: 'var(--dc-button-text)' }} />
           <span className="font-bold text-[11px] sm:text-xs truncate">
@@ -2103,7 +2102,7 @@ export const ClientApp: React.FC<{ forcedSlug?: string }> = ({ forcedSlug }) => 
         }}
       >
         <div className="flex items-center gap-3 min-w-0">
-          <StoreLogo logoUrl={theme.logoUrl} name={theme.storeName || storeData.tenant.name} color={primaryColor} />
+          <StoreLogo logoUrl={theme.logoUrl} name={theme.storeName || storeData.tenant.name} color={DEFAULT_PALETTE.primary} />
           <div className="min-w-0">
             <h1 data-testid="store-header-title" className="font-extrabold text-sm truncate flex items-center gap-1.5" style={{ color: 'var(--dc-text-title)', fontFamily: 'var(--dc-heading-font-family, var(--dc-font-family))' }}>
               <span>{storeData.tenant.name}</span>
@@ -2113,7 +2112,7 @@ export const ClientApp: React.FC<{ forcedSlug?: string }> = ({ forcedSlug }) => 
               <Clock className="w-3 h-3" style={{ color: 'var(--dc-icon-color)' }} />
               <span>{storeData.settings.defaultPrepTimeMinutes ? `Preparo: ${storeData.settings.defaultPrepTimeMinutes} min` : (storeData.settings.estimatedDeliveryTime || 'Preparo: 30 min')}</span>
               <span>•</span>
-              <span className="font-medium" style={{ color: 'var(--dc-primary)' }}>
+              <span className="font-medium text-emerald-700">
                 {storeDeliveryLabel(storeData.settings)}
               </span>
             </p>
@@ -2158,7 +2157,7 @@ export const ClientApp: React.FC<{ forcedSlug?: string }> = ({ forcedSlug }) => 
         <div className="max-w-lg mx-auto p-4 space-y-4">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
-              <StoreLogo logoUrl={theme.logoUrl} name={orderStoreName} color={primaryColor} className="w-9 h-9 shrink-0" />
+              <StoreLogo logoUrl={theme.logoUrl} name={orderStoreName} color={DEFAULT_PALETTE.primary} className="w-9 h-9 shrink-0" />
               <div className="min-w-0">
                 <h2 className="text-xl font-extrabold text-gray-900 truncate" data-testid="orders-title">{customerOrdersTitle(orderStoreName)}</h2>
                 <p className="text-[11px] text-gray-500 leading-tight">{CUSTOMER_ORDERS_SCOPE_HINT}</p>

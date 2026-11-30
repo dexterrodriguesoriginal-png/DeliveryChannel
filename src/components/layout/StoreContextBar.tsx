@@ -1,3 +1,4 @@
+import { DEFAULT_PALETTE } from '../../lib/theme/themeEngine';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, Bell, Check, Store } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
@@ -79,7 +80,7 @@ export const StoreContextBar: React.FC = () => {
 
   return (
     <div ref={ref} data-testid="store-context-bar" className="relative z-30 bg-emerald-50/80 border-b border-emerald-200/80 px-2 sm:px-3 py-1 flex items-center gap-2 flex-wrap">
-      <StoreLogo logoUrl={activeTenant.theme?.logoUrl} name={name} color={activeTenant.theme?.primaryColor} className="w-7 h-7 text-[11px] shrink-0" />
+      <StoreLogo logoUrl={activeTenant.theme?.logoUrl} name={name} color={DEFAULT_PALETTE.primary} className="w-7 h-7 text-[11px] shrink-0" />
       <div className="min-w-0">
         <div className="text-[9px] uppercase tracking-wider font-bold text-emerald-800 leading-none">Você está administrando</div>
         <div className="text-sm font-black text-slate-900 leading-tight truncate max-w-[60vw]" data-testid="current-store-name">{name}</div>

@@ -1,3 +1,4 @@
+import { DEFAULT_PALETTE } from '../../lib/theme/themeEngine';
 import React, { useState, useSyncExternalStore, useLayoutEffect } from 'react';
 import { Copy } from 'lucide-react';
 import { Button } from '../ui/Button';
@@ -85,7 +86,7 @@ export function VersionInstallScreen({ storeName, logoUrl }: { storeName: string
         paddingTop: 'calc(env(safe-area-inset-top, 0px) + 24px)',
         paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 24px)',
       }}>
-      <StoreLogo logoUrl={logoUrl || undefined} name={storeName} color="var(--dc-primary)" className="h-20 w-20" />
+      <StoreLogo logoUrl={logoUrl || undefined} name={storeName} color={DEFAULT_PALETTE.primary} className="h-20 w-20" />
       <h1 className="text-xl font-bold">{storeName}</h1>
       {installed ? (
         <p data-testid="version-install-success" className="text-sm">{INSTALL_READY_TEXT}</p>

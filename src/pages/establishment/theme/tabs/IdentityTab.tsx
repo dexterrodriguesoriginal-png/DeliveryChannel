@@ -43,6 +43,11 @@ export function IdentityTab() {
               value={draftTheme.logoUrl || ''}
               onChange={(url) => setDraftTheme({ ...draftTheme, logoUrl: url })}
             />
+            <p data-testid="logo-maskable-notice" className="mt-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-900">
+              No celular do cliente, o ícone pode aparecer arredondado ou recortado pela máscara do sistema.
+              Use o editor de enquadramento e mantenha os detalhes importantes dentro do círculo de área segura.
+              Depois de recortar, confirme a nova logo e salve o design.
+            </p>
             <LogoConfirmation />
           </div>
 

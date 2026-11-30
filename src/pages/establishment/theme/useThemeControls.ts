@@ -22,7 +22,7 @@ export function useThemeControls(
   updateTokens: (fn: (tokens: ThemeTokens) => ThemeTokens) => void,
   barsEnabled: BarLocks = { status: false, nav: false }
 ) {
-  const [activeColorTarget, setActiveColorTarget] = useState<PaletteTarget>('primary');
+  const [activeColorTarget, setActiveColorTarget] = useState<PaletteTarget>('accent');
   const [hexInputError, setHexInputError] = useState<string | null>(null);
   const [activeBgTarget, setActiveBgTarget] = useState<'general' | 'header' | 'card'>('general');
   const [activeGradientStopIndex, setActiveGradientStopIndex] = useState(0);
@@ -122,12 +122,6 @@ export function useThemeControls(
       desc: 'Contornos e divisórias de cartões, cabeçalho e busca',
     },
     {
-      id: 'primary',
-      label: 'Cor Principal',
-      group: 'Marca',
-      desc: 'Cor institucional do banner principal e avatar da marca',
-    },
-    {
       id: 'secondary',
       label: 'Cor Secundária',
       group: 'Marca',
@@ -138,6 +132,7 @@ export function useThemeControls(
   const currentTargetColor = draftTokens.palette[activeColorTarget] || '#15803d';
 
   const handleColorChange = (hex: string) => {
+    if (activeColorTarget === 'primary') return;
     if (!validateHexColor(hex)) {
       setHexInputError('Código HEX inválido');
       return;

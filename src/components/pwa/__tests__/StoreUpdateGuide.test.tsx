@@ -1,5 +1,7 @@
 // @vitest-environment happy-dom
 import React from 'react';
+import { DEFAULT_PALETTE } from '../../../lib/theme/themeEngine';
+
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { StoreUpdateGuide, STORE_UPDATE_BAR_HEIGHT, UPDATE_GUIDE_STEP_1_CHROME, UPDATE_GUIDE_STEP_1_TAB, UPDATE_GUIDE_STEP_2 } from '../StoreUpdateGuide';
@@ -13,6 +15,18 @@ beforeEach(() => {
 afterEach(() => { cleanup(); clearDeferredPrompt(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 describe('guia opcional de atualização na loja', () => {
+  it('mantém botão e seta no verde oficial com a primary da loja diferente', () => {
+    const ui = render(<div style={{ '--dc-primary': 'purple', '--dc-button-text': 'black' } as React.CSSProperties}>
+      <StoreUpdateGuide slug="loja" currentIdentity="0123456789" />
+    </div>);
+    const button = ui.getByTestId('store-update-open-guide');
+    const arrow = ui.getByTestId('store-update-arrow');
+    expect(button.style.backgroundColor).toBe(DEFAULT_PALETTE.primary);
+    expect(button.style.color).toBe('white');
+    expect(arrow.style.color).toBe(DEFAULT_PALETTE.primary);
+    expect(button.getAttribute('style')).not.toContain('--dc-primary');
+    expect(arrow.getAttribute('style')).not.toContain('--dc-primary');
+  });
   it('não aparece fora da sessão ?atualizar=1', () => {
     expect(isVisualUpdateSession('?atualizar=1')).toBe(true);
     expect(isVisualUpdateSession('?instalar=1')).toBe(false);

@@ -9,6 +9,7 @@ import {
   hexToRgb,
   formatCssBackground,
   createDefaultThemeTokens,
+  DEFAULT_PALETTE,
   themeToTokens,
   tokensToTheme,
   generateCssVariables,
@@ -107,6 +108,31 @@ describe('Motor de Design — Formatação de Fundos CSS', () => {
     const tokens = createDefaultThemeTokens();
     const bg = { ...tokens.backgrounds.general, type: 'gradient-radial' as const, radialPosition, gradientColors: [tokens.palette.primary, tokens.palette.secondary] };
     expect(formatCssBackground(bg)).toBe(`radial-gradient(circle at ${radialPosition}, ${bg.gradientColors.join(', ')})`);
+  });
+
+  it.each([
+    [0, '50% 0%'], [90, '100% 50%'], [180, '50% 100%'],
+    [270, '0% 50%'], [45, '85.36% 14.64%'], [360, '50% 0%'],
+  ] as const)('usa o ângulo radial %s acima da posição antiga', (radialAngle, position) => {
+    const tokens = createDefaultThemeTokens();
+    const bg = { ...tokens.backgrounds.general, type: 'gradient-radial' as const, radialPosition: 'left' as const, angle: 90, radialAngle, gradientColors: [tokens.palette.primary, tokens.palette.secondary] };
+    expect(formatCssBackground(bg)).toContain(`circle at ${position},`);
+  });
+
+  it.each([undefined, 'center', 'top'] as const)('preserva radial legado %s mesmo com ângulo linear residual após salvar e carregar', radialPosition => {
+    const tokens = createDefaultThemeTokens();
+    tokens.backgrounds.general = { ...tokens.backgrounds.general, type: 'gradient-radial', radialPosition, angle: 90 };
+    const saved = JSON.parse(JSON.stringify(tokensToTheme(tokens, { storeName: 'Loja' })));
+    const restored = themeToTokens(saved).backgrounds.general;
+    expect(restored.angle).toBe(90);
+    expect(restored.radialAngle).toBeUndefined();
+    expect(formatCssBackground(restored)).toContain(`circle at ${radialPosition ?? 'center'},`);
+    expect(formatCssBackground({ ...restored, type: 'gradient-linear' })).toContain('linear-gradient(90deg,');
+  });
+
+  it('ignora ângulo radial não finito e preserva a posição antiga', () => {
+    const tokens = createDefaultThemeTokens();
+    expect(formatCssBackground({ ...tokens.backgrounds.general, type: 'gradient-radial', radialPosition: 'top', angle: 90, radialAngle: NaN })).toContain('circle at top,');
   });
 
   it('formata imagem com overlay e opacidade', () => {
@@ -409,5 +435,34 @@ describe('Sliders de Componentes: Raio de Borda (0-28px) e Sombra (0-5 níveis)'
     expect(computeCardBoxShadow({ shadowLevel: 3 })).toContain('0 10px 15px');
     expect(computeCardBoxShadow({ shadowLevel: 4 })).toContain('0 20px 25px');
     expect(computeCardBoxShadow({ shadowLevel: 5 })).toContain('0 25px 50px');
+  });
+});
+
+describe('Cor Principal legada e fallback de botão', () => {
+  it.each([undefined, DEFAULT_PALETTE.textTitle])('preserva primary e preços com buttonColor %s', buttonColor => {
+    const primaryColor = DEFAULT_PALETTE.promoPrice;
+    const tokens = themeToTokens({ primaryColor, buttonColor });
+    const expectedButton = buttonColor || DEFAULT_DELIVERY_CHANNEL_THEME.buttonColor;
+    expect(tokens.palette.primary).toBe(primaryColor);
+    expect(tokens.palette.price).toBe(primaryColor);
+    expect(tokens.palette.buttonBg).toBe(expectedButton);
+    const vars = generateCssVariables(tokens);
+    expect(vars['--dc-primary']).toBe(DEFAULT_PALETTE.primary);
+    expect(vars['--dc-button-bg']).toBe(expectedButton);
+    expect(vars['--dc-price']).toBe(primaryColor);
+    const saved = tokensToTheme(tokens, { storeName: 'Loja' });
+    expect(saved.primaryColor).toBe(primaryColor);
+    expect(themeToTokens(saved).palette.primary).toBe(primaryColor);
+  });
+  it('preserva botão e preço explícitos no tema estruturado', () => {
+    const tokens = createDefaultThemeTokens();
+    tokens.palette.primary = DEFAULT_PALETTE.promoPrice;
+    tokens.palette.buttonBg = DEFAULT_PALETTE.textTitle;
+    tokens.palette.price = DEFAULT_PALETTE.secondary;
+    const saved = tokensToTheme(tokens, { storeName: 'Loja' });
+    const restored = themeToTokens(saved);
+    expect(generateCssVariables(restored)['--dc-button-bg']).toBe(tokens.palette.buttonBg);
+    expect(generateCssVariables(restored)['--dc-price']).toBe(tokens.palette.price);
+    expect(restored.palette.primary).toBe(tokens.palette.primary);
   });
 });

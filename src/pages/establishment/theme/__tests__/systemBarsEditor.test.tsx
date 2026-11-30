@@ -45,7 +45,31 @@ function Harness() {
 }
 
 describe('editor: cores das barras do celular', () => {
-  it('edita as duas barras independentemente ao vivo e permite herdar o cabeçalho', () => {
+  it('destaca a proteção em verde e mantém os dois switches independentes', () => {
+    const ui = render(<Harness />);
+    const card = ui.getByTestId('bar-protection-card');
+    expect(card.classList.contains('bg-emerald-50')).toBe(true);
+    expect(card.classList.contains('border-emerald-200')).toBe(true);
+    expect(card.classList.contains('bg-slate-50')).toBe(false);
+    expect(card.classList.contains('border-slate-200')).toBe(false);
+    const protection = within(card);
+    expect(protection.getByText('Proteção das barras do celular')).toBeTruthy();
+    expect(protection.getByText('Barras protegidas mantêm sua cor ao trocar de tema. A barra de ícones interna continua livre.')).toBeTruthy();
+    const status = protection.getByRole('switch', { name: 'Habilitar barra de status' }) as HTMLInputElement;
+    const nav = protection.getByRole('switch', { name: 'Habilitar barra de navegação' }) as HTMLInputElement;
+    expect(status.checked).toBe(false);
+    expect(nav.checked).toBe(false);
+    fireEvent.click(status);
+    expect(status.checked).toBe(true);
+    expect(nav.checked).toBe(false);
+    fireEvent.click(nav);
+    expect(status.checked).toBe(true);
+    expect(nav.checked).toBe(true);
+    fireEvent.click(status);
+    expect(status.checked).toBe(false);
+    expect(nav.checked).toBe(true);
+  });
+  it('edita as barras independentemente e permite restaurar o fundo padrão interno', () => {
     const ui = render(<Harness />);
     const tabs = ui.getByTestId('customer-bottom-nav');
     const before = tabs.style.backgroundColor;
@@ -58,6 +82,26 @@ describe('editor: cores das barras do celular', () => {
     fireEvent.click(ui.getByTestId('bar-icons-auto'));
     expect(tabs.style.backgroundColor).toBe(before);
     expect(ui.getByTestId('phone-nav-bar').style.backgroundColor).toBe('#0b0b0f');
+  });
+  it('edita fundo e ícones internos com as barras Android protegidas, sem vínculo com o cabeçalho', () => {
+    const ui = render(<Harness />);
+    const tabs = ui.getByTestId('customer-bottom-nav');
+    const status = ui.getByTestId('phone-status-bar').style.backgroundColor;
+    const nav = ui.getByTestId('phone-nav-bar').style.backgroundColor;
+    expect((ui.getByTestId('bar-nav-preset-preto') as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(ui.getByTestId('bar-icons-preset-branco'));
+    const color = BAR_PRESETS.find(p => p.id === 'roxo')!.color;
+    fireEvent.change(ui.getByTestId('bar-icon-ink-picker-hex-input'), { target: { value: color } });
+    expect(ui.getByTestId('nav-home').style.color).toBe(color);
+    expect(ui.getByTestId('nav-search').style.color).toBe(color);
+    const background = tabs.style.backgroundColor;
+    fireEvent.click(ui.getByRole('button', { name: 'Trocar cabeçalho' }));
+    expect(tabs.style.backgroundColor).toBe(background);
+    expect(ui.getByTestId('nav-home').style.color).toBe(color);
+    expect(ui.getByTestId('phone-status-bar').style.backgroundColor).toBe(status);
+    expect(ui.getByTestId('phone-nav-bar').style.backgroundColor).toBe(nav);
+    fireEvent.click(ui.getByTestId('bar-icons-auto'));
+    expect(tabs.style.backgroundColor).toBe(appTabBarColor(baseTokens));
   });
   it('mostra o aviso do app instalado junto da cor da barra de navegação (sem dizer que a barra de ícones segue)', () => {
     const ui = render(<Harness />);
@@ -77,7 +121,7 @@ describe('editor: cores das barras do celular', () => {
     expect(ui.getByTestId('system-bars-card').textContent).not.toMatch(/até 1 dia|Chrome atualiza o app/);
     expect(ui.getByTestId('system-bars-card').textContent).toContain('fica gravada na instalação');
     expect(ui.getByTestId('bar-nav-field').contains(hint)).toBe(true);
-    expect(ui.getByTestId('bar-icons-auto').textContent).toBe('Usar cor do cabeçalho');
+    expect(ui.getByTestId('bar-icons-auto').textContent).toBe('Usar cor padrão');
     expect(ui.getByTestId('system-bars-card').textContent).not.toMatch(/segue a cor da barra de navegação/);
   });
   it('atalho dourado muda a barra de status na prévia antes de salvar; nav é independente', () => {
@@ -172,10 +216,12 @@ describe('proteção do cabeçalho e guia de identidade', () => {
     expect(ui.getByTestId('saved').textContent).toBe('null');
     const status = ui.getByTestId('phone-status-bar').style.backgroundColor;
     const nav = ui.getByTestId('phone-nav-bar').style.backgroundColor;
+    const internal = ui.getByTestId('customer-bottom-nav').style.backgroundColor;
     if (enabled.status) fireEvent.click(ui.getByRole('switch', { name: 'Habilitar barra de status' }));
     if (enabled.nav) fireEvent.click(ui.getByRole('switch', { name: 'Habilitar barra de navegação' }));
     fireEvent.click(ui.getByRole('button', { name: 'Trocar cabeçalho' }));
     expect(ui.getByTestId('header-color').textContent).toBe(alternateColor);
+    expect(ui.getByTestId('customer-bottom-nav').style.backgroundColor).toBe(internal);
     expect(ui.getByTestId('phone-status-bar').style.backgroundColor).toBe(enabled.status ? alternateColor : status);
     expect(ui.getByTestId('phone-nav-bar').style.backgroundColor).toBe(enabled.nav ? alternateColor : nav);
     const old = systemBarsFromTokens(themeToTokens(savedTheme));
