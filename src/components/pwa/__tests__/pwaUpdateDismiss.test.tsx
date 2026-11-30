@@ -3,7 +3,7 @@ import React from 'react';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PwaUpdateToast } from '../PwaUpdateToast';
-import { checkPwaVersion, pwaDismissedVersionKey, registerPwaServiceWorker, resetSwUpdateState, triggerSwUpdateToast } from '../../../lib/pwa/registerSw';
+import { checkPwaVersion, pwaDismissedVersionKey, registerPwaServiceWorker, resetSwUpdateState, triggerSwUpdateToast, setPwaAutoReloadBlocked, applySwUpdate } from '../../../lib/pwa/registerSw';
 
 vi.mock('../../client/IconUpdateNotice', () => ({
   getIconNoticeVisible: () => false,
@@ -15,6 +15,31 @@ afterEach(() => {
   resetSwUpdateState();
   localStorage.removeItem(pwaDismissedVersionKey('/'));
   localStorage.removeItem('deliverychannel_pwa_version_/');
+});
+
+describe('atualização com rascunho no painel', () => {
+  it('impede a recarga enquanto o rascunho está sujo e permite depois de salvar', async () => {
+    const reload = vi.fn();
+    const fetchImpl = vi.fn(async () => ({ ok: true, json: async () => ({ version: 'v1' }) } as Response));
+    await registerPwaServiceWorker({ pathname: '/', serviceWorker: null, fetchImpl, storage: localStorage, reload, win: null });
+    const ui = render(<PwaUpdateToast />);
+    act(() => {
+      setPwaAutoReloadBlocked('theme-draft', true);
+      triggerSwUpdateToast(null, 'v2');
+    });
+    const action = ui.getByTestId('pwa-update-action') as HTMLButtonElement;
+    expect(action.disabled).toBe(true);
+    expect(action.textContent).toContain('Salve ou descarte');
+    fireEvent.click(action);
+    act(() => applySwUpdate());
+    expect(reload).not.toHaveBeenCalled();
+    expect(ui.queryByTestId('pwa-update-toast')).not.toBeNull();
+    act(() => setPwaAutoReloadBlocked('theme-draft', false));
+    expect(action.disabled).toBe(false);
+    fireEvent.click(action);
+    expect(reload).toHaveBeenCalledTimes(1);
+    expect(ui.queryByTestId('pwa-update-toast')).toBeNull();
+  });
 });
 
 describe('dispensar aviso de atualização', () => {
