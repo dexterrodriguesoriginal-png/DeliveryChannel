@@ -248,8 +248,8 @@ export function formatCssBackground(bg: BackgroundStyleConfig): string {
     case 'gradient-radial': {
       const colors = resolveGradientColors(bg);
       let position: string = bg.radialPosition && RADIAL_POSITIONS.includes(bg.radialPosition) ? bg.radialPosition : 'center';
-      if (typeof bg.angle === 'number' && Number.isFinite(bg.angle)) {
-        const theta = (bg.angle % 360) * Math.PI / 180;
+      if (typeof bg.radialAngle === 'number' && Number.isFinite(bg.radialAngle)) {
+        const theta = (bg.radialAngle % 360) * Math.PI / 180;
         const x = Math.round((50 + 50 * Math.sin(theta)) * 100) / 100;
         const y = Math.round((50 - 50 * Math.cos(theta)) * 100) / 100;
         position = `${x}% ${y}%`;

@@ -112,15 +112,26 @@ describe('Motor de Design — Formatação de Fundos CSS', () => {
   it.each([
     [0, '50% 0%'], [90, '100% 50%'], [180, '50% 100%'],
     [270, '0% 50%'], [45, '85.36% 14.64%'], [360, '50% 0%'],
-  ] as const)('usa o ângulo radial %s acima da posição antiga', (angle, position) => {
+  ] as const)('usa o ângulo radial %s acima da posição antiga', (radialAngle, position) => {
     const tokens = createDefaultThemeTokens();
-    const bg = { ...tokens.backgrounds.general, type: 'gradient-radial' as const, radialPosition: 'left' as const, angle, gradientColors: [tokens.palette.primary, tokens.palette.secondary] };
+    const bg = { ...tokens.backgrounds.general, type: 'gradient-radial' as const, radialPosition: 'left' as const, angle: 90, radialAngle, gradientColors: [tokens.palette.primary, tokens.palette.secondary] };
     expect(formatCssBackground(bg)).toContain(`circle at ${position},`);
+  });
+
+  it.each([undefined, 'center', 'top'] as const)('preserva radial legado %s mesmo com ângulo linear residual após salvar e carregar', radialPosition => {
+    const tokens = createDefaultThemeTokens();
+    tokens.backgrounds.general = { ...tokens.backgrounds.general, type: 'gradient-radial', radialPosition, angle: 90 };
+    const saved = JSON.parse(JSON.stringify(tokensToTheme(tokens, { storeName: 'Loja' })));
+    const restored = themeToTokens(saved).backgrounds.general;
+    expect(restored.angle).toBe(90);
+    expect(restored.radialAngle).toBeUndefined();
+    expect(formatCssBackground(restored)).toContain(`circle at ${radialPosition ?? 'center'},`);
+    expect(formatCssBackground({ ...restored, type: 'gradient-linear' })).toContain('linear-gradient(90deg,');
   });
 
   it('ignora ângulo radial não finito e preserva a posição antiga', () => {
     const tokens = createDefaultThemeTokens();
-    expect(formatCssBackground({ ...tokens.backgrounds.general, type: 'gradient-radial', radialPosition: 'top', angle: NaN })).toContain('circle at top,');
+    expect(formatCssBackground({ ...tokens.backgrounds.general, type: 'gradient-radial', radialPosition: 'top', angle: 90, radialAngle: NaN })).toContain('circle at top,');
   });
 
   it('formata imagem com overlay e opacidade', () => {
