@@ -5,7 +5,7 @@ import { systemBarsFromTokens } from '../../../../lib/pwa/systemBars';
 import { useThemeDraft } from '../useThemeDraft';
 import { TEMPLATES } from '../../../../lib/theme/templates';
 import { DEFAULT_DELIVERY_CHANNEL_THEME } from '../../../../lib/theme/themeEngine';
-afterEach(cleanup);
+afterEach(() => { cleanup(); localStorage.removeItem('deliverychannel_theme_draft_loja-a'); localStorage.removeItem('deliverychannel_theme_draft_loja-b'); });
 const legacy = {
   ...DEFAULT_DELIVERY_CHANNEL_THEME,
   storeName: 'Minha loja',
@@ -14,6 +14,57 @@ const legacy = {
   bannerUrl: '/capa.png',
 };
 describe('rascunho do tema', () => {
+  it('restaura alterações por loja e limpa ao cancelar, desfazer ou salvar', () => {
+    const key = 'deliverychannel_theme_draft_loja-a';
+    const first = renderHook(() => useThemeDraft(legacy, 'loja-a'));
+    act(() => first.result.current.setDraftTheme(prev => ({ ...prev, tagline: 'Rascunho' })));
+    expect(localStorage.getItem(key)).toBeTruthy();
+    first.unmount();
+    const other = renderHook(() => useThemeDraft(legacy, 'loja-b'));
+    expect(other.result.current.isDirty).toBe(false);
+    other.unmount();
+    const restored = renderHook(() => useThemeDraft(legacy, 'loja-a'));
+    expect(restored.result.current.draftTheme.tagline).toBe('Rascunho');
+    expect(restored.result.current.isDirty).toBe(true);
+    act(() => restored.result.current.undo());
+    expect(localStorage.getItem(key)).toBeNull();
+    act(() => restored.result.current.setDraftTheme(prev => ({ ...prev, tagline: 'Cancelar' })));
+    act(() => restored.result.current.cancel());
+    expect(localStorage.getItem(key)).toBeNull();
+    act(() => restored.result.current.setDraftTheme(prev => ({ ...prev, tagline: 'Salvar' })));
+    const saved = restored.result.current.draftTheme;
+    act(() => restored.result.current.markSaved(saved, saved));
+    expect(localStorage.getItem(key)).toBeNull();
+    restored.unmount();
+    const reopened = renderHook(() => useThemeDraft(saved, 'loja-a'));
+    expect(reopened.result.current.isDirty).toBe(false);
+    expect(reopened.result.current.draftTheme).toEqual(saved);
+  });
+  it('preserva o rascunho e a chave da mesma loja após refetch do tema salvo', () => {
+    const key = 'deliverychannel_theme_draft_loja-a';
+    const { result, rerender } = renderHook(({ saved }) => useThemeDraft(saved, 'loja-a'), {
+      initialProps: { saved: legacy },
+    });
+    act(() => result.current.setDraftTheme(prev => ({ ...prev, tagline: 'Edição local' })));
+    const dirty = result.current.draftTheme;
+    const refreshed = { ...legacy, storeName: 'Nome atualizado no servidor' };
+    rerender({ saved: refreshed });
+    expect(result.current.draftTheme).toEqual(dirty);
+    expect(result.current.isDirty).toBe(true);
+    expect(JSON.parse(localStorage.getItem(key)!)).toMatchObject({ saved: refreshed, draft: dirty });
+    act(() => result.current.cancel());
+    expect(result.current.draftTheme).toEqual(refreshed);
+    expect(localStorage.getItem(key)).toBeNull();
+  });
+  it('não restaura rascunho baseado em versão anterior do tema salvo', () => {
+    const first = renderHook(() => useThemeDraft(legacy, 'loja-a'));
+    act(() => first.result.current.setDraftTheme(prev => ({ ...prev, tagline: 'Antigo' })));
+    first.unmount();
+    const saved = { ...legacy, tagline: 'Novo salvo' };
+    const reopened = renderHook(() => useThemeDraft(saved, 'loja-a'));
+    expect(reopened.result.current.draftTheme).toEqual(saved);
+    expect(reopened.result.current.isDirty).toBe(false);
+  });
   it('abre temas antigos sem alterações e aplica o catálogo preservando identidade', () => {
     const { result } = renderHook(() => useThemeDraft(legacy));
     expect(result.current.isDirty).toBe(false);

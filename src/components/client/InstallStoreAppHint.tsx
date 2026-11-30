@@ -65,7 +65,7 @@ export const InstallStoreAppHint: React.FC<Props> = ({ tenantId, storeName, colo
     : undefined;
   const deferred = useSyncExternalStore(subscribeInstall, getDeferredPrompt, () => null);
   const appInstalledEvt = useSyncExternalStore(subscribeInstall, wasAppInstalledEvent, () => false);
-  const [installed, setInstalled] = useState(() => isMarkedInstalled(localStorage, tenantId));
+  const [installed, setInstalled] = useState(() => isMarkedInstalled(localStorage, tenantId) || (audience === 'customer' && (isStandalone(window) || wasAppInstalledEvent())));
   const [invite, setInvite] = useState<{ kind: InviteKind; trigger: InviteTrigger } | null>(null);
   const [help, setHelp] = useState(false);
   const [nativeNotice, setNativeNotice] = useState(false);
@@ -122,7 +122,7 @@ export const InstallStoreAppHint: React.FC<Props> = ({ tenantId, storeName, colo
     let alive = true;
     const check = () => {
       if (isStandalone(window)) { markInstalled(localStorage, tenantId); setInstalled(true); return; }
-      detectInstalledApp().then(v => { if (alive && v) { markInstalled(localStorage, tenantId); setInstalled(true); } }).catch(() => {});
+      detectInstalledApp().then(v => { if (alive && v === true) { markInstalled(localStorage, tenantId); setInstalled(true); } }).catch(() => {});
     };
     const id = window.setInterval(check, 2000);
     const onVis = () => { if (document.visibilityState === 'visible') check(); };
@@ -133,11 +133,29 @@ export const InstallStoreAppHint: React.FC<Props> = ({ tenantId, storeName, colo
   }, [phase, tenantId]);
   // Visitas posteriores no navegador: detecta o app já instalado (Chrome Android, via related_applications).
   useEffect(() => {
-    if (standalone) return;
+    if (standalone || appInstalledEvt) return;
     let alive = true;
-    detectInstalledApp().then(v => { if (alive && v) { markInstalled(localStorage, tenantId); setInstalled(true); setAppDetected(true); setInvite(null); } });
-    return () => { alive = false; };
-  }, [standalone, tenantId]);
+    const check = () => {
+      detectInstalledApp().then(v => {
+        if (!alive || wasAppInstalledEvent()) return;
+        if (v === true) {
+          markInstalled(localStorage, tenantId);
+          setInstalled(true);
+          setAppDetected(true);
+          setInvite(null);
+        } else if (v === false && audience === 'customer' && !testOpenBar()) {
+          try { localStorage.removeItem(`deliverychannel_pwa_installed_${tenantId}`); } catch { /* ignora */ }
+          setInstalled(false);
+          setAppDetected(false);
+          setOpenBarClosed(false);
+        }
+      });
+    };
+    const onVisible = () => { if (document.visibilityState === 'visible') check(); };
+    check();
+    document.addEventListener('visibilitychange', onVisible);
+    return () => { alive = false; document.removeEventListener('visibilitychange', onVisible); };
+  }, [standalone, appInstalledEvt, tenantId, audience]);
   const openApp = () => {
     rememberOpenAttempt(sessionStorage, tenantId);
     openInstalledApp(startPath || currentStartPath(), {
@@ -165,20 +183,21 @@ export const InstallStoreAppHint: React.FC<Props> = ({ tenantId, storeName, colo
     if (deferred && installed && !standalone && !appInstalledEvt) {
       try { localStorage.removeItem(`deliverychannel_pwa_installed_${tenantId}`); } catch { /* ignora */ }
       setInstalled(false);
+      if (audience === 'customer') { setAppDetected(false); setOpenBarClosed(false); }
     }
-  }, [deferred, installed, standalone, appInstalledEvt, tenantId]);
+  }, [deferred, installed, standalone, appInstalledEvt, tenantId, audience]);
 
   const tryInvite = useCallback((trigger: InviteTrigger) => {
     const kind = decideInvite({
       now: Date.now(), trigger, record: readInvite(localStorage, tenantId), audience: audience === 'driver' ? 'driver' : 'customer',
-      installed: isMarkedInstalled(localStorage, tenantId) || wasAppInstalledEvent(), standalone: isStandalone(window),
+      installed: (audience === 'customer' ? installed : isMarkedInstalled(localStorage, tenantId)) || wasAppInstalledEvent(), standalone: isStandalone(window),
       busy: blockedRef.current || isEditableFocused(document),
     });
     if (!kind) return;
     recordInvite(localStorage, tenantId, Date.now());
     setHelp(false);
     setInvite({ kind, trigger });
-  }, [tenantId, audience]);
+  }, [tenantId, audience, installed]);
 
   // Cada carregamento/visita: convite após a identidade da loja carregar (pequeno atraso).
   useEffect(() => { const id = window.setTimeout(() => tryInvite('visit'), 1200); return () => window.clearTimeout(id); }, [tryInvite]);

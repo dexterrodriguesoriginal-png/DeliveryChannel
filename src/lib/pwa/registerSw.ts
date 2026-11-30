@@ -70,7 +70,14 @@ const reloadBlockers = new Set<string>();
  * nesses casos fica o toast "Nova versão disponível — atualizar" para o cliente decidir.
  */
 export function setPwaAutoReloadBlocked(key: string, blocked: boolean): void {
+  const changed = reloadBlockers.has(key) !== blocked;
   if (blocked) reloadBlockers.add(key); else reloadBlockers.delete(key);
+  if (changed && key === 'theme-draft') notify();
+}
+
+/** O editor do painel exige salvar ou descartar antes de recarregar manualmente. */
+export function isSwUpdateBlockedByThemeDraft(): boolean {
+  return currentScope === '/' && reloadBlockers.has('theme-draft');
 }
 
 function isEditable(el: unknown): boolean {
@@ -145,6 +152,27 @@ export function extractStoreSlugFromPath(pathname: string): string | null {
 
 export const pwaVersionStorageKey = (scope: string) => `deliverychannel_pwa_version_${scope}`;
 
+export const pwaDismissedVersionKey = (scope: string) => `deliverychannel_pwa_dismissed_version_${scope}`;
+const dismissedVersions = new Map<string, string>();
+let dismissedUnknownUpdate = false;
+
+function isDismissedVersion(version: string | null | undefined): boolean {
+  if (!version) return dismissedUnknownUpdate;
+  if (dismissedVersions.get(currentScope) === version) return true;
+  try { return activeStorage?.getItem(pwaDismissedVersionKey(currentScope)) === version; } catch { return false; }
+}
+
+export function dismissSwUpdate(): void {
+  if (pendingVersion) {
+    dismissedVersions.set(currentScope, pendingVersion);
+    try { activeStorage?.setItem(pwaDismissedVersionKey(currentScope), pendingVersion); } catch { /* mantém em memória */ }
+  } else {
+    dismissedUnknownUpdate = true;
+  }
+  updateAvailable = false;
+  notify();
+}
+
 let updateAvailable = false;
 let waitingWorker: SwWorkerLike | null = null;
 let currentScope = '/';
@@ -185,6 +213,8 @@ export function resetSwUpdateState(): void {
   documentVersion = null;
   activeRegistration = null;
   reloadBlockers.clear();
+  dismissedVersions.clear();
+  dismissedUnknownUpdate = false;
   notify();
 }
 
@@ -193,6 +223,7 @@ export function resetSwUpdateState(): void {
  * Retorna true se recarregou.
  */
 function autoReloadOrToast(worker?: SwWorkerLike | null, nextVersion?: string | null): boolean {
+  if (isDismissedVersion(nextVersion ?? pendingVersion)) return false;
   if (nextVersion && activeStorage) {
     // Grava antes de recarregar: a página nova já encontra a versão igual (sem loop).
     try { activeStorage.setItem(pwaVersionStorageKey(currentScope), nextVersion); } catch { /* ignora */ }
@@ -210,7 +241,11 @@ function autoReloadOrToast(worker?: SwWorkerLike | null, nextVersion?: string | 
 
 export function triggerSwUpdateToast(worker?: SwWorkerLike | null, nextVersion?: string | null): void {
   if (worker) waitingWorker = worker;
-  if (nextVersion) pendingVersion = nextVersion;
+  if (nextVersion) {
+    if (nextVersion !== pendingVersion) dismissedUnknownUpdate = false;
+    pendingVersion = nextVersion;
+  }
+  if (isDismissedVersion(pendingVersion)) return;
   updateAvailable = true;
   notify();
 }
@@ -220,6 +255,7 @@ export function triggerSwUpdateToast(worker?: SwWorkerLike | null, nextVersion?:
  * Envia SKIP_WAITING ao service worker em espera e recarrega ao assumir controle.
  */
 export function applySwUpdate(): void {
+  if (isSwUpdateBlockedByThemeDraft()) return;
   userRequestedUpdate = true;
   if (pendingVersion && activeStorage) {
     try {
@@ -333,7 +369,9 @@ export async function checkPwaVersion(opts: {
       return false;
     }
     if (previous !== remote) {
+      if (remote !== pendingVersion) dismissedUnknownUpdate = false;
       pendingVersion = remote;
+      if (isDismissedVersion(remote)) return false;
       await opts.registration?.update?.().catch(() => {});
       if (mode === 'resume') {
         autoReloadOrToast(opts.registration?.waiting ?? waitingWorker, remote);
@@ -361,6 +399,12 @@ export async function registerPwaServiceWorker(opts: RegisterSwOptions = {}): Pr
     opts.storage !== undefined ? opts.storage : typeof localStorage !== 'undefined' ? localStorage : null;
 
   const scope = resolvePwaScope(pathname);
+  if (currentScope !== scope) {
+    pendingVersion = null;
+    dismissedUnknownUpdate = false;
+    updateAvailable = false;
+    notify();
+  }
   currentScope = scope;
   activeStorage = storage;
   activeReload = opts.reload ?? (() => {
@@ -403,6 +447,10 @@ export async function registerPwaServiceWorker(opts: RegisterSwOptions = {}): Pr
         if (userRequestedUpdate) {
           userRequestedUpdate = false;
           autoReloadPending = false;
+          if (isSwUpdateBlockedByThemeDraft()) {
+            triggerSwUpdateToast(null, pendingVersion);
+            return;
+          }
           activeReload?.();
           return;
         }

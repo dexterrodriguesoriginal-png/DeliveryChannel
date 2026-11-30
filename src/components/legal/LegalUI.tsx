@@ -224,7 +224,7 @@ export function LegalBoundary({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const refresh = () => {
       if (document.visibilityState === 'visible') {
-        setResult(null);
+        // Preserve the accepted gate while revalidating in the background.
         setRetry((n) => n + 1);
       }
     };

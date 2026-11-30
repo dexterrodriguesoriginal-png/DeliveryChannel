@@ -3,19 +3,28 @@ import { ColorPicker } from '../../../../components/ui/ColorPicker';
 import { Card } from '../../../../components/ui/Card';
 import { Palette, AlertTriangle } from 'lucide-react';
 import { useThemeEditorContext } from '../ThemeEditorContext';
+import { normalizeHexColor, validateHexColor } from '../../../../lib/theme/themeEngine';
 
-export function ColorsTab() {
+import type { ReactNode } from 'react';
+import { SystemBarsCard } from './SystemBarsCard';
+
+export function ColorsTab({ afterBars }: { afterBars?: ReactNode } = {}) {
+  return (
+    <div className="space-y-4">
+      <MainColorsCard />
+      <SystemBarsCard />
+      {afterBars}
+      <FineColorsCard />
+    </div>
+  );
+}
+
+function MainColorsCard() {
   const {
     draftTokens,
     openBackgrounds,
-    activeColorTarget,
-    setActiveColorTarget,
-    hexInputError,
-    paletteTargets,
-    currentTargetColor,
-    handleColorChange,
+    updateTokens,
   } = useThemeEditorContext();
-  const colorTargets = paletteTargets.filter(item => !['bgGeneral', 'bgHeader', 'bgCard'].includes(item.id));
   const issues = themeContrastGuidance(draftTokens);
   return (
     <Card className="theme-tab-card p-5 space-y-5">
@@ -32,6 +41,37 @@ export function ColorsTab() {
         </div>
       </div>
 
+      <section className="space-y-2"><h4 className="text-xs font-bold">Fundos e cartões</h4><p className="text-xs text-gray-500">Cores sólidas, gradientes e imagens ficam juntos na aba Fundos. Cada superfície usa apenas o modo escolhido; a cor base permanece como alternativa à imagem.</p><div className="flex flex-wrap gap-2">{([['general', 'Fundo geral'], ['header', 'Cabeçalho'], ['card', 'Cartões']] as const).map(([surface, label]) => <button type="button" className="theme-secondary" key={surface} onClick={() => openBackgrounds?.(surface)}>{label}</button>)}</div></section>
+      {issues.length > 0 && <div role="status" className="space-y-2 text-xs">
+        <p className="font-bold">Contraste: algumas combinações podem dificultar a leitura.</p>
+        {issues.map(issue => <p key={issue.label}>{issue.label}: {issue.ratio.toFixed(2)}:1 (recomendado {issue.minimum}:1). Sugestão para a cor do texto/ícone: <code>{issue.suggestion}</code>.</p>)}
+        <p>Sua escolha será mantida. Em gradientes e imagens, confira também as áreas claras e escuras na prévia.</p>
+      </div>}
+      <ColorPicker
+        color={draftTokens.palette.primary}
+        onChange={color => { if (validateHexColor(color)) updateTokens(tokens => ({ ...tokens, palette: { ...tokens.palette, primary: normalizeHexColor(color) } })); }}
+        label="Cor principal"
+        defaultColor={draftTokens.palette.primary}
+        testIdPrefix="primary-color-picker"
+      />
+    </Card>
+  );
+}
+
+/** Ajustes finos, montados após as barras do celular. */
+function FineColorsCard() {
+  const {
+    draftTokens,
+    activeColorTarget,
+    setActiveColorTarget,
+    hexInputError,
+    paletteTargets,
+    currentTargetColor,
+    handleColorChange,
+  } = useThemeEditorContext();
+  const colorTargets = paletteTargets.filter(item => !['bgGeneral', 'bgHeader', 'bgCard'].includes(item.id));
+  return (
+    <Card className="theme-tab-card p-5 space-y-5">
       {/* Seletor de Alvos de Cor */}
       <div className="space-y-2">
         <span className="text-xs font-bold text-gray-700 block">
@@ -67,12 +107,6 @@ export function ColorsTab() {
         </div>
       </div>
 
-      <section className="space-y-2"><h4 className="text-xs font-bold">Fundos e cartões</h4><p className="text-xs text-gray-500">Cores sólidas, gradientes e imagens ficam juntos na aba Fundos. Cada superfície usa apenas o modo escolhido; a cor base permanece como alternativa à imagem.</p><div className="flex flex-wrap gap-2">{([['general', 'Fundo geral'], ['header', 'Cabeçalho'], ['card', 'Cartões']] as const).map(([surface, label]) => <button type="button" className="theme-secondary" key={surface} onClick={() => openBackgrounds?.(surface)}>{label}</button>)}</div></section>
-      {issues.length > 0 && <div role="status" className="space-y-2 text-xs">
-        <p className="font-bold">Contraste: algumas combinações podem dificultar a leitura.</p>
-        {issues.map(issue => <p key={issue.label}>{issue.label}: {issue.ratio.toFixed(2)}:1 (recomendado {issue.minimum}:1). Sugestão para a cor do texto/ícone: <code>{issue.suggestion}</code>.</p>)}
-        <p>Sua escolha será mantida. Em gradientes e imagens, confira também as áreas claras e escuras na prévia.</p>
-      </div>}
       {/* Editor da Cor Ativa */}
       <div className="p-4 rounded-xl border border-gray-200 bg-gray-50/60 space-y-3">
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">

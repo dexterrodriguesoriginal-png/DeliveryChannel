@@ -1,7 +1,7 @@
 import { themeContrastGuidance } from '../../../../lib/theme/contrastGuidance';
 import { ColorPicker } from '../../../../components/ui/ColorPicker';
 import { Card } from '../../../../components/ui/Card';
-import { BackgroundStyleConfig } from '../../../../types/theme';
+import { BackgroundStyleConfig, RADIAL_POSITIONS } from '../../../../types/theme';
 import {
   validateHexColor,
   normalizeHexColor,
@@ -12,6 +12,12 @@ import { ThemeImageUploader } from '../../../../components/establishment/theme/T
 import { RotateCcw, Layout, X, Move, Trash2, ZoomIn, Plus } from 'lucide-react';
 import { useThemeEditorContext } from '../ThemeEditorContext';
 import { GradientAngleControl } from './GradientAngleControl';
+
+const RADIAL_LABELS: Record<(typeof RADIAL_POSITIONS)[number], string> = {
+  center: 'Centro', top: 'Topo', bottom: 'Base', left: 'Esquerda', right: 'Direita',
+  'top left': 'Superior esquerdo', 'top right': 'Superior direito',
+  'bottom left': 'Inferior esquerdo', 'bottom right': 'Inferior direito',
+};
 
 export function BackgroundsTab() {
   const {
@@ -231,6 +237,26 @@ export function BackgroundsTab() {
 
                 {currentBg.type === 'gradient-linear' && (
                   <GradientAngleControl angle={currentBg.angle} onChange={(angle) => updateCurrentBg({ angle })} />
+                )}
+
+                {currentBg.type === 'gradient-radial' && (
+                  <div className="space-y-2" data-testid="gradient-radial-control">
+                    <p id="gradient-radial-label" className="text-[11px] font-bold text-gray-600">Direção do gradiente</p>
+                    <div role="group" aria-labelledby="gradient-radial-label" className="grid grid-cols-3 gap-1.5">
+                      {([ 'top left', 'top', 'top right', 'left', 'center', 'right', 'bottom left', 'bottom', 'bottom right' ] as const).map(position => {
+                        const selected = (currentBg.radialPosition ?? 'center') === position;
+                        return (
+                          <button key={position} type="button"
+                            data-testid={`gradient-radial-${position.replace(' ', '-')}`}
+                            aria-pressed={selected}
+                            onClick={() => updateCurrentBg({ radialPosition: position })}
+                            className={`rounded-lg border px-2 py-2 text-[11px] font-bold transition ${selected ? 'border-emerald-700 bg-emerald-700 text-white' : 'border-gray-200 bg-white text-gray-700 hover:border-gray-400'}`}>
+                            {RADIAL_LABELS[position]}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
                 )}
 
                 {/* Abas / Botões de Cada Parada de Cor */}

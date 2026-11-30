@@ -10,24 +10,44 @@ export function templateTokens(template: StoreTemplate, previous: ThemeTokens, e
   const next = copy(template.tokens);
   const old = systemBarsFromTokens(previous);
   const incoming = systemBarsFromTokens(next);
-  return { ...next, meta: { ...next.meta, templateId: template.id, appTabBarColor: next.meta?.appTabBarColor ?? null,
+  return { ...next, meta: { ...next.meta, logoConfirmedUrl: previous.meta?.logoConfirmedUrl, templateId: template.id, appTabBarColor: next.meta?.appTabBarColor ?? null,
     systemBars: { ...next.meta?.systemBars, statusBarColor: enabled.status ? incoming.status : old.status, navBarColor: enabled.nav ? incoming.nav : old.nav } } };
 }
 
 const copy = <T>(value: T): T => JSON.parse(JSON.stringify(value));
 const equal = (a: TenantTheme, b: TenantTheme) => JSON.stringify(a) === JSON.stringify(b);
 interface DraftState {
+  storeId?: string;
   saved: TenantTheme;
   draft: TenantTheme;
   history: TenantTheme[];
 }
+const storageKey = (storeId: string) => `deliverychannel_theme_draft_${storeId}`;
+
+function initialDraft(saved: TenantTheme, storeId?: string): DraftState {
+  const initial = { storeId, saved: copy(saved), draft: copy(saved), history: [] as TenantTheme[] };
+  if (!storeId) return initial;
+  try {
+    const raw = localStorage.getItem(storageKey(storeId));
+    if (raw) {
+      const cached = JSON.parse(raw) as Pick<DraftState, 'saved' | 'draft' | 'history'>;
+      if (cached.saved && cached.draft && equal(cached.saved, saved) && !equal(cached.draft, saved)) {
+        return { ...initial, draft: cached.draft, history: Array.isArray(cached.history) ? cached.history.slice(-50) : [] };
+      }
+    }
+  } catch { /* armazenamento indisponível ou inválido */ }
+  return initial;
+}
+
 type Action =
+  | { type: 'switch'; value: DraftState }
   | { type: 'edit'; value: React.SetStateAction<TenantTheme> }
   | { type: 'undo' | 'cancel' }
   | { type: 'saved'; value: TenantTheme; submitted: TenantTheme }
   | { type: 'external'; value: TenantTheme };
 function reducer(state: DraftState, action: Action): DraftState {
   switch (action.type) {
+    case 'switch': return action.value;
     case 'edit': {
       const next = typeof action.value === 'function' ? action.value(state.draft) : action.value;
       if (equal(next, state.draft)) return state;
@@ -41,6 +61,7 @@ function reducer(state: DraftState, action: Action): DraftState {
       return { ...state, draft: copy(state.saved), history: [] };
     case 'saved':
       return {
+        storeId: state.storeId,
         saved: copy(action.value),
         draft: equal(state.draft, action.submitted) ? copy(action.value) : state.draft,
         history: [],
@@ -48,6 +69,7 @@ function reducer(state: DraftState, action: Action): DraftState {
     case 'external': {
       if (equal(state.saved, action.value)) return state;
       return {
+        storeId: state.storeId,
         saved: copy(action.value),
         draft: equal(state.draft, state.saved) ? copy(action.value) : state.draft,
         history: [],
@@ -57,15 +79,21 @@ function reducer(state: DraftState, action: Action): DraftState {
 }
 
 /** A tenant-scoped draft. Applying a model never writes to the backend. */
-export function useThemeDraft(savedTheme: TenantTheme) {
-  const [state, dispatch] = useReducer(reducer, savedTheme, (saved) => ({
-    saved: copy(saved),
-    draft: copy(saved),
-    history: [],
-  }));
+export function useThemeDraft(savedTheme: TenantTheme, storeId?: string) {
+  const [state, dispatch] = useReducer(reducer, savedTheme, saved => initialDraft(saved, storeId));
+  if (state.storeId !== storeId) {
+    dispatch({ type: 'switch', value: initialDraft(savedTheme, storeId) });
+  }
+  useEffect(() => {
+    if (!storeId || state.storeId !== storeId) return;
+    try {
+      if (equal(state.draft, state.saved)) localStorage.removeItem(storageKey(storeId));
+      else localStorage.setItem(storageKey(storeId), JSON.stringify({ saved: state.saved, draft: state.draft, history: state.history }));
+    } catch { /* mantém o rascunho em memória */ }
+  }, [state, storeId]);
   useEffect(() => {
     dispatch({ type: 'external', value: savedTheme });
-  }, [savedTheme]);
+  }, [savedTheme, storeId]);
   const setDraftTheme = useCallback(
     (value: React.SetStateAction<TenantTheme>) => dispatch({ type: 'edit', value }),
     []

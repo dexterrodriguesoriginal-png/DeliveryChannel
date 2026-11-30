@@ -53,11 +53,14 @@ export function openInstalledApp(startPath: string, env: OpenEnv = {
   return 'navigate';
 }
 
-/** Detecta o app instalado via getInstalledRelatedApps (Chrome Android, mesma origem/escopo). */
-export async function detectInstalledApp(nav: Navigator = navigator): Promise<boolean> {
-  const fn = (nav as unknown as { getInstalledRelatedApps?: () => Promise<{ platform: string }[]> }).getInstalledRelatedApps;
-  if (typeof fn !== 'function') return false;
-  try { const apps = await fn.call(nav); return apps.some(a => a.platform === 'webapp'); } catch { return false; }
+/** true = instalado; false = consulta concluída sem webapp; null = detecção indisponível. */
+export async function detectInstalledApp(nav: Navigator = navigator): Promise<boolean | null> {
+  try {
+    const fn = (nav as unknown as { getInstalledRelatedApps?: () => Promise<{ platform: string }[]> }).getInstalledRelatedApps;
+    if (typeof fn !== 'function') return null;
+    const apps = await fn.call(nav);
+    return apps.some(a => a.platform === 'webapp');
+  } catch { return null; }
 }
 
 const openAttemptKey = (appId: string) => `deliverychannel_pwa_open_attempt_${appId}`;

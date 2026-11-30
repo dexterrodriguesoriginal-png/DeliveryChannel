@@ -32,6 +32,7 @@ import { appBaseNavColorToSave } from '../../../lib/pwa/appVersionMode';
 import { systemBarsFromTokens } from '../../../lib/pwa/systemBars';
 import { appTabBarColor } from '../../../lib/theme/appTabBar';
 import { invalidateStorePwaCache } from '../../../lib/pwa/invalidateStoreCache';
+import { setPwaAutoReloadBlocked } from '../../../lib/pwa/registerSw';
 import { useThemeControls } from './useThemeControls';
 import { ThemeEditorContext } from './ThemeEditorContext';
 import { TemplateGallery } from './TemplateGallery';
@@ -41,7 +42,6 @@ import { PresentationScreenCard } from './tabs/PresentationScreenCard';
 import { useModules } from '../../../hooks/useModules';
 import { ColorsTab } from './tabs/ColorsTab';
 import { OwnerBrandChecklist } from './OwnerBrandChecklist';
-import { SystemBarsCard } from './tabs/SystemBarsCard';
 import { BackgroundsTab } from './tabs/BackgroundsTab';
 import { FontsTab } from './tabs/FontsTab';
 import { StyleTab } from './tabs/StyleTab';
@@ -64,7 +64,11 @@ export function ThemeEditorShell({ tenant, active = true }: { tenant: Tenant; ac
   const { showToast } = useToast();
   const { modules, activeRole } = useModules();
   const presentationEnabled = Boolean(modules?.has('store_presentation')) && activeRole === 'OWNER';
-  const draft = useThemeDraft(tenant.theme);
+  const draft = useThemeDraft(tenant.theme, tenant.id);
+  useEffect(() => {
+    setPwaAutoReloadBlocked('theme-draft', draft.isDirty);
+    return () => setPwaAutoReloadBlocked('theme-draft', false);
+  }, [draft.isDirty]);
   const [barsEnabled, setBarsEnabled] = useState({ status: false, nav: false });
   const controls = useThemeControls(draft.draftTokens, draft.updateTokens, barsEnabled);
   useEffect(() => { setBarsEnabled({ status: false, nav: false }); }, [tenant.id, active]);
@@ -285,14 +289,13 @@ export function ThemeEditorShell({ tenant, active = true }: { tenant: Tenant; ac
             aria-label="Conteúdo do editor"
           >
             <fieldset disabled={saving} className="min-w-0 border-0 p-0">
-              {activeRole === 'OWNER' && <OwnerBrandChecklist
+              {tab === 'identity' && activeRole === 'OWNER' && <OwnerBrandChecklist
                 draftTheme={draft.draftTheme}
                 savedTheme={tenant.theme}
                 barsReviewed={reviewedBars === barsKey}
                 previewViewed={viewedTheme === previewKey}
                 slug={tenant.slug}
                 storeName={tenant.name}
-                onNavigate={setTab}
               />}
               <div hidden={tab !== 'models'}>
                 <BarSwitches enabled={barsEnabled} onChange={setBarsEnabled} />
@@ -312,13 +315,9 @@ export function ThemeEditorShell({ tenant, active = true }: { tenant: Tenant; ac
               </div>
               {tab === 'identity' && <div className="space-y-4"><IdentityTab />{presentationEnabled && <PresentationScreenCard />}</div>}
               {tab === 'colors' && (
-                <div className="space-y-4">
-                  <ColorsTab />
-                  <SystemBarsCard />
-                  {activeRole === 'OWNER' && <button type="button" className="theme-secondary" onClick={() => setReviewedBars(barsKey)}>
-                    {reviewedBars === barsKey ? 'Cores das barras revisadas' : 'Confirmar revisão das barras'}
-                  </button>}
-                </div>
+                <ColorsTab afterBars={activeRole === 'OWNER' && <button type="button" className="theme-secondary" onClick={() => setReviewedBars(barsKey)}>
+                  {reviewedBars === barsKey ? 'Cores das barras revisadas' : 'Confirmar revisão das barras'}
+                </button>} />
               )}
               {tab === 'backgrounds' && <BackgroundsTab />}
               {tab === 'fonts' && <FontsTab />}
