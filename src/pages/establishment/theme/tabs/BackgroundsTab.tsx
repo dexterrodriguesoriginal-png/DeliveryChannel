@@ -19,6 +19,11 @@ const RADIAL_LABELS: Record<(typeof RADIAL_POSITIONS)[number], string> = {
   'bottom left': 'Inferior esquerdo', 'bottom right': 'Inferior direito',
 };
 
+const RADIAL_ANGLES: Record<(typeof RADIAL_POSITIONS)[number], number | undefined> = {
+  center: undefined, top: 0, 'top right': 45, right: 90, 'bottom right': 135,
+  bottom: 180, 'bottom left': 225, left: 270, 'top left': 315,
+};
+
 export function BackgroundsTab() {
   const {
     activeTenant,
@@ -235,21 +240,26 @@ export function BackgroundsTab() {
                   />
                 </div>
 
-                {currentBg.type === 'gradient-linear' && (
-                  <GradientAngleControl angle={currentBg.angle} onChange={(angle) => updateCurrentBg({ angle })} />
-                )}
+                <GradientAngleControl
+                  angle={currentBg.type === 'gradient-radial' && !Number.isFinite(currentBg.angle)
+                    ? RADIAL_ANGLES[currentBg.radialPosition ?? 'center']
+                    : currentBg.angle}
+                  onChange={(angle) => updateCurrentBg({ angle })}
+                />
 
                 {currentBg.type === 'gradient-radial' && (
                   <div className="space-y-2" data-testid="gradient-radial-control">
                     <p id="gradient-radial-label" className="text-[11px] font-bold text-gray-600">Direção do gradiente</p>
                     <div role="group" aria-labelledby="gradient-radial-label" className="grid grid-cols-3 gap-1.5">
                       {([ 'top left', 'top', 'top right', 'left', 'center', 'right', 'bottom left', 'bottom', 'bottom right' ] as const).map(position => {
-                        const selected = (currentBg.radialPosition ?? 'center') === position;
+                        const selected = typeof currentBg.angle === 'number' && Number.isFinite(currentBg.angle)
+                          ? RADIAL_ANGLES[position] === ((currentBg.angle % 360) + 360) % 360
+                          : (currentBg.radialPosition ?? 'center') === position;
                         return (
                           <button key={position} type="button"
                             data-testid={`gradient-radial-${position.replace(' ', '-')}`}
                             aria-pressed={selected}
-                            onClick={() => updateCurrentBg({ radialPosition: position })}
+                            onClick={() => updateCurrentBg({ radialPosition: position, angle: RADIAL_ANGLES[position] })}
                             className={`rounded-lg border px-2 py-2 text-[11px] font-bold transition ${selected ? 'border-emerald-700 bg-emerald-700 text-white' : 'border-gray-200 bg-white text-gray-700 hover:border-gray-400'}`}>
                             {RADIAL_LABELS[position]}
                           </button>

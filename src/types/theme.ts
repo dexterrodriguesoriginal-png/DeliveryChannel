@@ -13,7 +13,7 @@ export interface BackgroundStyleConfig {
   color: ColorHex;
   gradientStops?: number; // Número de paradas (2 a 5)
   gradientColors?: ColorHex[];
-  angle?: number; // 0 a 360 graus para linear
+  angle?: number; // 0 a 360 graus: direção linear ou posição angular do centro radial
   radialPosition?: RadialPosition; // Centro do gradiente radial (padrão: center)
   imageUrl?: string;
   position?: 'center' | 'top' | 'bottom';

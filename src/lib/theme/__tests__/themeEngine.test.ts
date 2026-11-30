@@ -109,6 +109,20 @@ describe('Motor de Design — Formatação de Fundos CSS', () => {
     expect(formatCssBackground(bg)).toBe(`radial-gradient(circle at ${radialPosition}, ${bg.gradientColors.join(', ')})`);
   });
 
+  it.each([
+    [0, '50% 0%'], [90, '100% 50%'], [180, '50% 100%'],
+    [270, '0% 50%'], [45, '85.36% 14.64%'], [360, '50% 0%'],
+  ] as const)('usa o ângulo radial %s acima da posição antiga', (angle, position) => {
+    const tokens = createDefaultThemeTokens();
+    const bg = { ...tokens.backgrounds.general, type: 'gradient-radial' as const, radialPosition: 'left' as const, angle, gradientColors: [tokens.palette.primary, tokens.palette.secondary] };
+    expect(formatCssBackground(bg)).toContain(`circle at ${position},`);
+  });
+
+  it('ignora ângulo radial não finito e preserva a posição antiga', () => {
+    const tokens = createDefaultThemeTokens();
+    expect(formatCssBackground({ ...tokens.backgrounds.general, type: 'gradient-radial', radialPosition: 'top', angle: NaN })).toContain('circle at top,');
+  });
+
   it('formata imagem com overlay e opacidade', () => {
     const css = formatCssBackground({
       type: 'image',
