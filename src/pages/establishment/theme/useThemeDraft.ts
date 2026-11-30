@@ -10,7 +10,7 @@ export function templateTokens(template: StoreTemplate, previous: ThemeTokens, e
   const next = copy(template.tokens);
   const old = systemBarsFromTokens(previous);
   const incoming = systemBarsFromTokens(next);
-  return { ...next, meta: { ...next.meta, templateId: template.id, appTabBarColor: next.meta?.appTabBarColor ?? null,
+  return { ...next, meta: { ...next.meta, logoConfirmedUrl: previous.meta?.logoConfirmedUrl, templateId: template.id, appTabBarColor: next.meta?.appTabBarColor ?? null,
     systemBars: { ...next.meta?.systemBars, statusBarColor: enabled.status ? incoming.status : old.status, navBarColor: enabled.nav ? incoming.nav : old.nav } } };
 }
 
