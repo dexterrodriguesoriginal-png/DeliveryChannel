@@ -45,6 +45,30 @@ function Harness() {
 }
 
 describe('editor: cores das barras do celular', () => {
+  it('destaca a proteção em verde e mantém os dois switches independentes', () => {
+    const ui = render(<Harness />);
+    const card = ui.getByTestId('bar-protection-card');
+    expect(card.classList.contains('bg-emerald-50')).toBe(true);
+    expect(card.classList.contains('border-emerald-200')).toBe(true);
+    expect(card.classList.contains('bg-slate-50')).toBe(false);
+    expect(card.classList.contains('border-slate-200')).toBe(false);
+    const protection = within(card);
+    expect(protection.getByText('Proteção das barras do celular')).toBeTruthy();
+    expect(protection.getByText('Barras protegidas mantêm sua cor ao trocar de tema. A barra de ícones interna continua livre.')).toBeTruthy();
+    const status = protection.getByRole('switch', { name: 'Habilitar barra de status' }) as HTMLInputElement;
+    const nav = protection.getByRole('switch', { name: 'Habilitar barra de navegação' }) as HTMLInputElement;
+    expect(status.checked).toBe(false);
+    expect(nav.checked).toBe(false);
+    fireEvent.click(status);
+    expect(status.checked).toBe(true);
+    expect(nav.checked).toBe(false);
+    fireEvent.click(nav);
+    expect(status.checked).toBe(true);
+    expect(nav.checked).toBe(true);
+    fireEvent.click(status);
+    expect(status.checked).toBe(false);
+    expect(nav.checked).toBe(true);
+  });
   it('edita as barras independentemente e permite restaurar o fundo padrão interno', () => {
     const ui = render(<Harness />);
     const tabs = ui.getByTestId('customer-bottom-nav');

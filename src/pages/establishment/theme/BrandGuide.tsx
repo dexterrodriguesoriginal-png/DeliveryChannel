@@ -7,13 +7,13 @@ import { Lock, Unlock, Smartphone, Palette, Eye, QrCode, RefreshCw, Image } from
 import type { BarLocks } from './useThemeDraft';
 
 export function BarSwitches({ enabled, onChange }: { enabled: BarLocks; onChange: (value: BarLocks) => void }) {
-  return <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-2">
-    <p className="text-xs font-bold text-slate-900">Proteção das barras do celular</p>
-    {([{ key: 'status', label: 'Habilitar barra de status' }, { key: 'nav', label: 'Habilitar barra de navegação' }] as const).map(({ key, label }) => <label key={key} className="flex items-center gap-2 text-sm text-slate-700">
-      <input type="checkbox" role="switch" checked={enabled[key]} onChange={e => onChange({ ...enabled, [key]: e.target.checked })} />
-      {enabled[key] ? <Unlock size={14} /> : <Lock size={14} />}{label}
+  return <div data-testid="bar-protection-card" className="rounded-xl border border-emerald-200 bg-emerald-50 p-5 space-y-3">
+    <p className="text-base font-bold text-slate-900">Proteção das barras do celular</p>
+    {([{ key: 'status', label: 'Habilitar barra de status' }, { key: 'nav', label: 'Habilitar barra de navegação' }] as const).map(({ key, label }) => <label key={key} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg px-2 py-2 text-base font-medium text-slate-800">
+      <input type="checkbox" role="switch" className="h-6 w-6 shrink-0 cursor-pointer accent-emerald-700" checked={enabled[key]} onChange={e => onChange({ ...enabled, [key]: e.target.checked })} />
+      {enabled[key] ? <Unlock size={18} className="shrink-0 text-emerald-700" aria-hidden="true" /> : <Lock size={18} className="shrink-0 text-emerald-700" aria-hidden="true" />}{label}
     </label>)}
-    <p className="text-xs text-slate-500">Barras protegidas mantêm sua cor ao trocar de tema. A barra de ícones interna continua livre.</p>
+    <p className="text-sm leading-relaxed text-slate-700">Barras protegidas mantêm sua cor ao trocar de tema. A barra de ícones interna continua livre.</p>
   </div>;
 }
 const topics = [
