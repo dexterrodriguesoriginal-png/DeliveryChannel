@@ -64,7 +64,7 @@ export function ThemeEditorShell({ tenant, active = true }: { tenant: Tenant; ac
   const { showToast } = useToast();
   const { modules, activeRole } = useModules();
   const presentationEnabled = Boolean(modules?.has('store_presentation')) && activeRole === 'OWNER';
-  const draft = useThemeDraft(tenant.theme);
+  const draft = useThemeDraft(tenant.theme, tenant.id);
   const [barsEnabled, setBarsEnabled] = useState({ status: false, nav: false });
   const controls = useThemeControls(draft.draftTokens, draft.updateTokens, barsEnabled);
   useEffect(() => { setBarsEnabled({ status: false, nav: false }); }, [tenant.id, active]);
