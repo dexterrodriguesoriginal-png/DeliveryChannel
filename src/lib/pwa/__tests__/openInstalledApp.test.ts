@@ -67,8 +67,11 @@ describe('openInstalledApp', () => {
     rememberOpenAttempt(storage, 'driver', 1000);
     expect(consumeOpenAttempt(storage, 'driver', 12000)).toBe(false);
   });
-  it('detecção sem API retorna false; com webapp retorna true', async () => {
-    expect(await detectInstalledApp({} as Navigator)).toBe(false);
+  it('distingue API indisponível, erro, ausência confirmada e instalação', async () => {
+    expect(await detectInstalledApp({} as Navigator)).toBeNull();
+    expect(await detectInstalledApp({ getInstalledRelatedApps: async () => { throw new Error('indisponível'); } } as unknown as Navigator)).toBeNull();
+    expect(await detectInstalledApp({ getInstalledRelatedApps: async () => [] } as unknown as Navigator)).toBe(false);
+    expect(await detectInstalledApp({ getInstalledRelatedApps: async () => [{ platform: 'play' }] } as unknown as Navigator)).toBe(false);
     expect(await detectInstalledApp({ getInstalledRelatedApps: async () => [{ platform: 'webapp' }] } as unknown as Navigator)).toBe(true);
   });
   it('manifesto tem link capturing e auto-referência', () => {
