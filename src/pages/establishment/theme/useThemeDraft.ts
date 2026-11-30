@@ -69,6 +69,7 @@ function reducer(state: DraftState, action: Action): DraftState {
     case 'external': {
       if (equal(state.saved, action.value)) return state;
       return {
+        storeId: state.storeId,
         saved: copy(action.value),
         draft: equal(state.draft, state.saved) ? copy(action.value) : state.draft,
         history: [],
