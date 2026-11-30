@@ -5,12 +5,16 @@
 
 export type ColorHex = string;
 
+export const RADIAL_POSITIONS = ['center', 'top', 'bottom', 'left', 'right', 'top left', 'top right', 'bottom left', 'bottom right'] as const;
+export type RadialPosition = (typeof RADIAL_POSITIONS)[number];
+
 export interface BackgroundStyleConfig {
   type: 'solid' | 'gradient-linear' | 'gradient-radial' | 'image';
   color: ColorHex;
   gradientStops?: number; // Número de paradas (2 a 5)
   gradientColors?: ColorHex[];
   angle?: number; // 0 a 360 graus para linear
+  radialPosition?: RadialPosition; // Centro do gradiente radial (padrão: center)
   imageUrl?: string;
   position?: 'center' | 'top' | 'bottom';
   positionX?: number; // 0 a 100 (%) para enquadramento horizontal interativo
