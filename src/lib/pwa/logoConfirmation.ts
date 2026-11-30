@@ -29,7 +29,13 @@ export function isLogoConfirmed(theme: ThemeLike): boolean {
  */
 export function logoConfirmedUrlToSave(draft: ThemeLike, saved: ThemeLike): string {
   const meta = draft?.tokens?.meta;
-  if (meta && typeof meta.logoConfirmedUrl === 'string') return clean(meta.logoConfirmedUrl);
+  const current = clean(draft?.logoUrl);
+  const previous = clean(saved?.logoUrl);
+  const explicit = clean(meta?.logoConfirmedUrl);
+  // Modelos e ajustes de cores não podem apagar uma confirmação pública existente.
+  if (current && current === previous && isLogoConfirmed(saved)) return current;
+  if (explicit && explicit === current) return explicit;
+  // Uma troca real continua pendente até a confirmação explícita da nova logo.
   return confirmedLogoUrl(saved);
 }
 
