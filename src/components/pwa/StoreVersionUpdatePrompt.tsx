@@ -1,3 +1,4 @@
+import { DEFAULT_PALETTE } from '../../lib/theme/themeEngine';
 import React, { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 import { JUST_INSTALLED_TTL_MS, readJustInstalled } from '../../lib/pwa/appIdentity';
@@ -65,7 +66,7 @@ export function StoreVersionUpdatePrompt({ navigate = navigateToVersion, ...prop
       style={{ backgroundColor: 'var(--dc-bg-card-color)', color: 'var(--dc-text-main)', borderColor: 'var(--dc-border)' }}>
       <p className="flex-1 text-xs font-medium">Nova versão da loja disponível</p>
       <button type="button" className="rounded-full px-3 py-2 text-xs font-semibold"
-        style={{ backgroundColor: 'var(--dc-primary)', color: 'var(--dc-button-text)' }}
+        style={{ backgroundColor: DEFAULT_PALETTE.primary, color: 'white' }}
         onClick={() => navigate(versionedUpdateSessionUrl(slug, currentIdentity))}>Baixar nova versão</button>
       <button type="button" aria-label="Fechar aviso de atualização" className="rounded-lg p-2"
         style={{ color: 'var(--dc-text-main)' }} onClick={dismiss}><X className="h-4 w-4" /></button>
