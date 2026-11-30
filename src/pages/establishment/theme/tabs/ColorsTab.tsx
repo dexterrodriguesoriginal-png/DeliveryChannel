@@ -3,8 +3,23 @@ import { ColorPicker } from '../../../../components/ui/ColorPicker';
 import { Card } from '../../../../components/ui/Card';
 import { Palette, AlertTriangle } from 'lucide-react';
 import { useThemeEditorContext } from '../ThemeEditorContext';
+import { normalizeHexColor, validateHexColor } from '../../../../lib/theme/themeEngine';
 
-export function ColorsTab() {
+import type { ReactNode } from 'react';
+import { SystemBarsCard } from './SystemBarsCard';
+
+export function ColorsTab({ afterBars }: { afterBars?: ReactNode } = {}) {
+  return (
+    <div className="space-y-4">
+      <MainColorsCard />
+      <SystemBarsCard />
+      {afterBars}
+      <FineColorsCard />
+    </div>
+  );
+}
+
+function MainColorsCard() {
   const {
     draftTokens,
     openBackgrounds,
@@ -34,7 +49,7 @@ export function ColorsTab() {
       </div>}
       <ColorPicker
         color={draftTokens.palette.primary}
-        onChange={color => updateTokens(tokens => ({ ...tokens, palette: { ...tokens.palette, primary: color } }))}
+        onChange={color => { if (validateHexColor(color)) updateTokens(tokens => ({ ...tokens, palette: { ...tokens.palette, primary: normalizeHexColor(color) } })); }}
         label="Cor principal"
         defaultColor={draftTokens.palette.primary}
         testIdPrefix="primary-color-picker"
@@ -44,7 +59,7 @@ export function ColorsTab() {
 }
 
 /** Ajustes finos, montados após as barras do celular. */
-export function FineColorsCard() {
+function FineColorsCard() {
   const {
     draftTokens,
     activeColorTarget,
