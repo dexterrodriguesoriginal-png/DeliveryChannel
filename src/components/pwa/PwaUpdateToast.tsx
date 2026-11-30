@@ -7,11 +7,13 @@ import {
   applySwUpdate,
   dismissSwUpdate,
   isSwUpdateAvailable,
+  isSwUpdateBlockedByThemeDraft,
   subscribeSwUpdate,
 } from '../../lib/pwa/registerSw';
 
 export const PwaUpdateToast: React.FC = () => {
   const visible = useSyncExternalStore(subscribeSwUpdate, isSwUpdateAvailable, () => false);
+  const blocked = useSyncExternalStore(subscribeSwUpdate, isSwUpdateBlockedByThemeDraft, () => false);
   const iconNoticeVisible = useSyncExternalStore(subscribeIconNotice, getIconNoticeVisible, () => false);
   if (!visible || iconNoticeVisible || isInstallSession(window.location.search) || isVisualUpdateSession(window.location.search)) return null;
 
@@ -26,11 +28,12 @@ export const PwaUpdateToast: React.FC = () => {
       <button
         type="button"
         onClick={() => applySwUpdate()}
+        disabled={blocked}
         data-testid="pwa-update-action"
-        className="inline-flex items-center gap-2 rounded-full px-4 py-2.5 text-xs sm:text-sm font-bold text-white hover:bg-slate-800 active:scale-95 transition cursor-pointer"
+        className="inline-flex items-center gap-2 rounded-full px-4 py-2.5 text-xs sm:text-sm font-bold text-white hover:bg-slate-800 active:scale-95 transition cursor-pointer disabled:cursor-not-allowed disabled:opacity-70"
       >
         <RefreshCw className="h-4 w-4 text-emerald-400 shrink-0" />
-        <span>{PWA_UPDATE_TOAST_TEXT}</span>
+        <span>{blocked ? 'Salve ou descarte as alterações antes de atualizar' : PWA_UPDATE_TOAST_TEXT}</span>
       </button>
       <button type="button" aria-label="Dispensar aviso de atualização" data-testid="pwa-update-dismiss" onClick={dismissSwUpdate}
         className="rounded-full p-2 mr-1 text-slate-300 hover:text-white hover:bg-slate-800">
