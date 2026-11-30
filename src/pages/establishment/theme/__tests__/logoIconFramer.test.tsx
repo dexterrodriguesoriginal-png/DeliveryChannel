@@ -31,10 +31,19 @@ describe('enquadramento do ícone', () => {
     expect(ui.getByTestId('logo-confirmed')).toBeTruthy();
     fireEvent.click(ui.getByRole('button', { name: 'Recortar e enquadrar ícone' }));
     expect(ui.getByTestId('logo-icon-framer')).toBeTruthy();
-    expect(ui.getByTestId('logo-safe-circle')).toBeTruthy();
+    const preview = ui.getByTestId('logo-maskable-preview');
+    const box = ui.getByTestId('logo-maskable-box');
+    const guide = ui.getByTestId('logo-safe-circle');
+    expect(preview.contains(box)).toBe(true);
+    expect(box.classList.contains('inset-[10%]')).toBe(true);
+    expect(box.classList.contains('overflow-hidden')).toBe(true);
+    expect(box.contains(ui.getByAltText('Prévia circular do ícone'))).toBe(true);
+    expect(guide.parentElement).toBe(preview);
+    expect(guide.classList.contains('inset-[10%]')).toBe(true);
+    expect(box.contains(guide)).toBe(false);
   });
 
-  it('gera PNG quadrado com a geometria da prévia e entrega arquivo ao uploader', async () => {
+  it('reduz a composição apenas na prévia maskable e entrega PNG quadrado sem padding ao uploader', async () => {
     const drawImage = vi.fn();
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ drawImage } as unknown as CanvasRenderingContext2D);
     vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation(function (this: HTMLCanvasElement, callback) {
@@ -48,9 +57,18 @@ describe('enquadramento do ícone', () => {
     Object.defineProperties(image, { naturalWidth: { value: 1024 }, naturalHeight: { value: 512 } });
     fireEvent.load(image);
     fireEvent.change(ui.getByLabelText('Zoom do ícone'), { target: { value: '2' } });
+    const box = ui.getByTestId('logo-maskable-box');
+    expect(box.contains(image)).toBe(true);
+    expect(box.classList.contains('inset-[10%]')).toBe(true);
+    expect(image.style.left).toBe('-50%');
+    expect(image.style.width).toBe('200%');
+    expect(image.style.height).toBe('100%');
+    fireEvent.change(ui.getByLabelText('Posição horizontal'), { target: { value: '50' } });
+    expect(image.style.left).toBe('-25%');
     fireEvent.click(ui.getByRole('button', { name: 'Aplicar recorte' }));
     await waitFor(() => expect(onApply).toHaveBeenCalledTimes(1));
-    expect(drawImage).toHaveBeenCalledWith(image, -256, 0, 1024, 512);
+    expect(drawImage).toHaveBeenCalledTimes(1);
+    expect(drawImage).toHaveBeenCalledWith(image, -128, 0, 1024, 512);
     const file = onApply.mock.calls[0][0] as File;
     expect(file.type).toBe('image/png');
     expect(file.name).toBe('icone-enquadrado.png');

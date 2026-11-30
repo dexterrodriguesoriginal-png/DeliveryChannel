@@ -3,7 +3,7 @@ import React, { useRef, useState } from 'react';
 export const ICON_SIZE = 512;
 type Frame = { zoom: number; x: number; y: number };
 
-/** A prévia e o PNG usam exatamente a mesma geometria, sem aplicar máscara ou padding ao arquivo. */
+/** Geometria do PNG quadrado; a prévia maskable reduz esta composição sem alterar o arquivo. */
 export function iconFrameGeometry(width: number, height: number, frame: Frame) {
   const scale = ICON_SIZE / Math.max(width, height) * frame.zoom;
   const w = width * scale;
@@ -53,13 +53,15 @@ export function LogoIconFramer({ source, onApply, disabled = false }: {
   return (
     <section data-testid="logo-icon-framer" className="space-y-3 rounded-xl border border-slate-200 bg-white p-3">
       <h4 className="text-xs font-bold text-slate-900">Enquadramento do ícone</h4>
-      <p className="text-xs text-slate-600">Ajuste o zoom e a posição. O círculo tracejado indica a área segura (80%); o PNG final permanece quadrado, sem aplicar a máscara duas vezes.</p>
-      <div className="relative mx-auto aspect-square w-full max-w-[240px] overflow-hidden rounded-full border border-slate-300 bg-slate-100">
+      <p className="text-xs text-slate-600">Ajuste o zoom e a posição na prévia do ícone mascarável do Android. A arte ocupa o quadro central de 80%, com margem ao redor, como no ícone instalado. O círculo tracejado indica a área segura. O PNG salvo continua quadrado, sem margem extra; a variante comum do ícone usa o quadro inteiro.</p>
+      <div className="relative mx-auto aspect-square w-full max-w-[240px] overflow-hidden rounded-full border border-slate-300 bg-white" data-testid="logo-maskable-preview">
+        <div data-testid="logo-maskable-box" className="absolute inset-[10%] overflow-hidden">
         <img ref={imageRef} src={source} crossOrigin="anonymous" alt="Prévia circular do ícone"
           onLoad={e => { setDimensions({ width: e.currentTarget.naturalWidth, height: e.currentTarget.naturalHeight }); setError(''); }}
           onError={() => { setDimensions({ width: 0, height: 0 }); setError('Não foi possível carregar a imagem para recorte. Envie o arquivo pelo Upload.'); }}
           className="absolute max-w-none"
           style={g ? { left: percent(g.x), top: percent(g.y), width: percent(g.width), height: percent(g.height) } : { visibility: 'hidden' }} />
+        </div>
         <div aria-hidden="true" data-testid="logo-safe-circle" className="pointer-events-none absolute inset-[10%] rounded-full border-2 border-dashed border-emerald-600 ring-1 ring-white" />
       </div>
       <fieldset disabled={disabled || busy || !ready} className="space-y-2">
