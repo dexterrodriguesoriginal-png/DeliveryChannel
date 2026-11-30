@@ -1,10 +1,13 @@
+// @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import React from 'react';
+import { act, cleanup, render, waitFor } from '@testing-library/react';
+import { legalRepository } from '../../../repositories/legalRepository';
 import { renderToStaticMarkup } from 'react-dom/server';
 const { auth } = vi.hoisted(() => ({ auth: {} as Record<string, unknown> }));
 vi.mock('../../../lib/supabase', () => ({ supabase: {}, isSupabaseConfigured: false, ensureValidSession: async () => true }));
 vi.mock('../../../context/AuthContext', () => ({ useAuth: () => auth }));
-afterEach(() => { for (const key of Object.keys(auth)) delete auth[key]; vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); vi.restoreAllMocks(); for (const key of Object.keys(auth)) delete auth[key]; vi.unstubAllGlobals(); });
 vi.mock('../../../context/ToastContext', () => ({
   useToast: () => ({ showToast: vi.fn() }),
 }));
@@ -22,6 +25,33 @@ import {
 } from '../../client/customer/ProfileScreen';
 import { LEGAL_VERSION } from '../../../lib/legal/documents';
 const html = (element: React.ReactElement) => renderToStaticMarkup(element);
+it('mantém o painel montado durante a reconsulta de aceite ao voltar à aba', async () => {
+  auth.supabaseUser = { id: 'owner-resume' };
+  auth.activeRole = 'OWNER';
+  vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+  const accepted = { accepted: true, version: LEGAL_VERSION };
+  let finish!: (value: typeof accepted) => void;
+  const status = vi.spyOn(legalRepository, 'status')
+    .mockResolvedValueOnce(accepted)
+    .mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }))
+    .mockResolvedValue(accepted);
+  const unmount = vi.fn();
+  function Editor() {
+    React.useEffect(() => () => { unmount(); }, []);
+    return <input aria-label="Rascunho" defaultValue="Alteração não salva" />;
+  }
+  const ui = render(<LegalBoundary><Editor /></LegalBoundary>);
+  const editor = await ui.findByLabelText('Rascunho');
+  act(() => document.dispatchEvent(new Event('visibilitychange')));
+  await waitFor(() => expect(status).toHaveBeenCalledTimes(2));
+  expect(ui.getByLabelText('Rascunho')).toBe(editor);
+  expect(ui.queryByText('Aceitar e continuar')).toBeNull();
+  expect(unmount).not.toHaveBeenCalled();
+  await act(async () => { finish(accepted); });
+  expect(ui.getByLabelText('Rascunho')).toBe(editor);
+  expect(ui.queryByText('Aceitar e continuar')).toBeNull();
+  expect(unmount).not.toHaveBeenCalled();
+});
 describe('legal public UI and anonymous entry points', () => {
   it.each(['terms-owner', 'terms-customer', 'privacy', 'cookies'] as const)(
     'renders the public %s document with version and date',
