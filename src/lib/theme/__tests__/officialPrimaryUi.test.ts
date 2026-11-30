@@ -17,7 +17,7 @@ describe('acentos oficiais independentes da Cor Principal legada', () => {
     const client = read('pages/client/ClientApp.tsx');
     expect(client.match(/<StoreLogo[^>]*color=\{DEFAULT_PALETTE\.primary\}/g)).toHaveLength(3);
     expect(client).toMatch(/data-testid="staff-preview-bar"[^\n]*backgroundColor: DEFAULT_PALETTE\.primary/);
-    expect(client).toContain('const buttonColor = theme.buttonColor || theme.tokens?.palette?.buttonBg || DEFAULT_DELIVERY_CHANNEL_THEME.buttonColor;');
+    expect(client).toContain('const buttonColor = theme.buttonColor || theme.tokens?.palette?.buttonBg || DEFAULT_PALETTE.buttonBg;');
     expect(client).toContain('color={buttonColor}');
     for (const path of ['components/establishment/dashboard/StoreHeaderCard.tsx', 'components/layout/StoreContextBar.tsx', 'components/pwa/VersionInstallScreen.tsx']) {
       expect(read(path)).toMatch(/<StoreLogo[^>]*color=\{DEFAULT_PALETTE\.primary\}/);

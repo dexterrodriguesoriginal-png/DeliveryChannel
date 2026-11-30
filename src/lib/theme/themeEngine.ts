@@ -566,7 +566,7 @@ export function createDefaultThemeTokens(base?: Partial<TenantTheme>): ThemeToke
   const secondary = base?.secondaryColor || DEFAULT_DELIVERY_CHANNEL_THEME.secondaryColor;
   const bgGeneral = base?.backgroundColor || DEFAULT_DELIVERY_CHANNEL_THEME.backgroundColor;
   const bgCard = base?.cardColor || DEFAULT_DELIVERY_CHANNEL_THEME.cardColor;
-  const buttonBg = base?.buttonColor || DEFAULT_DELIVERY_CHANNEL_THEME.buttonColor;
+  const buttonBg = base?.buttonColor || DEFAULT_PALETTE.buttonBg;
   const textTitle = base?.textColor || DEFAULT_DELIVERY_CHANNEL_THEME.textColor;
   const borderRadius = base?.borderRadius || DEFAULT_DELIVERY_CHANNEL_THEME.borderRadius;
   const fontFamily = base?.fontFamily || DEFAULT_DELIVERY_CHANNEL_THEME.fontFamily || 'Inter';

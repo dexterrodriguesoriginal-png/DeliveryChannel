@@ -64,7 +64,7 @@ import { applyNavBarCanvasColor, enableEdgeToEdgeViewport, SAFE_BOTTOM, SAFE_TOP
 import { resolveSystemBars } from '../../lib/pwa/systemBars';
 import { SystemBarFills } from '../../components/client/SystemBarFills';
 import { THEME_REFRESH_MIN_MS, subscribeThemeRefresh } from '../../lib/theme/silentThemeRefresh';
-import { DEFAULT_DELIVERY_CHANNEL_THEME, DEFAULT_PALETTE, SAFE_FONT_FAMILIES, themeToTokens, generateCssVariables, getSurfaceBackgroundStyle } from '../../lib/theme/themeEngine';
+import { DEFAULT_PALETTE, SAFE_FONT_FAMILIES, themeToTokens, generateCssVariables, getSurfaceBackgroundStyle } from '../../lib/theme/themeEngine';
 import { ThemedProductList } from '../../components/storefront/ThemedProductList';
 import { cartStorageKey } from '../../lib/pwa/storeManifest';
 import { tenantModuleRepository } from '../../repositories/tenantModuleRepository';
@@ -911,7 +911,7 @@ export const ClientApp: React.FC<{ forcedSlug?: string }> = ({ forcedSlug }) => 
     tagline: '',
   };
 
-  const buttonColor = theme.buttonColor || theme.tokens?.palette?.buttonBg || DEFAULT_DELIVERY_CHANNEL_THEME.buttonColor;
+  const buttonColor = theme.buttonColor || theme.tokens?.palette?.buttonBg || DEFAULT_PALETTE.buttonBg;
   const borderRadius = theme.borderRadius || '1rem';
   const activeTokens = useMemo(() => themeToTokens(theme), [theme]);
   const activeCssVars = useMemo(() => generateCssVariables(activeTokens) as React.CSSProperties, [activeTokens]);
