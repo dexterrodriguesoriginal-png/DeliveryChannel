@@ -40,6 +40,22 @@ describe('rascunho do tema', () => {
     expect(reopened.result.current.isDirty).toBe(false);
     expect(reopened.result.current.draftTheme).toEqual(saved);
   });
+  it('preserva o rascunho e a chave da mesma loja após refetch do tema salvo', () => {
+    const key = 'deliverychannel_theme_draft_loja-a';
+    const { result, rerender } = renderHook(({ saved }) => useThemeDraft(saved, 'loja-a'), {
+      initialProps: { saved: legacy },
+    });
+    act(() => result.current.setDraftTheme(prev => ({ ...prev, tagline: 'Edição local' })));
+    const dirty = result.current.draftTheme;
+    const refreshed = { ...legacy, storeName: 'Nome atualizado no servidor' };
+    rerender({ saved: refreshed });
+    expect(result.current.draftTheme).toEqual(dirty);
+    expect(result.current.isDirty).toBe(true);
+    expect(JSON.parse(localStorage.getItem(key)!)).toMatchObject({ saved: refreshed, draft: dirty });
+    act(() => result.current.cancel());
+    expect(result.current.draftTheme).toEqual(refreshed);
+    expect(localStorage.getItem(key)).toBeNull();
+  });
   it('não restaura rascunho baseado em versão anterior do tema salvo', () => {
     const first = renderHook(() => useThemeDraft(legacy, 'loja-a'));
     act(() => first.result.current.setDraftTheme(prev => ({ ...prev, tagline: 'Antigo' })));
