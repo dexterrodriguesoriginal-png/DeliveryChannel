@@ -32,6 +32,7 @@ import { appBaseNavColorToSave } from '../../../lib/pwa/appVersionMode';
 import { systemBarsFromTokens } from '../../../lib/pwa/systemBars';
 import { appTabBarColor } from '../../../lib/theme/appTabBar';
 import { invalidateStorePwaCache } from '../../../lib/pwa/invalidateStoreCache';
+import { setPwaAutoReloadBlocked } from '../../../lib/pwa/registerSw';
 import { useThemeControls } from './useThemeControls';
 import { ThemeEditorContext } from './ThemeEditorContext';
 import { TemplateGallery } from './TemplateGallery';
@@ -64,6 +65,10 @@ export function ThemeEditorShell({ tenant, active = true }: { tenant: Tenant; ac
   const { modules, activeRole } = useModules();
   const presentationEnabled = Boolean(modules?.has('store_presentation')) && activeRole === 'OWNER';
   const draft = useThemeDraft(tenant.theme, tenant.id);
+  useEffect(() => {
+    setPwaAutoReloadBlocked('theme-draft', draft.isDirty);
+    return () => setPwaAutoReloadBlocked('theme-draft', false);
+  }, [draft.isDirty]);
   const [barsEnabled, setBarsEnabled] = useState({ status: false, nav: false });
   const controls = useThemeControls(draft.draftTokens, draft.updateTokens, barsEnabled);
   useEffect(() => { setBarsEnabled({ status: false, nav: false }); }, [tenant.id, active]);
