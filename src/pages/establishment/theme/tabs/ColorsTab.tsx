@@ -3,7 +3,6 @@ import { ColorPicker } from '../../../../components/ui/ColorPicker';
 import { Card } from '../../../../components/ui/Card';
 import { Palette, AlertTriangle } from 'lucide-react';
 import { useThemeEditorContext } from '../ThemeEditorContext';
-import { normalizeHexColor, validateHexColor } from '../../../../lib/theme/themeEngine';
 
 import type { ReactNode } from 'react';
 import { SystemBarsCard } from './SystemBarsCard';
@@ -23,7 +22,6 @@ function MainColorsCard() {
   const {
     draftTokens,
     openBackgrounds,
-    updateTokens,
   } = useThemeEditorContext();
   const issues = themeContrastGuidance(draftTokens);
   return (
@@ -47,13 +45,6 @@ function MainColorsCard() {
         {issues.map(issue => <p key={issue.label}>{issue.label}: {issue.ratio.toFixed(2)}:1 (recomendado {issue.minimum}:1). Sugestão para a cor do texto/ícone: <code>{issue.suggestion}</code>.</p>)}
         <p>Sua escolha será mantida. Em gradientes e imagens, confira também as áreas claras e escuras na prévia.</p>
       </div>}
-      <ColorPicker
-        color={draftTokens.palette.primary}
-        onChange={color => { if (validateHexColor(color)) updateTokens(tokens => ({ ...tokens, palette: { ...tokens.palette, primary: normalizeHexColor(color) } })); }}
-        label="Cor principal"
-        defaultColor={draftTokens.palette.primary}
-        testIdPrefix="primary-color-picker"
-      />
     </Card>
   );
 }
@@ -69,7 +60,7 @@ function FineColorsCard() {
     currentTargetColor,
     handleColorChange,
   } = useThemeEditorContext();
-  const colorTargets = paletteTargets.filter(item => !['bgGeneral', 'bgHeader', 'bgCard'].includes(item.id));
+  const colorTargets = paletteTargets.filter(item => !['primary', 'bgGeneral', 'bgHeader', 'bgCard'].includes(item.id));
   return (
     <Card className="theme-tab-card p-5 space-y-5">
       {/* Seletor de Alvos de Cor */}
@@ -132,7 +123,7 @@ function FineColorsCard() {
             color={currentTargetColor}
             onChange={handleColorChange}
             label={`Cor Hexadecimal de ${paletteTargets.find((t) => t.id === activeColorTarget)?.label}`}
-            defaultColor={draftTokens.palette.primary}
+            defaultColor={currentTargetColor}
             testIdPrefix="palette-color-picker"
           />
         </div>
