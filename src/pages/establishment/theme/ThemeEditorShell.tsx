@@ -285,14 +285,13 @@ export function ThemeEditorShell({ tenant, active = true }: { tenant: Tenant; ac
             aria-label="Conteúdo do editor"
           >
             <fieldset disabled={saving} className="min-w-0 border-0 p-0">
-              {activeRole === 'OWNER' && <OwnerBrandChecklist
+              {tab === 'identity' && activeRole === 'OWNER' && <OwnerBrandChecklist
                 draftTheme={draft.draftTheme}
                 savedTheme={tenant.theme}
                 barsReviewed={reviewedBars === barsKey}
                 previewViewed={viewedTheme === previewKey}
                 slug={tenant.slug}
                 storeName={tenant.name}
-                onNavigate={setTab}
               />}
               <div hidden={tab !== 'models'}>
                 <BarSwitches enabled={barsEnabled} onChange={setBarsEnabled} />
