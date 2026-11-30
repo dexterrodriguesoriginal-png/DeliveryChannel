@@ -6,7 +6,6 @@ import { QRCodeCard } from '../../../components/common/QRCodeCard';
 import { safeImageUrl, themeToTokens } from '../../../lib/theme/themeEngine';
 import { isDarkColor, systemBarsFromTokens } from '../../../lib/pwa/systemBars';
 
-type Step = 'identity' | 'colors' | 'preview';
 type Props = {
   draftTheme: TenantTheme;
   savedTheme: TenantTheme;
@@ -14,7 +13,6 @@ type Props = {
   previewViewed: boolean;
   slug: string;
   storeName: string;
-  onNavigate: (step: Step) => void;
 };
 
 const LESSONS = [
@@ -67,7 +65,7 @@ function BrandPhone({ theme, storeName }: { theme: TenantTheme; storeName: strin
               {[0, 1, 2].map(item => <span key={item} className="h-8 w-8 rounded-lg bg-slate-200" />)}
             </div>
             <button type="button" aria-label={PHONE_AREAS[1].label} aria-pressed={selected === 'icon'} onClick={() => setSelected('icon')} className="flex max-w-full flex-col items-center gap-1 text-xs font-semibold text-slate-800">
-              <span className={`flex h-14 w-14 items-center justify-center overflow-hidden rounded-xl ${isDarkColor(tokens.palette.primary) ? 'text-white' : 'text-slate-900'} ${selectionClass('icon')}`} style={{ backgroundColor: tokens.palette.primary }}>
+              <span className={`flex h-14 w-14 items-center justify-center overflow-hidden rounded-full ${isDarkColor(tokens.palette.primary) ? 'text-white' : 'text-slate-900'} ${selectionClass('icon')}`} style={{ backgroundColor: tokens.palette.primary }}>
                 {logo ? <img src={logo} alt="" className="h-full w-full object-contain" /> : <Store size={26} />}
               </span>
               <span className="max-w-full truncate">{storeName}</span>
@@ -132,20 +130,20 @@ function BrandTraining({ theme, storeName }: { theme: TenantTheme; storeName: st
   );
 }
 
-export function OwnerBrandChecklist({ draftTheme, savedTheme, barsReviewed, previewViewed, slug, storeName, onNavigate }: Props) {
+export function OwnerBrandChecklist({ draftTheme, savedTheme, barsReviewed, previewViewed, slug, storeName }: Props) {
   const [sharing, setSharing] = useState(false);
   const logoConfirmed = isDraftLogoConfirmed(draftTheme, savedTheme)
     && isLogoConfirmed(savedTheme)
     && draftTheme.logoUrl?.trim() === savedTheme.logoUrl?.trim();
   const steps = [
-    { id: 'identity' as const, label: 'Logo escolhida e confirmada', done: logoConfirmed, action: 'Revisar logo' },
-    { id: 'colors' as const, label: 'Cores das barras revisadas', done: barsReviewed, action: 'Revisar cores' },
-    { id: 'preview' as const, label: 'Prévia visualizada', done: previewViewed, action: 'Ver prévia' },
+    { id: 'identity' as const, label: 'Logo escolhida e confirmada', done: logoConfirmed },
+    { id: 'colors' as const, label: 'Cores das barras revisadas', done: barsReviewed },
+    { id: 'preview' as const, label: 'Prévia visualizada', done: previewViewed },
   ];
   const count = steps.filter(step => step.done).length;
   const ready = count === steps.length;
   return (
-    <section className="mb-4 space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5" data-testid="owner-brand-checklist">
+    <section className="mb-4 space-y-4 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 shadow-sm sm:p-5" data-testid="owner-brand-checklist">
       <div className="space-y-2">
         <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-800"><Sparkles size={15} /> Identidade da sua loja</span>
         <h2 className="text-lg font-bold tracking-tight text-slate-900">Sua marca merece ser reconhecida</h2>
@@ -166,7 +164,7 @@ export function OwnerBrandChecklist({ draftTheme, savedTheme, barsReviewed, prev
                 {step.done ? <CheckCircle2 size={16} className="shrink-0 text-emerald-700" /> : <Circle size={16} className="shrink-0 text-slate-400" />}
                 {step.label}<span className="sr-only">{step.done ? ' — concluído' : ' — pendente'}</span>
               </span>
-              <button type="button" className="text-xs font-semibold text-emerald-800 underline" onClick={() => onNavigate(step.id)}>{step.action}</button>
+              <span aria-hidden="true" className="text-xs font-semibold text-slate-600">{step.done ? 'Concluído' : 'Pendente'}</span>
             </li>
           ))}
         </ol>
