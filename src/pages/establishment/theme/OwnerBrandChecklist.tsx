@@ -3,8 +3,8 @@ import { BatteryFull, CheckCircle2, ChevronLeft, Circle, Share2, Signal, Sparkle
 import type { TenantTheme } from '../../../types';
 import { isDraftLogoConfirmed, isLogoConfirmed } from '../../../lib/pwa/logoConfirmation';
 import { QRCodeCard } from '../../../components/common/QRCodeCard';
-import { safeImageUrl, themeToTokens } from '../../../lib/theme/themeEngine';
-import { isDarkColor, systemBarsFromTokens } from '../../../lib/pwa/systemBars';
+import { DEFAULT_PALETTE, safeImageUrl, themeToTokens } from '../../../lib/theme/themeEngine';
+import { systemBarsFromTokens } from '../../../lib/pwa/systemBars';
 
 type Props = {
   draftTheme: TenantTheme;
@@ -65,7 +65,7 @@ function BrandPhone({ theme, storeName }: { theme: TenantTheme; storeName: strin
               {[0, 1, 2].map(item => <span key={item} className="h-8 w-8 rounded-lg bg-slate-200" />)}
             </div>
             <button type="button" aria-label={PHONE_AREAS[1].label} aria-pressed={selected === 'icon'} onClick={() => setSelected('icon')} className="flex max-w-full flex-col items-center gap-1 text-xs font-semibold text-slate-800">
-              <span className={`flex h-14 w-14 items-center justify-center overflow-hidden rounded-full ${isDarkColor(tokens.palette.primary) ? 'text-white' : 'text-slate-900'} ${selectionClass('icon')}`} style={{ backgroundColor: tokens.palette.primary }}>
+              <span className={`flex h-14 w-14 items-center justify-center overflow-hidden rounded-full text-white ${selectionClass('icon')}`} style={{ backgroundColor: DEFAULT_PALETTE.primary }}>
                 {logo ? <img src={logo} alt="" className="h-full w-full object-contain" /> : <Store size={26} />}
               </span>
               <span className="max-w-full truncate">{storeName}</span>

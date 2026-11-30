@@ -1,3 +1,4 @@
+import { DEFAULT_PALETTE } from '../../lib/theme/themeEngine';
 import { CeoFeedbackCounts } from '../establishment/FeedbackPage';
 import React, { useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
@@ -137,7 +138,7 @@ export const CeoDashboard: React.FC<{ onNavigate: (tabId: string) => void }> = (
                   <div className="flex items-center gap-3">
                     <div 
                       className="w-10 h-10 rounded-xl flex items-center justify-center text-white font-black text-sm shrink-0 shadow-xs"
-                      style={{ backgroundColor: tenant.theme.primaryColor || '#15803d' }}
+                      style={{ backgroundColor: DEFAULT_PALETTE.primary }}
                     >
                       {tenant.name.substring(0, 2).toUpperCase()}
                     </div>

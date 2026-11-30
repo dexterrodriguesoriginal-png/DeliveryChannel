@@ -236,7 +236,7 @@ export const ModulesPage: React.FC<{ onNavigate?: (tab: string) => void }> = ({ 
                     <div className="flex items-center justify-between gap-3">
                       <div>
                         {module.key === 'store_presentation' && !isEnabled && activeRole === 'OWNER' && (
-                          <button type="button" data-testid="presentation-enable" style={{ color: 'var(--dc-primary)', fontWeight: 700 }}
+                          <button type="button" data-testid="presentation-enable" className="text-emerald-700" style={{ fontWeight: 700 }}
                             disabled={loading || Boolean(savingKey)}
                             onClick={() => void handleToggle('store_presentation')}>Habilitar</button>
                         )}

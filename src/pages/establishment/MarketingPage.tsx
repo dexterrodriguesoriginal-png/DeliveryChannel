@@ -1,3 +1,4 @@
+import { DEFAULT_PALETTE } from '../../lib/theme/themeEngine';
 import { TvAdminPanel } from '../../components/pickup/TvAdminPanel';
 import { PhonePreview } from '../../components/common/PhonePreview';
 import { ArrivalQrMarketingCard } from '../../components/pickup/ArrivalQrMarketingCard';
@@ -660,7 +661,7 @@ export const MarketingPage: React.FC<MarketingPageProps> = ({ activeTab: request
     setEndTimeInput('23:59');
     setNoEndDate(false);
 
-    setBackgroundColor(activeTenant?.theme?.primaryColor || '#15803d');
+    setBackgroundColor(DEFAULT_PALETTE.primary);
     setAccentColor('#4ade80');
     setIsActive(true);
     setIsEditorOpen(true);
@@ -763,7 +764,7 @@ export const MarketingPage: React.FC<MarketingPageProps> = ({ activeTab: request
       setNoEndDate(true);
     }
 
-    setBackgroundColor(card.backgroundColor || activeTenant?.theme?.primaryColor || '#15803d');
+    setBackgroundColor(card.backgroundColor || DEFAULT_PALETTE.primary);
     setAccentColor(card.accentColor || '#4ade80');
     setIsActive(card.isActive);
     setIsEditorOpen(true);

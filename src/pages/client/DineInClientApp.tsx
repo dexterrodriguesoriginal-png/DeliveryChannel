@@ -128,7 +128,6 @@ export const DineInClientApp: React.FC<{ token: string }> = ({ token }) => {
   const [resolvedToken, setResolvedToken] = useState('');
   const [storeName, setStoreName] = useState('');
   const [storeLogoUrl, setStoreLogoUrl] = useState<string | null>(null);
-  const [storePrimaryColor, setStorePrimaryColor] = useState<string | null>(null);
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [menuTheme, setMenuTheme] = useState<MenuTheme>();
@@ -359,7 +358,7 @@ export const DineInClientApp: React.FC<{ token: string }> = ({ token }) => {
     setAccessReady(false);
     setResolution(null);
     setResolvedToken('');
-    setStoreName(''); setStoreLogoUrl(null); setStorePrimaryColor(null); setProducts([]);
+    setStoreName(''); setStoreLogoUrl(null); setProducts([]);
     setCategories([]); setMenuTheme(undefined); setStoreTenantId('');
     setOwnOutdoor({slug:'', slides:[]}); setAppOutdoorSlides([]);
     setQrPaused(false); setInvitePreview(null);
@@ -398,7 +397,6 @@ export const DineInClientApp: React.FC<{ token: string }> = ({ token }) => {
           if (alive && preview) {
             setInvitePreview(preview);
             if (preview.logoUrl) setStoreLogoUrl(preview.logoUrl);
-            if (preview.primaryColor) setStorePrimaryColor(preview.primaryColor);
           }
         });
       }
@@ -450,7 +448,6 @@ export const DineInClientApp: React.FC<{ token: string }> = ({ token }) => {
         }).catch(() => { if (alive) setMenuHeader({ ...DEFAULT_MENU_HEADER }); });
 
         if (store.data.theme?.logoUrl) setStoreLogoUrl(store.data.theme.logoUrl);
-        if (store.data.theme?.primaryColor) setStorePrimaryColor(store.data.theme.primaryColor);
         void applyStoreIdentity({ id: store.data.tenant.id, slug: result.tenantSlug, name: store.data.tenant.name,
           theme: { storeName: store.data.theme?.storeName, logoUrl: store.data.theme?.logoUrl, primaryColor: store.data.theme?.primaryColor } }).catch(() => { /* install hint remains optional */ });
         setProducts(store.data.products
@@ -1251,7 +1248,6 @@ export const DineInClientApp: React.FC<{ token: string }> = ({ token }) => {
           responsibleName={invitePreview?.responsibleName || 'Responsável'}
           inviteCode={inviteCode}
           logoUrl={invitePreview?.logoUrl ?? storeLogoUrl}
-          primaryColor={invitePreview?.primaryColor ?? storePrimaryColor}
           identifiedUser={!needsIdentity}
           loggedUserName={displayNameForEntry()}
           loggedUserEmail={supabaseUser?.email}
@@ -1312,7 +1308,6 @@ export const DineInClientApp: React.FC<{ token: string }> = ({ token }) => {
           userName={displayNameForEntry()}
           userEmail={supabaseUser?.email}
           logoUrl={storeLogoUrl}
-          primaryColor={storePrimaryColor}
           busy={busy}
           message={notice}
           onConfirm={() => {

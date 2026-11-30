@@ -1,3 +1,4 @@
+import { DEFAULT_PALETTE } from '../../lib/theme/themeEngine';
 import React, { useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { dataStore } from '../../services/dataStore';
@@ -48,7 +49,7 @@ export const CeoTenantsPage: React.FC<{ onNavigateToStore: (tenant: Tenant) => v
                 <div className="flex items-center gap-3">
                   <div
                     className="w-11 h-11 rounded-2xl flex items-center justify-center text-white font-extrabold text-sm shadow-xs"
-                    style={{ backgroundColor: tenant.theme.primaryColor || '#15803d' }}
+                    style={{ backgroundColor: DEFAULT_PALETTE.primary }}
                   >
                     {tenant.name.substring(0, 2).toUpperCase()}
                   </div>

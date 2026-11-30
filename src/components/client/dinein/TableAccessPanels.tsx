@@ -1,3 +1,4 @@
+import { DEFAULT_PALETTE } from '../../../lib/theme/themeEngine';
 import React, { useEffect, useState } from 'react';
 import { Check, Copy, Crown, KeyRound, Loader2, QrCode, Share2, ShieldCheck, UserMinus, Users } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
@@ -113,8 +114,8 @@ export const ConfirmLoggedUserGate: React.FC<{
   message?: string | null;
   onConfirm: () => void;
   onSwitchAccount: () => void;
-}> = ({ storeName, tableLabel, userName, userEmail, logoUrl, primaryColor, busy, message, onConfirm, onSwitchAccount }) => {
-  const accentStyle = primaryColor ? { backgroundColor: primaryColor } : undefined;
+}> = ({ storeName, tableLabel, userName, userEmail, logoUrl, busy, message, onConfirm, onSwitchAccount }) => {
+  const accentStyle = { backgroundColor: DEFAULT_PALETTE.primary };
   return (
     <section data-testid="confirm-logged-user-gate" className="mx-auto max-w-md rounded-3xl bg-white p-6 shadow-xl">
       <div className="mb-4 flex items-center gap-3">
@@ -184,7 +185,6 @@ export const InviteWelcomeScreen: React.FC<{
   responsibleName,
   inviteCode,
   logoUrl,
-  primaryColor,
   identifiedUser,
   loggedUserName,
   loggedUserEmail,
@@ -196,7 +196,7 @@ export const InviteWelcomeScreen: React.FC<{
   onSignedUp,
   onAuthenticated,
 }) => {
-  const accentStyle = primaryColor ? { backgroundColor: primaryColor } : undefined;
+  const accentStyle = { backgroundColor: DEFAULT_PALETTE.primary };
   const hostName = responsibleName?.trim() || 'Responsável';
   return (
     <div data-testid="invite-welcome-screen" className="mx-auto max-w-md space-y-4">
