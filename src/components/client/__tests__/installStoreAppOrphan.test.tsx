@@ -3,7 +3,7 @@ import React from 'react';
 import { act, cleanup, render, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { InstallStoreAppHint } from '../InstallStoreAppHint';
-import { installKeys, markInstalled } from '../../../lib/pwa/installState';
+import { captureInstallEvents, clearDeferredPrompt, installKeys, markInstalled } from '../../../lib/pwa/installState';
 
 vi.mock('../StoreLogo', () => ({ StoreLogo: () => null }));
 
@@ -12,6 +12,7 @@ const setDetection = (value: unknown) => Object.defineProperty(navigator, 'getIn
 
 afterEach(() => {
   cleanup();
+  clearDeferredPrompt();
   localStorage.clear();
   sessionStorage.clear();
   vi.restoreAllMocks();
@@ -34,6 +35,24 @@ describe('convite de instalação após desinstalar', () => {
     expect(localStorage.getItem(key)).toBe(original);
     expect(ui.getByTestId('open-app-bar')).toBeTruthy();
     expect(ui.queryByTestId('install-store-app-banner')).toBeNull();
+  });
+  it('restaura o convite ao receber beforeinstallprompt com detecção indisponível', async () => {
+    vi.spyOn(window, 'matchMedia').mockImplementation(() => ({ matches: false } as MediaQueryList));
+    setDetection(undefined);
+    markInstalled(localStorage, 'loja-a');
+    markInstalled(localStorage, 'loja-b');
+    const handlers: Record<string, EventListener> = {};
+    captureInstallEvents({ addEventListener: (name: string, handler: EventListener) => { handlers[name] = handler; } } as unknown as Window);
+    const ui = render(<InstallStoreAppHint tenantId="loja-a" storeName="Loja A" color="green" />);
+    await act(async () => { await Promise.resolve(); });
+    expect(ui.getByTestId('open-app-bar')).toBeTruthy();
+    expect(localStorage.getItem(installKeys('loja-a').installed)).not.toBeNull();
+    act(() => { handlers.beforeinstallprompt(new Event('beforeinstallprompt', { cancelable: true })); });
+    expect(await ui.findByTestId('install-store-app-banner')).toBeTruthy();
+    expect(ui.getByTestId('install-primary').textContent).toBe('Instalar');
+    expect(ui.queryByTestId('open-app-bar')).toBeNull();
+    expect(localStorage.getItem(installKeys('loja-a').installed)).toBeNull();
+    expect(localStorage.getItem(installKeys('loja-b').installed)).not.toBeNull();
   });
   it('mostra a barra sem beforeinstallprompt e limpa a marca órfã somente da loja', async () => {
     vi.spyOn(window, 'matchMedia').mockImplementation(() => ({ matches: false } as MediaQueryList));

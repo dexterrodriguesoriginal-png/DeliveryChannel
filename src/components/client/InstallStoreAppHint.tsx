@@ -180,9 +180,10 @@ export const InstallStoreAppHint: React.FC<Props> = ({ tenantId, storeName, colo
   }, [tenantId, audience]);
   // Se o app foi removido do aparelho, o navegador volta a oferecer beforeinstallprompt: volta a convidar.
   useEffect(() => {
-    if (audience !== 'customer' && deferred && installed && !standalone && !appInstalledEvt) {
+    if (deferred && installed && !standalone && !appInstalledEvt) {
       try { localStorage.removeItem(`deliverychannel_pwa_installed_${tenantId}`); } catch { /* ignora */ }
       setInstalled(false);
+      if (audience === 'customer') { setAppDetected(false); setOpenBarClosed(false); }
     }
   }, [deferred, installed, standalone, appInstalledEvt, tenantId, audience]);
 
