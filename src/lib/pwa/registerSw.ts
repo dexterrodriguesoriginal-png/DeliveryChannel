@@ -70,7 +70,14 @@ const reloadBlockers = new Set<string>();
  * nesses casos fica o toast "Nova versão disponível — atualizar" para o cliente decidir.
  */
 export function setPwaAutoReloadBlocked(key: string, blocked: boolean): void {
+  const changed = reloadBlockers.has(key) !== blocked;
   if (blocked) reloadBlockers.add(key); else reloadBlockers.delete(key);
+  if (changed && key === 'theme-draft') notify();
+}
+
+/** O editor do painel exige salvar ou descartar antes de recarregar manualmente. */
+export function isSwUpdateBlockedByThemeDraft(): boolean {
+  return currentScope === '/' && reloadBlockers.has('theme-draft');
 }
 
 function isEditable(el: unknown): boolean {
@@ -248,6 +255,7 @@ export function triggerSwUpdateToast(worker?: SwWorkerLike | null, nextVersion?:
  * Envia SKIP_WAITING ao service worker em espera e recarrega ao assumir controle.
  */
 export function applySwUpdate(): void {
+  if (isSwUpdateBlockedByThemeDraft()) return;
   userRequestedUpdate = true;
   if (pendingVersion && activeStorage) {
     try {
@@ -439,6 +447,10 @@ export async function registerPwaServiceWorker(opts: RegisterSwOptions = {}): Pr
         if (userRequestedUpdate) {
           userRequestedUpdate = false;
           autoReloadPending = false;
+          if (isSwUpdateBlockedByThemeDraft()) {
+            triggerSwUpdateToast(null, pendingVersion);
+            return;
+          }
           activeReload?.();
           return;
         }
