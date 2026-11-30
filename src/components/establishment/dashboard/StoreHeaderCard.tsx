@@ -85,7 +85,7 @@ export const StoreHeaderCard: React.FC<Props> = ({ tenant, isOpen, canToggleOpen
       </div>
 
       <Modal isOpen={qrOpen} onClose={() => setQrOpen(false)} title={`QR Code de ${name}`} size="sm">
-        <QRCodeCard slug={tenant.slug} storeName={name} primaryColor={tenant.theme?.primaryColor || '#15803d'} />
+        <QRCodeCard slug={tenant.slug} storeName={name} />
       </Modal>
     </div>
   );

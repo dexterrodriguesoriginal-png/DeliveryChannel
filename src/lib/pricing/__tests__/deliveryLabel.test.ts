@@ -1,4 +1,6 @@
 import { describe, it, expect } from 'vitest';
+import fs from 'node:fs';
+import path from 'node:path';
 import { storeDeliveryLabel, parseBRMoney } from '../deliveryLabel';
 
 describe('storeDeliveryLabel', () => {
@@ -29,5 +31,15 @@ describe('parseBRMoney', () => {
   it('inválido → NaN', () => {
     expect(parseBRMoney('')).toBeNaN();
     expect(parseBRMoney('abc')).toBeNaN();
+  });
+});
+
+describe('rótulo de entrega no cabeçalho do cliente', () => {
+  it('usa verde padrão para qualquer taxa, independente da cor principal', () => {
+    const source = fs.readFileSync(path.resolve(process.cwd(), 'src/pages/client/ClientApp.tsx'), 'utf8');
+    const label = source.match(/<span\b[^>]*>\s*\{storeDeliveryLabel\(storeData\.settings\)\}\s*<\/span>/)?.[0];
+    expect(label).toBeDefined();
+    expect(label).toContain('text-emerald-700');
+    expect(label).not.toContain('--dc-primary');
   });
 });

@@ -1642,7 +1642,6 @@ export const MarketingPage: React.FC<MarketingPageProps> = ({ activeTab: request
           <QRCodeCard
             slug={activeTenant.slug}
             storeName={activeTenant.name}
-            primaryColor={activeTenant.theme.primaryColor}
             onOpenApp={() => window.open(getPublicStoreUrl(activeTenant.slug), '_blank')}
           />
         </div>

@@ -10,6 +10,7 @@ import { getPublicStoreUrl, isValidStoreSlug } from '../../utils/publicStoreUrl'
 export interface QRCodeCardProps {
   slug: string;
   storeName: string;
+  /** Compatibilidade com chamadas antigas; o QR oficial é sempre preto. */
   primaryColor?: string;
   onOpenApp?: () => void;
 }
@@ -17,7 +18,6 @@ export interface QRCodeCardProps {
 export const QRCodeCard: React.FC<QRCodeCardProps> = ({
   slug,
   storeName,
-  primaryColor = '#15803d',
   onOpenApp,
 }) => {
   const [copied, setCopied] = useState(false);
@@ -124,7 +124,7 @@ export const QRCodeCard: React.FC<QRCodeCardProps> = ({
             size={192}
             level="H"
             includeMargin={false}
-            fgColor={primaryColor || '#15803d'}
+            fgColor="black"
             className="w-full h-full"
           />
         </div>

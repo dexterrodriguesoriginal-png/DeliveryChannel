@@ -2113,7 +2113,7 @@ export const ClientApp: React.FC<{ forcedSlug?: string }> = ({ forcedSlug }) => 
               <Clock className="w-3 h-3" style={{ color: 'var(--dc-icon-color)' }} />
               <span>{storeData.settings.defaultPrepTimeMinutes ? `Preparo: ${storeData.settings.defaultPrepTimeMinutes} min` : (storeData.settings.estimatedDeliveryTime || 'Preparo: 30 min')}</span>
               <span>•</span>
-              <span className="font-medium" style={{ color: 'var(--dc-primary)' }}>
+              <span className="font-medium text-emerald-700">
                 {storeDeliveryLabel(storeData.settings)}
               </span>
             </p>
