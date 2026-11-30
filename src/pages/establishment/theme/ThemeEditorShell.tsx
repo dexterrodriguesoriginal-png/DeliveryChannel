@@ -39,7 +39,7 @@ import { ThemeDialog } from './ThemeDialog';
 import { IdentityTab } from './tabs/IdentityTab';
 import { PresentationScreenCard } from './tabs/PresentationScreenCard';
 import { useModules } from '../../../hooks/useModules';
-import { ColorsTab } from './tabs/ColorsTab';
+import { ColorsTab, FineColorsCard } from './tabs/ColorsTab';
 import { OwnerBrandChecklist } from './OwnerBrandChecklist';
 import { SystemBarsCard } from './tabs/SystemBarsCard';
 import { BackgroundsTab } from './tabs/BackgroundsTab';
@@ -317,6 +317,7 @@ export function ThemeEditorShell({ tenant, active = true }: { tenant: Tenant; ac
                   {activeRole === 'OWNER' && <button type="button" className="theme-secondary" onClick={() => setReviewedBars(barsKey)}>
                     {reviewedBars === barsKey ? 'Cores das barras revisadas' : 'Confirmar revisão das barras'}
                   </button>}
+                  <FineColorsCard />
                 </div>
               )}
               {tab === 'backgrounds' && <BackgroundsTab />}
