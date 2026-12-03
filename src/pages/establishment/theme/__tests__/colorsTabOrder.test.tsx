@@ -43,6 +43,9 @@ describe('ordem dos controles da aba Cores', () => {
     const review = ui.getByRole('button', { name: 'Confirmar revisão das barras' });
     const selector = ui.getByText('Mude as cores do seu jeito');
     const target = ui.getByTestId('palette-target-accent');
+    expect(ui.queryByText(/Ajustando:/)).toBeNull();
+    expect(ui.queryByTestId('palette-color-picker-hex-input')).toBeNull();
+    fireEvent.click(target);
     const editor = ui.getByText(/Ajustando:/);
     const follows = (first: Element, second: Element) =>
       Boolean(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING);
@@ -53,7 +56,6 @@ describe('ordem dos controles da aba Cores', () => {
     expect(follows(target, editor)).toBe(true);
     expect(editor.textContent).toContain('Selo de desconto (% OFF)');
     expect(JSON.parse(ui.getByTestId('draft-palette').textContent!).primary).toBe(legacyPrimary);
-    fireEvent.click(ui.getByTestId('palette-target-accent'));
     const color = customTokens.palette.textMain;
     fireEvent.change(ui.getByTestId('palette-color-picker-hex-input'), { target: { value: color } });
     const palette = JSON.parse(ui.getByTestId('draft-palette').textContent!);
@@ -90,5 +92,33 @@ describe('ordem dos controles da aba Cores', () => {
       expect((node.querySelector('span') as HTMLElement).style.backgroundColor.toLowerCase()).toBe(api.draftTokens.palette[id].toLowerCase());
       expect(api.draftTokens.palette[id].toLowerCase()).toBe(template.tokens.palette[id].toLowerCase());
     }
+  });
+  it('abre o cartão flutuante ao tocar numa cor e fecha por Fechar, Esc ou novo toque, devolvendo o foco', () => {
+    const ui = render(<Harness />);
+    const accent = ui.getByTestId('palette-target-accent');
+    expect(ui.queryByTestId('floating-color-card')).toBeNull();
+    fireEvent.click(accent);
+    const card = ui.getByTestId('floating-color-card');
+    expect(card.getAttribute('role')).toBe('dialog');
+    expect(card.getAttribute('aria-modal')).toBe('false');
+    expect(card.textContent).toContain('Ajustando: Selo de desconto (% OFF)');
+    expect(accent.getAttribute('aria-expanded')).toBe('true');
+    fireEvent.change(ui.getByTestId('palette-color-picker-hex-input'), { target: { value: '#5b21b6' } });
+    expect(JSON.parse(ui.getByTestId('draft-palette').textContent!).accent).toBe('#5b21b6');
+    expect(accent.textContent?.toLowerCase()).toContain('#5b21b6');
+    fireEvent.click(ui.getByTestId('palette-target-textMain'));
+    expect(ui.getByTestId('floating-color-card').textContent).not.toContain('Selo de desconto');
+    expect(ui.getAllByTestId('floating-color-card')).toHaveLength(1);
+    fireEvent.click(within(ui.getByTestId('floating-color-card')).getByRole('button', { name: 'Fechar' }));
+    expect(ui.queryByTestId('floating-color-card')).toBeNull();
+    expect(document.activeElement).toBe(ui.getByTestId('palette-target-textMain'));
+    fireEvent.click(accent);
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(ui.queryByTestId('floating-color-card')).toBeNull();
+    expect(document.activeElement).toBe(accent);
+    fireEvent.click(accent);
+    fireEvent.click(accent);
+    expect(ui.queryByTestId('floating-color-card')).toBeNull();
+    expect(accent.getAttribute('aria-expanded')).toBe('false');
   });
 });
