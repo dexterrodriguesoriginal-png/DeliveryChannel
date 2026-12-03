@@ -45,8 +45,8 @@ export function IdentityTab() {
             />
             <p data-testid="logo-maskable-notice" className="mt-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-900">
               No celular do cliente, o ícone pode aparecer arredondado ou recortado pela máscara do sistema.
-              Use o editor de enquadramento e mantenha os detalhes importantes dentro do círculo de área segura.
-              Depois de recortar, confirme a nova logo e salve o design.
+              Ao escolher a logo, o editor de recorte abre sozinho: arraste e use o zoom até o círculo mostrar como você quer o ícone e toque em “Usar este recorte”.
+              Depois confirme a nova logo e salve o design.
             </p>
             <LogoConfirmation />
           </div>

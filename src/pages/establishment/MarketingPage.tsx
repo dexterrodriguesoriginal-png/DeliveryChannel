@@ -24,6 +24,7 @@ import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
 import { Badge } from '../../components/ui/Badge';
 import { Modal } from '../../components/ui/Modal';
+import { CardImageFramer, CARD_IMAGE_SIZE_HINT } from '../../components/establishment/CardImageFramer';
 import { 
   Offer, 
   Product, 
@@ -227,6 +228,8 @@ export const MarketingPage: React.FC<MarketingPageProps> = ({ activeTab: request
   const [mediaUrl, setMediaUrl] = useState('');
   const [pendingMarketingAsset, setPendingMarketingAsset] = useState<{ assetId: string; path: string } | null>(null);
   const [isUploading, setIsUploading] = useState(false);
+  // Imagem escolhida aguardando o recorte 16:9 (nada é enviado antes de “Usar este recorte”).
+  const [pendingCardImage, setPendingCardImage] = useState<{ file: File; url: string } | null>(null);
   const [detectedWidth, setDetectedWidth] = useState<number | null>(null);
   const [detectedHeight, setDetectedHeight] = useState<number | null>(null);
   const [detectedVideoDuration, setDetectedVideoDuration] = useState<number | null>(null);
@@ -478,8 +481,21 @@ export const MarketingPage: React.FC<MarketingPageProps> = ({ activeTab: request
     }
   };
 
+  const closeCardImageFramer = () => {
+    setPendingCardImage(current => {
+      if (current) URL.revokeObjectURL(current.url);
+      return null;
+    });
+  };
+
+  // Fechar o editor descarta o recorte pendente (nada foi enviado).
+  useEffect(() => {
+    if (!isEditorOpen) closeCardImageFramer();
+  }, [isEditorOpen]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file || !activeTenant?.id) return;
 
     const isVideoFile = file.type.startsWith('video/');
@@ -505,6 +521,19 @@ export const MarketingPage: React.FC<MarketingPageProps> = ({ activeTab: request
       return;
     }
 
+    // Imagem: abre o recorte no tamanho exato do card antes de enviar. Vídeo segue direto.
+    if (isImageFile) {
+      closeCardImageFramer();
+      setPendingCardImage({ file, url: URL.createObjectURL(file) });
+      return;
+    }
+    await uploadCardMedia(file);
+  };
+
+  // Envio da mídia do card (mesmo caminho de sempre: pré-detecção + offerRepository.uploadMedia).
+  const uploadCardMedia = async (file: File) => {
+    if (!activeTenant?.id) return;
+    const isVideoFile = file.type.startsWith('video/');
     setIsUploading(true);
     try {
       const detectedType: CardMediaType = isVideoFile ? 'VIDEO' : 'IMAGE';
@@ -1657,8 +1686,30 @@ export const MarketingPage: React.FC<MarketingPageProps> = ({ activeTab: request
           onClose={() => !isSaving && setIsEditorOpen(false)}
           title={editingCard ? 'Editar Criativo Promocional' : 'Novo Card Promocional'}
           size="2xl"
+          footer={
+            <>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setIsEditorOpen(false)}
+                disabled={isSaving}
+              >
+                Cancelar
+              </Button>
+              <Button
+                type="submit"
+                form="promo-card-editor-form"
+                data-testid="promo-card-save"
+                disabled={isSaving || isUploading}
+                className="flex items-center gap-2 font-bold"
+              >
+                {isSaving ? <RefreshCw className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
+                <span>{editingCard ? 'Salvar card' : 'Salvar e publicar'}</span>
+              </Button>
+            </>
+          }
         >
-          <form onSubmit={handleSaveCard} className="space-y-6">
+          <form id="promo-card-editor-form" onSubmit={handleSaveCard} className="space-y-6">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
               {/* ============================================================== */}
               {/* COLUNA ESQUERDA: FORMULÁRIO COMPLETO                           */}
@@ -2344,6 +2395,7 @@ export const MarketingPage: React.FC<MarketingPageProps> = ({ activeTab: request
                         <Upload className="w-6 h-6 text-gray-400 mb-1" />
                         <span className="text-xs font-bold text-gray-700">Clique para enviar imagem ou vídeo</span>
                         <span className="text-[10px] text-gray-400 mt-0.5">JPG, PNG, WEBP até 5MB • MP4, WEBM até 50MB (5 min)</span>
+                        <span data-testid="promo-media-size-hint" className="text-[11px] font-semibold text-emerald-800 mt-1">{CARD_IMAGE_SIZE_HINT}</span>
                         <input
                           type="file"
                           accept="image/jpeg,image/png,image/webp,video/mp4,video/webm"
@@ -2369,6 +2421,20 @@ export const MarketingPage: React.FC<MarketingPageProps> = ({ activeTab: request
                         required
                       />
                     </div>
+                  )}
+
+                  {pendingCardImage && (
+                    <CardImageFramer
+                      key={pendingCardImage.url}
+                      source={pendingCardImage.url}
+                      sourceType={pendingCardImage.file.type}
+                      disabled={isUploading}
+                      onCancel={closeCardImageFramer}
+                      onApply={async (cropped) => {
+                        closeCardImageFramer();
+                        await uploadCardMedia(cropped);
+                      }}
+                    />
                   )}
 
                   {/* Informações da Mídia Detectada */}
@@ -3077,25 +3143,7 @@ export const MarketingPage: React.FC<MarketingPageProps> = ({ activeTab: request
               </div>
             </div>
 
-            {/* BOTÕES DE FINALIZAÇÃO */}
-            <div className="pt-4 border-t border-gray-200 flex items-center justify-end gap-3">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setIsEditorOpen(false)}
-                disabled={isSaving}
-              >
-                Cancelar
-              </Button>
-              <Button
-                type="submit"
-                disabled={isSaving || isUploading}
-                className="flex items-center gap-2"
-              >
-                {isSaving ? <RefreshCw className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
-                <span>{editingCard ? 'Salvar Alterações' : 'Publicar Card na Vitrine'}</span>
-              </Button>
-            </div>
+            {/* Botões Cancelar / Salvar ficam no rodapé fixo do modal (sempre visíveis). */}
           </form>
         </Modal>
       )}

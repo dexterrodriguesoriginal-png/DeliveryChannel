@@ -99,10 +99,13 @@ describe('editor e salvamento', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Cancelar alterações' }));
     expect(screen.getByDisplayValue(identity.storeName)).toBeTruthy();
     const nav = screen.getByRole('navigation', { name: 'Seções do editor' });
-    for (const name of ['Modelos', 'Identidade', 'Cores', 'Fundos', 'Fontes', 'Estilo', 'Prévia']) {
+    for (const name of ['Modelos', 'Logotipo e identidade', 'Cores', 'Fundos', 'Fontes', 'Estilo', 'Prévia']) {
       fireEvent.click(within(nav).getByRole('button', { name }));
       expect(document.body.textContent).not.toMatch(/tokens CSS|homologad|semântica/i);
     }
+    const mobileNav = screen.getByRole('navigation', { name: 'Seções do editor no celular' });
+    expect(within(mobileNav).getByRole('button', { name: 'Logotipo' })).toBeTruthy();
+    expect(within(mobileNav).queryByRole('button', { name: 'Marca' })).toBeNull();
     expect(mocks.save).not.toHaveBeenCalled();
   });
   it('mantém o rascunho se o salvamento falhar', async () => {

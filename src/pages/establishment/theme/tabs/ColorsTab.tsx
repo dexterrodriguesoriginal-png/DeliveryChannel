@@ -4,7 +4,8 @@ import { Card } from '../../../../components/ui/Card';
 import { Palette, AlertTriangle } from 'lucide-react';
 import { useThemeEditorContext } from '../ThemeEditorContext';
 
-import type { ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
+import { FloatingColorCard } from '../../../../components/establishment/theme/FloatingColorCard';
 import { SystemBarsCard } from './SystemBarsCard';
 
 export function ColorsTab({ afterBars }: { afterBars?: ReactNode } = {}) {
@@ -60,16 +61,29 @@ function FineColorsCard() {
     currentTargetColor,
     handleColorChange,
   } = useThemeEditorContext();
-  const colorTargets = paletteTargets.filter(item => !['primary', 'bgGeneral', 'bgHeader', 'bgCard'].includes(item.id));
+  const [cardOpen, setCardOpen] = useState(false);
+  const tileRefs = useRef<Partial<Record<string, HTMLButtonElement | null>>>({});
+  const activeTarget = paletteTargets.find((t) => t.id === activeColorTarget);
+  const closeCard = () => {
+    setCardOpen(false);
+    tileRefs.current[activeColorTarget]?.focus();
+  };
+  const onTileClick = (id: typeof activeColorTarget) => {
+    if (cardOpen && id === activeColorTarget) return closeCard();
+    setActiveColorTarget(id);
+    setCardOpen(true);
+  };
+  const colorTargets = paletteTargets.filter(item => !['primary', 'bgGeneral', 'bgHeader', 'bgCard', 'secondary', 'bgMenu'].includes(item.id));
   return (
     <Card className="theme-tab-card p-5 space-y-5">
       {/* Seletor de Alvos de Cor */}
       <div className="space-y-2">
         <span className="text-xs font-bold text-gray-700 block">
-          Selecione o elemento para customizar a cor:
+          Mude as cores do seu jeito
         </span>
+        <p className="text-[11px] text-gray-500">Toque numa cor para abrir a caixa de cores. Arraste o cartão para onde preferir e feche quando terminar.</p>
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-          {['Marca', 'Fundos', 'Textos', 'Botões', 'Preços', 'Ícones', 'Linhas'].map(group => <fieldset key={group} className="col-span-full"><legend className="text-xs font-bold mb-2">{group}</legend><div className="grid grid-cols-2 sm:grid-cols-3 gap-2">{colorTargets.filter(item => (item.id === 'bgCard' ? 'Cartões' : item.group === 'Superfícies' ? 'Fundos' : item.group) === group).map((item) => {
+          {['Selos', 'Fundos', 'Textos', 'Botões', 'Preços', 'Ícones', 'Linhas'].map(group => <fieldset key={group} className="col-span-full"><legend className="text-xs font-bold mb-2">{group}</legend><div className="grid grid-cols-2 sm:grid-cols-3 gap-2">{colorTargets.filter(item => (item.id === 'bgCard' ? 'Cartões' : item.group === 'Superfícies' ? 'Fundos' : item.group) === group).map((item) => {
             const isSelected = activeColorTarget === item.id;
             const hex = draftTokens.palette[item.id];
             return (
@@ -77,7 +91,10 @@ function FineColorsCard() {
                 key={item.id}
                 type="button"
                 data-testid={`palette-target-${item.id}`}
-                onClick={() => setActiveColorTarget(item.id)}
+                ref={(node) => { tileRefs.current[item.id] = node; }}
+                aria-expanded={cardOpen && isSelected}
+                aria-controls={cardOpen && isSelected ? 'floating-color-card' : undefined}
+                onClick={() => onTileClick(item.id)}
                 className={`p-2 rounded-xl text-left border transition-all cursor-pointer flex items-center gap-2 ${
                   isSelected
                     ? 'border-emerald-600 bg-emerald-50/70 shadow-2xs font-bold text-gray-900'
@@ -98,43 +115,29 @@ function FineColorsCard() {
         </div>
       </div>
 
-      {/* Editor da Cor Ativa */}
-      <div className="p-4 rounded-xl border border-gray-200 bg-gray-50/60 space-y-3">
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
-          <div>
-            <h4 className="text-xs font-bold text-gray-900">
-              Ajustando: {paletteTargets.find((t) => t.id === activeColorTarget)?.label}
-            </h4>
-            <p className="text-[11px] text-gray-500">
-              {paletteTargets.find((t) => t.id === activeColorTarget)?.desc}
-            </p>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-mono font-bold text-gray-700 bg-white px-2 py-1 rounded-md border">
-              {currentTargetColor}
-            </span>
-          </div>
-        </div>
-
-        {/* ColorPicker Visual Integrado */}
-        <div className="pt-2">
+      {cardOpen && activeTarget && (
+        <FloatingColorCard
+          id="floating-color-card"
+          title={activeTarget.label}
+          description={activeTarget.desc}
+          hex={currentTargetColor}
+          onClose={closeCard}
+        >
           <ColorPicker
             color={currentTargetColor}
             onChange={handleColorChange}
-            label={`Cor Hexadecimal de ${paletteTargets.find((t) => t.id === activeColorTarget)?.label}`}
+            label={`Cor Hexadecimal de ${activeTarget.label}`}
             defaultColor={currentTargetColor}
             testIdPrefix="palette-color-picker"
           />
-        </div>
-
-        {hexInputError && (
-          <p className="text-xs font-medium text-rose-600 flex items-center gap-1">
-            <AlertTriangle className="w-3.5 h-3.5" />
-            {hexInputError}
-          </p>
-        )}
-      </div>
+          {hexInputError && (
+            <p className="text-xs font-medium text-rose-600 flex items-center gap-1">
+              <AlertTriangle className="w-3.5 h-3.5" />
+              {hexInputError}
+            </p>
+          )}
+        </FloatingColorCard>
+      )}
     </Card>
   );
 }

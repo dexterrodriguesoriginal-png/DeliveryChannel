@@ -1,7 +1,7 @@
 import { themeContrastGuidance } from '../../../../lib/theme/contrastGuidance';
 import { ColorPicker } from '../../../../components/ui/ColorPicker';
 import { Card } from '../../../../components/ui/Card';
-import { BackgroundStyleConfig, RADIAL_POSITIONS } from '../../../../types/theme';
+import { BackgroundStyleConfig } from '../../../../types/theme';
 import {
   validateHexColor,
   normalizeHexColor,
@@ -12,17 +12,6 @@ import { ThemeImageUploader } from '../../../../components/establishment/theme/T
 import { RotateCcw, Layout, X, Move, Trash2, ZoomIn, Plus } from 'lucide-react';
 import { useThemeEditorContext } from '../ThemeEditorContext';
 import { GradientAngleControl } from './GradientAngleControl';
-
-const RADIAL_LABELS: Record<(typeof RADIAL_POSITIONS)[number], string> = {
-  center: 'Centro', top: 'Topo', bottom: 'Base', left: 'Esquerda', right: 'Direita',
-  'top left': 'Superior esquerdo', 'top right': 'Superior direito',
-  'bottom left': 'Inferior esquerdo', 'bottom right': 'Inferior direito',
-};
-
-const RADIAL_ANGLES: Record<(typeof RADIAL_POSITIONS)[number], number | undefined> = {
-  center: undefined, top: 0, 'top right': 45, right: 90, 'bottom right': 135,
-  bottom: 180, 'bottom left': 225, left: 270, 'top left': 315,
-};
 
 export function BackgroundsTab() {
   const {
@@ -125,6 +114,13 @@ export function BackgroundsTab() {
           setActiveGradientStopIndex((prev) => Math.min(prev, nextColors.length - 1));
         };
 
+        const isSavedRadial = currentBg.type === 'gradient-radial';
+        // Radial é legado: só muda quando o dono pede. Mantém cores/paradas e os campos radiais (Desfazer volta).
+        const convertToLinear = () => updateCurrentBg({
+          type: 'gradient-linear',
+          angle: typeof currentBg.angle === 'number' && Number.isFinite(currentBg.angle) ? currentBg.angle : 135,
+        });
+
         const surfaceLabel =
           activeBgTarget === 'general'
             ? 'Fundo Geral da Tela'
@@ -139,11 +135,10 @@ export function BackgroundsTab() {
               <label className="text-xs font-bold text-gray-700 block mb-1.5">
                 Tipo de Fundo ({surfaceLabel})
               </label>
-              <div className="grid grid-cols-4 gap-2">
+              <div className={`grid gap-2 ${isSavedRadial ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3'}`}>
                 {[
                   { id: 'solid', label: 'Sólido' },
                   { id: 'gradient-linear', label: 'Gradiente Linear' },
-                  { id: 'gradient-radial', label: 'Gradiente Radial' },
                   { id: 'image', label: 'Imagem + Overlay' },
                 ].map((type) => (
                   <button
@@ -151,7 +146,7 @@ export function BackgroundsTab() {
                     type="button"
                     data-testid={`bg-type-${type.id}`}
                     onClick={() =>
-                      updateCurrentBg({ type: type.id as BackgroundStyleConfig['type'] })
+                      type.id === 'gradient-linear' ? convertToLinear() : updateCurrentBg({ type: type.id as BackgroundStyleConfig['type'] })
                     }
                     className={`p-2 rounded-xl text-xs font-bold border transition-all cursor-pointer text-center ${
                       currentBg.type === type.id
@@ -162,7 +157,24 @@ export function BackgroundsTab() {
                     {type.label}
                   </button>
                 ))}
+                {isSavedRadial && (
+                  <span
+                    role="button"
+                    data-testid="bg-radial-saved"
+                    aria-pressed="true"
+                    aria-disabled="true"
+                    className="p-2 rounded-xl text-xs font-bold border text-center border-emerald-600 bg-emerald-50 text-emerald-900 cursor-default"
+                  >
+                    Gradiente radial (salvo)
+                  </span>
+                )}
               </div>
+              {isSavedRadial && (
+                <div data-testid="bg-radial-notice" className="mt-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 space-y-2">
+                  <p>Este fundo usa um gradiente radial (circular) salvo e continua igual no app. O editor agora oferece só o gradiente linear: para mudar a direção, converta para linear.</p>
+                  <button type="button" data-testid="bg-radial-convert" className="theme-secondary" onClick={convertToLinear}>Converter para linear</button>
+                </div>
+              )}
             </div>
 
             {/* 1. MODO SÓLIDO COM SELETOR VISUAL COMPLETO */}
@@ -240,33 +252,9 @@ export function BackgroundsTab() {
                   />
                 </div>
 
-                <GradientAngleControl
-                  angle={currentBg.type === 'gradient-radial'
-                    ? (Number.isFinite(currentBg.radialAngle) ? currentBg.radialAngle : RADIAL_ANGLES[currentBg.radialPosition ?? 'center'])
-                    : currentBg.angle}
-                  onChange={(angle) => updateCurrentBg(currentBg.type === 'gradient-radial' ? { radialAngle: angle } : { angle })}
-                />
 
-                {currentBg.type === 'gradient-radial' && (
-                  <div className="space-y-2" data-testid="gradient-radial-control">
-                    <p id="gradient-radial-label" className="text-[11px] font-bold text-gray-600">Direção do gradiente</p>
-                    <div role="group" aria-labelledby="gradient-radial-label" className="grid grid-cols-3 gap-1.5">
-                      {([ 'top left', 'top', 'top right', 'left', 'center', 'right', 'bottom left', 'bottom', 'bottom right' ] as const).map(position => {
-                        const selected = typeof currentBg.radialAngle === 'number' && Number.isFinite(currentBg.radialAngle)
-                          ? RADIAL_ANGLES[position] === ((currentBg.radialAngle % 360) + 360) % 360
-                          : (currentBg.radialPosition ?? 'center') === position;
-                        return (
-                          <button key={position} type="button"
-                            data-testid={`gradient-radial-${position.replace(' ', '-')}`}
-                            aria-pressed={selected}
-                            onClick={() => updateCurrentBg({ radialPosition: position, radialAngle: RADIAL_ANGLES[position] })}
-                            className={`rounded-lg border px-2 py-2 text-[11px] font-bold transition ${selected ? 'border-emerald-700 bg-emerald-700 text-white' : 'border-gray-200 bg-white text-gray-700 hover:border-gray-400'}`}>
-                            {RADIAL_LABELS[position]}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
+                {currentBg.type === 'gradient-linear' && (
+                  <GradientAngleControl angle={currentBg.angle} onChange={(angle) => updateCurrentBg({ angle })} />
                 )}
 
                 {/* Abas / Botões de Cada Parada de Cor */}
@@ -326,41 +314,6 @@ export function BackgroundsTab() {
                   />
                 </div>
 
-                {/* Controle de Ângulo para Gradiente Linear */}
-                {currentBg.type === 'gradient-linear' && (
-                  <div className="pt-2 border-t border-gray-200/80 space-y-2">
-                    <div className="flex items-center justify-between">
-                      <label className="text-xs font-bold text-gray-700">
-                        Ângulo do Gradiente: {currentBg.angle ?? 135}°
-                      </label>
-                    </div>
-                    <input
-                      type="range"
-                      min="0"
-                      max="360"
-                      value={currentBg.angle ?? 135}
-                      onChange={(e) => updateCurrentBg({ angle: Number(e.target.value) })}
-                      data-testid="gradient-angle-slider"
-                      className="w-full accent-emerald-700 cursor-pointer"
-                    />
-                    <div className="flex items-center gap-2 flex-wrap">
-                      {[0, 45, 90, 135, 180, 270].map((angle) => (
-                        <button
-                          key={angle}
-                          type="button"
-                          onClick={() => updateCurrentBg({ angle })}
-                          className={`px-2.5 py-1 text-xs rounded-lg border font-mono font-semibold cursor-pointer ${
-                            (currentBg.angle ?? 135) === angle
-                              ? 'bg-emerald-700 text-white border-emerald-700'
-                              : 'border-gray-200 bg-white text-gray-700 hover:bg-gray-50'
-                          }`}
-                        >
-                          {angle}°
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
               </div>
             )}
 

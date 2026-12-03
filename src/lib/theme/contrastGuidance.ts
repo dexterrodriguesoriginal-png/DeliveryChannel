@@ -1,6 +1,10 @@
 import type { ThemePalette, ThemeTokens } from '../../types/theme';
 import { contrastRatio } from './themeEngine';
 import { ensureContrast } from './templates/palettes';
+import { appTabBarColor } from './appTabBar';
+
+/** Piso de contraste para ícones/abas da barra (WCAG 1.4.11: componentes de interface). */
+export const BAR_ICON_MIN_CONTRAST = 3;
 export interface ContrastGuidance { foreground: keyof ThemePalette; background: keyof ThemePalette; label: string; ratio: number; minimum: number; suggestion: string }
 export function themeContrastGuidance(tokens: ThemeTokens): ContrastGuidance[] {
   const p = tokens.palette;
@@ -18,10 +22,12 @@ export function themeContrastGuidance(tokens: ThemeTokens): ContrastGuidance[] {
     ['textTitle', 'categoryBg', 'Texto / categoria selecionada', 4.5],
     ['price', 'bgCard', 'Preço / cartão', 4.5],
     ['promoPrice', 'bgCard', 'Preço promocional / cartão', 4.5],
-    ['iconColor', 'bgMenu', 'Ícones / menu', 3],
+    ['iconColor', 'bgMenu', 'Ícones / menu', BAR_ICON_MIN_CONTRAST],
   ];
+  // A barra de abas real usa appTabBarColor (meta.appTabBarColor tem prioridade sobre bgMenu).
+  const surfaceOf = (foreground: keyof ThemePalette, background: keyof ThemePalette) => foreground === 'iconColor' ? appTabBarColor(tokens) : p[background];
   const issues: ContrastGuidance[] = pairs.map(([foreground, background, label, minimum]) => ({ foreground, background, label, minimum,
-    ratio: contrastRatio(p[foreground], p[background]), suggestion: (['lighter', 'darker'] as const).map(direction => ensureContrast(p[foreground], p[background], minimum, direction)).find(color => contrastRatio(color, p[background]) >= minimum) || p[foreground],
+    ratio: contrastRatio(p[foreground], surfaceOf(foreground, background)), suggestion: suggestInk(p[foreground], surfaceOf(foreground, background), minimum),
   })).filter(issue => issue.ratio < issue.minimum);
   for (const surface of ['general', 'header', 'card'] as const) {
     const config = tokens.backgrounds[surface];
@@ -37,6 +43,22 @@ export function themeContrastGuidance(tokens: ThemeTokens): ContrastGuidance[] {
     }
   }
   return issues;
+}
+
+/** Menor ajuste da cor (clareando ou escurecendo) que atinge o contraste mínimo. */
+export function suggestInk(color: string, background: string, minimum: number): string {
+  return (['lighter', 'darker'] as const).map(direction => ensureContrast(color, background, minimum, direction)).find(candidate => contrastRatio(candidate, background) >= minimum) || color;
+}
+
+/** Cor sugerida para os ícones da barra de abas, medida contra o fundo real da barra. */
+export function barIconSuggestion(tokens: ThemeTokens): string {
+  return suggestInk(tokens.palette.iconColor, appTabBarColor(tokens), BAR_ICON_MIN_CONTRAST);
+}
+
+/** Ícones da barra de abas: mantém a cor do dono a partir de 3:1; abaixo disso usa tinta legível (4,5:1). */
+export function iconInkFor(tokens: ThemeTokens, background: string, preferred: string): string {
+  if (contrastRatio(preferred, background) >= BAR_ICON_MIN_CONTRAST) return preferred;
+  return readablePaletteInkFor(tokens, background, preferred);
 }
 
 /** Selects ink from the owner's existing palette, without injecting a fixed color. */

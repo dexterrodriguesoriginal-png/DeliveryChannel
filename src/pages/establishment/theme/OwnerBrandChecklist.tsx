@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { BatteryFull, CheckCircle2, ChevronLeft, Circle, Share2, Signal, Sparkles, Square, Store } from 'lucide-react';
+import { BatteryFull, CheckCircle2, ChevronLeft, Circle, Lock, Share2, Signal, Sparkles, Square, Store, Zap } from 'lucide-react';
 import type { TenantTheme } from '../../../types';
 import { isDraftLogoConfirmed, isLogoConfirmed } from '../../../lib/pwa/logoConfirmation';
 import { QRCodeCard } from '../../../components/common/QRCodeCard';
 import { DEFAULT_PALETTE, safeImageUrl, themeToTokens } from '../../../lib/theme/themeEngine';
 import { systemBarsFromTokens } from '../../../lib/pwa/systemBars';
+import { BrandGuideDialog } from './BrandGuide';
 
 type Props = {
   draftTheme: TenantTheme;
@@ -24,7 +25,7 @@ const LESSONS = [
   {
     title: '2. Escolha uma logo memorável',
     text: 'Prefira uma forma simples, com poucos detalhes, boa leitura em tamanho pequeno e margem suficiente para o recorte do ícone. Evite datas, preços e mensagens promocionais na logo. Confira como ela aparece na tela inicial abaixo.',
-    tip: 'Quando estiver satisfeito, confirme a logo na aba Identidade e salve o design.',
+    tip: 'Quando estiver satisfeito, confirme a logo na aba Logotipo e identidade e salve o design.',
   },
   {
     title: '3. Escolha cores que atravessam campanhas',
@@ -132,6 +133,7 @@ function BrandTraining({ theme, storeName }: { theme: TenantTheme; storeName: st
 
 export function OwnerBrandChecklist({ draftTheme, savedTheme, barsReviewed, previewViewed, slug, storeName }: Props) {
   const [sharing, setSharing] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
   const logoConfirmed = isDraftLogoConfirmed(draftTheme, savedTheme)
     && isLogoConfirmed(savedTheme)
     && draftTheme.logoUrl?.trim() === savedTheme.logoUrl?.trim();
@@ -147,8 +149,19 @@ export function OwnerBrandChecklist({ draftTheme, savedTheme, barsReviewed, prev
       <div className="space-y-2">
         <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-800"><Sparkles size={15} /> Identidade da sua loja</span>
         <h2 className="text-lg font-bold tracking-tight text-slate-900">Sua marca merece ser reconhecida</h2>
-        <p className="text-sm leading-relaxed text-slate-600">Pense no verde do WhatsApp, no amarelo e preto da 99 e no vermelho do iFood. Uma identidade consistente ajuda seus clientes a reconhecerem sua loja.</p>
-        <p className="text-sm leading-relaxed text-slate-600">Cardápio, preços, banners, promoções e o visual interno atualizam na hora. No Android, o ícone da tela inicial, a tela de abertura do sistema e a cor da barra de navegação inferior ficam gravados na instalação. Se mudar essa identidade no futuro, o cliente pode precisar baixar a nova versão, mas continua comprando normalmente. Vale escolher bem sua logo e suas cores antes de divulgar.</p>
+        <p className="text-sm leading-relaxed text-slate-700">Pense no verde do WhatsApp, no amarelo e preto da 99 e no vermelho do iFood. Essas marcas são reconhecidas de longe porque mantêm sempre a mesma logo e as mesmas cores. Com a sua loja funciona igual: uma identidade consistente ajuda seus clientes a reconhecerem e lembrarem de você.</p>
+        <div className="grid gap-3 pt-1 sm:grid-cols-2">
+          <div data-testid="brand-list-live" className="flex gap-3 rounded-2xl border border-emerald-300 bg-white p-4 text-sm leading-relaxed text-slate-700 shadow-sm">
+            <Zap size={20} className="mt-0.5 shrink-0 text-emerald-700" aria-hidden="true" />
+            <p><span className="font-semibold text-slate-900">Você pode mudar quando quiser, e aparece na hora para o cliente:</span> <strong>cardápio</strong>, <strong>preços</strong>, <strong>banners</strong>, <strong>promoções</strong>, <strong>fundo da tela</strong>, <strong>cor dos cartões</strong>, <strong>cores dos textos e dos botões</strong>.</p>
+          </div>
+          <div data-testid="brand-list-installed" className="flex gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm leading-relaxed text-slate-700 shadow-sm">
+            <Lock size={20} className="mt-0.5 shrink-0 text-amber-700" aria-hidden="true" />
+            <p><span className="font-semibold text-slate-900">Escolha com cuidado antes de divulgar:</span> <strong>a logo (que vira o ícone na tela inicial do cliente)</strong>, <strong>a tela de abertura</strong> e <strong>as cores da barra de status (a de cima do celular)</strong> e <strong>da barra de navegação (a de baixo)</strong>. Quando o cliente instala o aplicativo, o Android grava essas partes no celular. Isso não é uma limitação só nossa: nenhum aplicativo consegue trocar o ícone ou as barras de quem já instalou. Por isso, se precisar mudar, o ideal é fazer <strong>no máximo uma vez por ano</strong>.</p>
+          </div>
+        </div>
+        <p className="text-sm leading-relaxed text-slate-700">Se você mudar a logo ou as barras depois, o cliente continua comprando normalmente, mas só vê a novidade quando baixar a nova versão. <button type="button" className="font-bold text-emerald-800 underline" onClick={() => setGuideOpen(true)}>Clique aqui para entender mais</button></p>
+        {guideOpen && <BrandGuideDialog onClose={() => setGuideOpen(false)} />}
       </div>
       <BrandTraining theme={draftTheme} storeName={storeName} />
       <div className="space-y-2 border-t border-slate-100 pt-4">
@@ -168,7 +181,7 @@ export function OwnerBrandChecklist({ draftTheme, savedTheme, barsReviewed, prev
             </li>
           ))}
         </ol>
-        {!logoConfirmed && <p className="text-xs text-slate-500">Confirme a logo na aba Identidade e salve o design.</p>}
+        {!logoConfirmed && <p className="text-xs text-slate-500">Confirme a logo na aba Logotipo e identidade e salve o design.</p>}
       </div>
       {ready && (
         <div data-testid="brand-share-highlight" className="space-y-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3">

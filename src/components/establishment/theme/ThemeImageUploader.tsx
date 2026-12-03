@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import {
   Upload,
   Link as LinkIcon,
@@ -11,6 +11,7 @@ import {
   Maximize2,
 } from 'lucide-react';
 import { LogoIconFramer } from './LogoIconFramer';
+import { ThemeDialog } from '../../../pages/establishment/theme/ThemeDialog';
 import { supabase } from '../../../lib/supabase';
 import {
   ThemeImageType,
@@ -47,12 +48,51 @@ export const ThemeImageUploader: React.FC<ThemeImageUploaderProps> = ({
   const [urlInput, setUrlInput] = useState(value);
   const [isDragging, setIsDragging] = useState(false);
   const [framing, setFraming] = useState(false);
+  // Logo escolhida aguardando o recorte (nada é enviado antes de “Usar este recorte”).
+  const [pendingLogo, setPendingLogo] = useState<{ file: File; url: string } | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
 
-  // Manipulador de upload de arquivo
+  const resetFileInput = () => {
+    if (fileInputRef.current) fileInputRef.current.value = '';
+  };
+
+  const pendingUrlRef = useRef<string | null>(null);
+  const revokePending = () => {
+    if (pendingUrlRef.current) URL.revokeObjectURL(pendingUrlRef.current);
+    pendingUrlRef.current = null;
+  };
+  const closePendingLogo = () => {
+    revokePending();
+    setPendingLogo(null);
+    resetFileInput();
+  };
+  useEffect(() => revokePending, []);
+
+  // Arquivo escolhido/arrastado: valida e, na logo, abre o recorte antes de qualquer envio.
   const handleFileSelect = async (file: File) => {
+    setUploadError(null);
+    setUploadSuccess(false);
+    const validation = validateThemeImageFile(file, imageType);
+    if (!validation.valid) {
+      setUploadError(validation.error || 'Arquivo inválido.');
+      resetFileInput();
+      return;
+    }
+    if (imageType === 'logo') {
+      setFraming(false);
+      revokePending();
+      const url = URL.createObjectURL(file);
+      pendingUrlRef.current = url;
+      setPendingLogo({ file, url });
+      return;
+    }
+    await uploadValidatedFile(file);
+  };
+
+  // Envio para o Storage (mesmo caminho de sempre); também usado pelo PNG recortado da logo.
+  const uploadValidatedFile = async (file: File): Promise<boolean> => {
     setUploadError(null);
     setUploadSuccess(false);
 
@@ -60,12 +100,12 @@ export const ThemeImageUploader: React.FC<ThemeImageUploaderProps> = ({
     const validation = validateThemeImageFile(file, imageType);
     if (!validation.valid) {
       setUploadError(validation.error || 'Arquivo inválido.');
-      return;
+      return false;
     }
 
     if (!tenantId) {
       setUploadError('Identificador da loja não encontrado.');
-      return;
+      return false;
     }
 
     setIsUploading(true);
@@ -105,7 +145,7 @@ export const ThemeImageUploader: React.FC<ThemeImageUploaderProps> = ({
         setUploadError('Envio cancelado pelo usuário.');
         setIsUploading(false);
         setUploadProgress(0);
-        return;
+        return false;
       }
 
       if (uploadErr) {
@@ -133,12 +173,14 @@ export const ThemeImageUploader: React.FC<ThemeImageUploaderProps> = ({
       setUrlInput(sanitizedUrl);
       onChange(sanitizedUrl);
       setUploadSuccess(true);
+      return true;
     } catch (err: any) {
       if (controller.signal.aborted) {
         setUploadError('Envio cancelado.');
       } else {
         setUploadError(err.message || 'Erro inesperado ao processar o upload.');
       }
+      return false;
     } finally {
       setIsUploading(false);
       abortControllerRef.current = null;
@@ -326,8 +368,24 @@ export const ThemeImageUploader: React.FC<ThemeImageUploaderProps> = ({
             <Maximize2 className="w-4 h-4" /> {framing ? 'Fechar enquadramento' : 'Recortar e enquadrar ícone'}
           </button>
           {framing && <LogoIconFramer key={value} source={value} disabled={disabled || isUploading}
-            onApply={async file => { await handleFileSelect(file); }} />}
+            onApply={async file => { await uploadValidatedFile(file); }} />}
         </div>
+      )}
+
+      {pendingLogo && (
+        <ThemeDialog title="Ajuste o ícone do app" onClose={closePendingLogo}>
+          <LogoIconFramer
+            key={pendingLogo.url}
+            source={pendingLogo.url}
+            applyLabel="Usar este recorte"
+            onCancel={closePendingLogo}
+            disabled={disabled || isUploading}
+            onApply={async (file) => {
+              if (await uploadValidatedFile(file)) closePendingLogo();
+            }}
+          />
+          {uploadError && <p role="alert" className="mt-2 text-xs text-rose-700">{uploadError}</p>}
+        </ThemeDialog>
       )}
 
       {/* Modo Upload de Arquivo com Barra de Progresso e Cancelar */}

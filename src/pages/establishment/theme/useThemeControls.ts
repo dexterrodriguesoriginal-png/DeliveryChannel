@@ -107,13 +107,13 @@ export function useThemeControls(
       id: 'promoPrice',
       label: 'Preço Promocional',
       group: 'Preços',
-      desc: 'Preço promocional exibido nos produtos em oferta',
+      desc: 'Preço promocional dos produtos em oferta (só aparece em produto com preço promocional)',
     },
     {
       id: 'accent',
-      label: 'Destaque / Acento',
-      group: 'Marca',
-      desc: 'Selos e etiquetas de destaque visual (Oferta, Mais Vendido)',
+      label: 'Selo de desconto (% OFF)',
+      group: 'Selos',
+      desc: 'Cor do selo “% OFF” nos cartões de oferta do app do cliente. Também pinta os códigos “Prontos para retirada” na tela de chamada (TV).',
     },
     {
       id: 'border',

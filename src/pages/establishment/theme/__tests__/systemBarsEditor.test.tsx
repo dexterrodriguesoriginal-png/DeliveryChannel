@@ -1,5 +1,7 @@
 // @vitest-environment happy-dom
 import React from 'react';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, it, expect, afterEach } from 'vitest';
 import { render, cleanup, fireEvent, within } from '@testing-library/react';
 import { BrandIdentityHelp } from '../BrandGuide';
@@ -10,7 +12,7 @@ import { useThemeDraft } from '../useThemeDraft';
 import { useThemeControls } from '../useThemeControls';
 import { MobileNavigation } from '../../../../components/layout/MobileNavigation';
 import { PhonePreview } from '../../../../components/common/PhonePreview';
-import { DEFAULT_DELIVERY_CHANNEL_THEME, themeToTokens, tokensToTheme } from '../../../../lib/theme/themeEngine';
+import { DEFAULT_DELIVERY_CHANNEL_THEME, contrastRatio, themeToTokens, tokensToTheme } from '../../../../lib/theme/themeEngine';
 import { systemBarsFromTokens } from '../../../../lib/pwa/systemBars';
 import { appTabBarColor } from '../../../../lib/theme/appTabBar';
 
@@ -54,7 +56,7 @@ describe('editor: cores das barras do celular', () => {
     expect(card.classList.contains('border-slate-200')).toBe(false);
     const protection = within(card);
     expect(protection.getByText('Proteção das barras do celular')).toBeTruthy();
-    expect(protection.getByText('Barras protegidas mantêm sua cor ao trocar de tema. A barra de ícones interna continua livre.')).toBeTruthy();
+    expect(protection.getByText('Estas barras ficam travadas para você não mudá-las sem querer ao trocar de tema. Ligue o interruptor só se quiser mudar aquela barra.')).toBeTruthy();
     const status = protection.getByRole('switch', { name: 'Habilitar barra de status' }) as HTMLInputElement;
     const nav = protection.getByRole('switch', { name: 'Habilitar barra de navegação' }) as HTMLInputElement;
     expect(status.checked).toBe(false);
@@ -102,6 +104,20 @@ describe('editor: cores das barras do celular', () => {
     expect(ui.getByTestId('phone-nav-bar').style.backgroundColor).toBe(nav);
     fireEvent.click(ui.getByTestId('bar-icons-auto'));
     expect(tabs.style.backgroundColor).toBe(appTabBarColor(baseTokens));
+  });
+  it('avisa quando a cor dos ícones tem pouco contraste e aplica a cor sugerida', () => {
+    const ui = render(<Harness />);
+    fireEvent.click(ui.getByTestId('bar-icons-preset-branco'));
+    const bar = ui.getByTestId('customer-bottom-nav').style.backgroundColor;
+    expect(ui.getByTestId('bar-icon-ink-field').textContent).toContain('o app usa automaticamente uma cor legível');
+    fireEvent.change(ui.getByTestId('bar-icon-ink-picker-hex-input'), { target: { value: '#fde68a' } });
+    expect(ui.getByTestId('bar-icon-ink-warning').textContent).toContain('pouco contraste');
+    fireEvent.click(ui.getByTestId('bar-icon-ink-suggest'));
+    expect(ui.queryByTestId('bar-icon-ink-warning')).toBeNull();
+    expect(contrastRatio(ui.getByTestId('nav-home').style.color, bar)).toBeGreaterThanOrEqual(3);
+    fireEvent.change(ui.getByTestId('bar-icon-ink-picker-hex-input'), { target: { value: '#3b82f6' } });
+    expect(ui.queryByTestId('bar-icon-ink-warning')).toBeNull();
+    expect(ui.getByTestId('nav-home').style.color.toLowerCase()).toBe('#3b82f6');
   });
   it('mostra o aviso do app instalado junto da cor da barra de navegação (sem dizer que a barra de ícones segue)', () => {
     const ui = render(<Harness />);
@@ -188,6 +204,24 @@ describe('proteção do cabeçalho e guia de identidade', () => {
     expect(ui.queryByRole('alert')).toBeNull();
     fireEvent.click(ui.getByRole('button', { name: 'Guia de identidade e atualização' }));
     assertGuide(ui);
+  });
+  it('o botão do guia pisca em âmbar com classe dedicada, sem #hex e respeitando movimento reduzido', () => {
+    const ui = render(<Harness />);
+    const button = ui.getByRole('button', { name: 'Guia de identidade e atualização' });
+    expect(button.classList.contains('theme-secondary')).toBe(true);
+    expect(button.classList.contains('theme-attention-pulse')).toBe(true);
+    fireEvent.click(button);
+    assertGuide(ui);
+    const css = readFileSync(resolve(process.cwd(), 'src/pages/establishment/theme/themeEditor.css'), 'utf8');
+    const start = css.indexOf('.theme-attention-pulse {');
+    const end = css.indexOf('}\n}', css.indexOf('@media (prefers-reduced-motion: reduce) {\n  .theme-attention-pulse')) + 3;
+    expect(start).toBeGreaterThan(-1);
+    const block = css.slice(start, end);
+    expect(block).toContain('@keyframes theme-attention-pulse');
+    expect(block).toContain('var(--color-amber-');
+    expect(block).toMatch(/prefers-reduced-motion: reduce\)\s*\{\s*\.theme-attention-pulse\s*\{\s*animation: none;/);
+    expect(block).not.toMatch(/#[0-9a-f]{3,8}\b/i);
+    expect(css.indexOf('.theme-attention-pulse {')).toBeGreaterThan(css.lastIndexOf('.theme-secondary {\n  background'));
   });
   it('alerta ao mudar logo e abre o mesmo guia por Saiba mais', () => {
     const ui = render(<Harness />);

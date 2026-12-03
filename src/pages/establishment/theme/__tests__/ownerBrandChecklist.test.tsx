@@ -92,4 +92,23 @@ describe('orientação de marca do dono', () => {
     expect(phone.getAllByRole('button', { name: 'Ícone na tela inicial' })[0].getAttribute('aria-pressed')).toBe('true');
   });
 
+  it('mostra o texto aprovado com as duas listas destacadas e abre o guia pelo link', () => {
+    const ui = render(<OwnerBrandChecklist {...props} />);
+    const text = ui.getByTestId('owner-brand-checklist').textContent || '';
+    expect(text).toContain('Pense no verde do WhatsApp, no amarelo e preto da 99 e no vermelho do iFood. Essas marcas são reconhecidas de longe porque mantêm sempre a mesma logo e as mesmas cores. Com a sua loja funciona igual: uma identidade consistente ajuda seus clientes a reconhecerem e lembrarem de você.');
+    expect(ui.getByTestId('brand-list-live').textContent).toBe('Você pode mudar quando quiser, e aparece na hora para o cliente: cardápio, preços, banners, promoções, fundo da tela, cor dos cartões, cores dos textos e dos botões.');
+    expect(ui.getByTestId('brand-list-installed').textContent).toBe('Escolha com cuidado antes de divulgar: a logo (que vira o ícone na tela inicial do cliente), a tela de abertura e as cores da barra de status (a de cima do celular) e da barra de navegação (a de baixo). Quando o cliente instala o aplicativo, o Android grava essas partes no celular. Isso não é uma limitação só nossa: nenhum aplicativo consegue trocar o ícone ou as barras de quem já instalou. Por isso, se precisar mudar, o ideal é fazer no máximo uma vez por ano.');
+    expect(ui.getByTestId('brand-list-live').className).toContain('border-emerald-300');
+    expect(ui.getByTestId('brand-list-installed').className).toContain('bg-amber-50');
+    expect(text).toContain('Se você mudar a logo ou as barras depois, o cliente continua comprando normalmente, mas só vê a novidade quando baixar a nova versão. Clique aqui para entender mais');
+    expect(text).not.toContain('Uma identidade consistente ajuda seus clientes a reconhecerem sua loja.');
+    expect(ui.queryByRole('dialog')).toBeNull();
+    fireEvent.click(ui.getByRole('button', { name: 'Clique aqui para entender mais' }));
+    const dialog = ui.getByRole('dialog', { name: 'Guia de identidade do app' });
+    for (const topic of ['1. Identidade e ícone', '2. Barras do celular', '3. Temas e cores internas', '4. Prévia ao vivo', '5. Divulgação e QR Code', '6. Atualização para clientes antigos']) {
+      expect(within(dialog).getByText(topic)).toBeTruthy();
+    }
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Fechar' }));
+    expect(ui.queryByRole('dialog')).toBeNull();
+  });
 });

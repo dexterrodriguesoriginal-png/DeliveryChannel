@@ -13,7 +13,7 @@ export function BarSwitches({ enabled, onChange }: { enabled: BarLocks; onChange
       <input type="checkbox" role="switch" className="h-6 w-6 shrink-0 cursor-pointer accent-emerald-700" checked={enabled[key]} onChange={e => onChange({ ...enabled, [key]: e.target.checked })} />
       {enabled[key] ? <Unlock size={18} className="shrink-0 text-emerald-700" aria-hidden="true" /> : <Lock size={18} className="shrink-0 text-emerald-700" aria-hidden="true" />}{label}
     </label>)}
-    <p className="text-sm leading-relaxed text-slate-700">Barras protegidas mantêm sua cor ao trocar de tema. A barra de ícones interna continua livre.</p>
+    <p className="text-sm leading-relaxed text-slate-700">Estas barras ficam travadas para você não mudá-las sem querer ao trocar de tema. Ligue o interruptor só se quiser mudar aquela barra.</p>
   </div>;
 }
 const topics = [
@@ -34,12 +34,16 @@ export function BrandGuide() {
   </div>;
 }
 
+export function BrandGuideDialog({ onClose }: { onClose: () => void }) {
+  return <ThemeDialog title="Guia de identidade do app" onClose={onClose}><BrandGuide /></ThemeDialog>;
+}
+
 export function BrandIdentityHelp({ draftTheme, savedTheme }: { draftTheme: TenantTheme; savedTheme: TenantTheme }) {
   const [faqOpen, setFaqOpen] = useState(false);
   const identityChanged = (draftTheme.logoUrl || '') !== (savedTheme.logoUrl || '') || systemBarsFromTokens(themeToTokens(draftTheme)).nav !== systemBarsFromTokens(themeToTokens(savedTheme)).nav;
   return <>
-    <button type="button" className="theme-secondary" onClick={() => setFaqOpen(true)}>Guia de identidade e atualização</button>
+    <button type="button" className="theme-secondary theme-attention-pulse" onClick={() => setFaqOpen(true)}>Guia de identidade e atualização</button>
     {identityChanged && <div role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">Clientes que já instalaram o app precisarão baixar a nova versão para ver o novo ícone ou barra de navegação. Eles continuam comprando normalmente. <button type="button" className="font-bold underline" onClick={() => setFaqOpen(true)}>Saiba mais</button></div>}
-    {faqOpen && <ThemeDialog title="Guia de identidade do app" onClose={() => setFaqOpen(false)}><BrandGuide /></ThemeDialog>}
+    {faqOpen && <BrandGuideDialog onClose={() => setFaqOpen(false)} />}
   </>;
 }

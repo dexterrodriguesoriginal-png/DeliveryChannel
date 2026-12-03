@@ -1,6 +1,12 @@
 import React from 'react';
 
-export const ANGLE_PRESETS = [0, 45, 90, 135, 180] as const;
+/** Atalhos nomeados (convenção CSS: o ângulo aponta para onde a 1ª cor “corre”). */
+export const DIRECTION_PRESETS = [
+  { id: 'top-bottom', label: 'De cima para baixo', angle: 180 },
+  { id: 'left-right', label: 'Da esquerda para a direita', angle: 90 },
+  { id: 'diagonal-right', label: 'Diagonal para a direita', angle: 135 },
+  { id: 'diagonal-left', label: 'Diagonal para a esquerda', angle: 225 },
+] as const;
 
 /** Normaliza qualquer entrada para um ângulo inteiro entre 0 e 360. */
 export function normalizeAngle(v: unknown, fallback = 135): number {
@@ -36,18 +42,23 @@ export function GradientAngleControl({ angle, onChange }: { angle: number | unde
         onChange={(e) => onChange(normalizeAngle(e.target.value, value))}
         className="w-full accent-emerald-700"
       />
-      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Atalhos de ângulo">
-        {ANGLE_PRESETS.map((a) => (
+      <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4" role="group" aria-label="Atalhos de direção">
+        {DIRECTION_PRESETS.map((preset) => (
           <button
-            key={a} type="button" data-testid={`gradient-angle-preset-${a}`}
-            aria-pressed={value === a}
-            onClick={() => onChange(a)}
-            className={`flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-bold transition ${value === a ? 'border-emerald-700 bg-emerald-700 text-white' : 'border-gray-200 bg-white text-gray-700 hover:border-gray-400'}`}
+            key={preset.id} type="button" data-testid={`gradient-direction-${preset.id}`}
+            aria-pressed={value === preset.angle}
+            aria-label={preset.label}
+            onClick={() => onChange(preset.angle)}
+            className={`flex min-h-11 items-center justify-center gap-1.5 rounded-xl border px-2 py-1.5 text-center text-[11px] font-bold leading-tight transition ${value === preset.angle ? 'border-emerald-700 bg-emerald-700 text-white' : 'border-gray-200 bg-white text-gray-700 hover:border-gray-400'}`}
           >
-            <span aria-hidden="true" className="inline-block" style={{ transform: `rotate(${a}deg)` }}>↑</span>{a}°
+            <span aria-hidden="true" className="inline-block text-sm" style={{ transform: `rotate(${preset.angle}deg)` }}>↑</span>
+            <span>{preset.label}</span>
           </button>
         ))}
       </div>
+      {!DIRECTION_PRESETS.some((preset) => preset.angle === value) && (
+        <p data-testid="gradient-angle-custom" className="text-[11px] text-gray-500">Ângulo personalizado: {value}°</p>
+      )}
     </div>
   );
 }
