@@ -48,7 +48,7 @@ describe('ordem dos controles da aba Cores', () => {
     expect(follows(review, selector)).toBe(true);
     expect(follows(selector, target)).toBe(true);
     expect(follows(target, editor)).toBe(true);
-    expect(editor.textContent).toContain('Destaque / Acento');
+    expect(editor.textContent).toContain('Selo de desconto (% OFF)');
     expect(JSON.parse(ui.getByTestId('draft-palette').textContent!).primary).toBe(legacyPrimary);
     fireEvent.click(ui.getByTestId('palette-target-accent'));
     const color = customTokens.palette.textMain;

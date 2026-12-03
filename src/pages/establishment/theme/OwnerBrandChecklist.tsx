@@ -24,7 +24,7 @@ const LESSONS = [
   {
     title: '2. Escolha uma logo memorável',
     text: 'Prefira uma forma simples, com poucos detalhes, boa leitura em tamanho pequeno e margem suficiente para o recorte do ícone. Evite datas, preços e mensagens promocionais na logo. Confira como ela aparece na tela inicial abaixo.',
-    tip: 'Quando estiver satisfeito, confirme a logo na aba Identidade e salve o design.',
+    tip: 'Quando estiver satisfeito, confirme a logo na aba Logotipo e identidade e salve o design.',
   },
   {
     title: '3. Escolha cores que atravessam campanhas',
@@ -168,7 +168,7 @@ export function OwnerBrandChecklist({ draftTheme, savedTheme, barsReviewed, prev
             </li>
           ))}
         </ol>
-        {!logoConfirmed && <p className="text-xs text-slate-500">Confirme a logo na aba Identidade e salve o design.</p>}
+        {!logoConfirmed && <p className="text-xs text-slate-500">Confirme a logo na aba Logotipo e identidade e salve o design.</p>}
       </div>
       {ready && (
         <div data-testid="brand-share-highlight" className="space-y-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3">

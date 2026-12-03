@@ -54,7 +54,7 @@ describe('editor: cores das barras do celular', () => {
     expect(card.classList.contains('border-slate-200')).toBe(false);
     const protection = within(card);
     expect(protection.getByText('Proteção das barras do celular')).toBeTruthy();
-    expect(protection.getByText('Barras protegidas mantêm sua cor ao trocar de tema. A barra de ícones interna continua livre.')).toBeTruthy();
+    expect(protection.getByText('Estas barras ficam travadas para você não mudá-las sem querer ao trocar de tema. Ligue o interruptor só se quiser mudar aquela barra.')).toBeTruthy();
     const status = protection.getByRole('switch', { name: 'Habilitar barra de status' }) as HTMLInputElement;
     const nav = protection.getByRole('switch', { name: 'Habilitar barra de navegação' }) as HTMLInputElement;
     expect(status.checked).toBe(false);

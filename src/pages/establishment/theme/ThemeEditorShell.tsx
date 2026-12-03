@@ -50,7 +50,7 @@ import './themeEditor.css';
 
 const TABS = [
   { id: 'models', label: 'Modelos', icon: Grid2X2 },
-  { id: 'identity', label: 'Identidade', short: 'Marca', icon: Layers },
+  { id: 'identity', label: 'Logotipo e identidade', short: 'Logotipo', icon: Layers },
   { id: 'colors', label: 'Cores', icon: Palette },
   { id: 'backgrounds', label: 'Fundos', icon: Paintbrush },
   { id: 'fonts', label: 'Fontes', icon: Type },

@@ -111,9 +111,9 @@ export function useThemeControls(
     },
     {
       id: 'accent',
-      label: 'Destaque / Acento',
+      label: 'Selo de desconto (% OFF)',
       group: 'Marca',
-      desc: 'Selos e etiquetas de destaque visual (Oferta, Mais Vendido)',
+      desc: 'Cor do selo “% OFF” nos cartões de oferta do app do cliente. Também pinta os códigos “Prontos para retirada” na tela de chamada (TV).',
     },
     {
       id: 'border',

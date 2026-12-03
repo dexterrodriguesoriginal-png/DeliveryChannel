@@ -69,6 +69,11 @@
 .theme-nav-item:hover {
   background: #f2f6f3;
 }
+.theme-nav-item span {
+  min-width: 0;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
 .theme-nav-item-active {
   background: #e9f2ec;
   color: #156145;

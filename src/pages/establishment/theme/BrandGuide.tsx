@@ -13,7 +13,7 @@ export function BarSwitches({ enabled, onChange }: { enabled: BarLocks; onChange
       <input type="checkbox" role="switch" className="h-6 w-6 shrink-0 cursor-pointer accent-emerald-700" checked={enabled[key]} onChange={e => onChange({ ...enabled, [key]: e.target.checked })} />
       {enabled[key] ? <Unlock size={18} className="shrink-0 text-emerald-700" aria-hidden="true" /> : <Lock size={18} className="shrink-0 text-emerald-700" aria-hidden="true" />}{label}
     </label>)}
-    <p className="text-sm leading-relaxed text-slate-700">Barras protegidas mantêm sua cor ao trocar de tema. A barra de ícones interna continua livre.</p>
+    <p className="text-sm leading-relaxed text-slate-700">Estas barras ficam travadas para você não mudá-las sem querer ao trocar de tema. Ligue o interruptor só se quiser mudar aquela barra.</p>
   </div>;
 }
 const topics = [
