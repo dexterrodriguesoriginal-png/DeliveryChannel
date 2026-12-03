@@ -327,6 +327,33 @@
   border-color: #dfe6df;
   color: #53635a;
 }
+/* Entrega 6: chama a atenção do dono para o guia de identidade (pulso âmbar suave). */
+.theme-attention-pulse {
+  background: var(--color-amber-50);
+  border-color: var(--color-amber-400);
+  color: var(--color-amber-900);
+  animation: theme-attention-pulse 2.4s ease-in-out infinite;
+}
+.theme-attention-pulse:hover,
+.theme-attention-pulse:focus-visible {
+  animation-play-state: paused;
+}
+@keyframes theme-attention-pulse {
+  0%,
+  100% {
+    background: var(--color-amber-50);
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-amber-400) 35%, transparent);
+  }
+  50% {
+    background: var(--color-amber-200);
+    box-shadow: 0 0 0 6px color-mix(in srgb, var(--color-amber-400) 0%, transparent);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .theme-attention-pulse {
+    animation: none;
+  }
+}
 .theme-mobile-nav {
   display: none;
 }

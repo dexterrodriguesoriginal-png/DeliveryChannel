@@ -1,5 +1,7 @@
 // @vitest-environment happy-dom
 import React from 'react';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, it, expect, afterEach } from 'vitest';
 import { render, cleanup, fireEvent, within } from '@testing-library/react';
 import { BrandIdentityHelp } from '../BrandGuide';
@@ -188,6 +190,24 @@ describe('proteção do cabeçalho e guia de identidade', () => {
     expect(ui.queryByRole('alert')).toBeNull();
     fireEvent.click(ui.getByRole('button', { name: 'Guia de identidade e atualização' }));
     assertGuide(ui);
+  });
+  it('o botão do guia pisca em âmbar com classe dedicada, sem #hex e respeitando movimento reduzido', () => {
+    const ui = render(<Harness />);
+    const button = ui.getByRole('button', { name: 'Guia de identidade e atualização' });
+    expect(button.classList.contains('theme-secondary')).toBe(true);
+    expect(button.classList.contains('theme-attention-pulse')).toBe(true);
+    fireEvent.click(button);
+    assertGuide(ui);
+    const css = readFileSync(resolve(process.cwd(), 'src/pages/establishment/theme/themeEditor.css'), 'utf8');
+    const start = css.indexOf('.theme-attention-pulse {');
+    const end = css.indexOf('}\n}', css.indexOf('@media (prefers-reduced-motion: reduce) {\n  .theme-attention-pulse')) + 3;
+    expect(start).toBeGreaterThan(-1);
+    const block = css.slice(start, end);
+    expect(block).toContain('@keyframes theme-attention-pulse');
+    expect(block).toContain('var(--color-amber-');
+    expect(block).toMatch(/prefers-reduced-motion: reduce\)\s*\{\s*\.theme-attention-pulse\s*\{\s*animation: none;/);
+    expect(block).not.toMatch(/#[0-9a-f]{3,8}\b/i);
+    expect(css.indexOf('.theme-attention-pulse {')).toBeGreaterThan(css.lastIndexOf('.theme-secondary {\n  background'));
   });
   it('alerta ao mudar logo e abre o mesmo guia por Saiba mais', () => {
     const ui = render(<Harness />);
