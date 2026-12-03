@@ -6,7 +6,7 @@ import { ColorsTab } from '../tabs/ColorsTab';
 import { ThemeEditorContext } from '../ThemeEditorContext';
 import { useThemeDraft } from '../useThemeDraft';
 import { useThemeControls } from '../useThemeControls';
-import { DEFAULT_DELIVERY_CHANNEL_THEME, generateCssVariables, themeToTokens, tokensToTheme } from '../../../../lib/theme/themeEngine';
+import { DEFAULT_DELIVERY_CHANNEL_THEME, generateCssVariables, paletteColor, themeToTokens, tokensToTheme } from '../../../../lib/theme/themeEngine';
 import { filterTemplates } from '../../../../lib/theme/templates/catalog';
 import type { Tenant } from '../../../../types';
 
@@ -89,9 +89,51 @@ describe('ordem dos controles da aba Cores', () => {
     expect(tiles.length).toBeGreaterThan(5);
     for (const node of tiles) {
       const id = node.getAttribute('data-testid')!.replace('palette-target-', '') as keyof typeof template.tokens.palette;
-      expect((node.querySelector('span') as HTMLElement).style.backgroundColor.toLowerCase()).toBe(api.draftTokens.palette[id].toLowerCase());
-      expect(api.draftTokens.palette[id].toLowerCase()).toBe(template.tokens.palette[id].toLowerCase());
+      expect((node.querySelector('span') as HTMLElement).style.backgroundColor.toLowerCase()).toBe(paletteColor(api.draftTokens.palette, id).toLowerCase());
+      expect(paletteColor(api.draftTokens.palette, id).toLowerCase()).toBe(paletteColor(template.tokens.palette, id).toLowerCase());
     }
+  });
+  it('cada quadrado tem nome claro e muda só a sua parte (pesquisa ≠ descrição, nome da loja ≠ produto ≠ categoria)', () => {
+    const ui = render(<Harness />);
+    const label = (id: string) => ui.getByTestId(`palette-target-${id}`).querySelector('p')!.textContent;
+    expect(label('textMain')).toBe('Descrição do produto');
+    expect(label('textSearch')).toBe('Texto da barra de pesquisa');
+    expect(label('textStoreName')).toBe('Nome da loja');
+    expect(label('textTitle')).toBe('Nome do produto');
+    expect(label('textCategory')).toBe('Texto dos botões de categoria');
+    expect(ui.queryByText('Texto Principal')).toBeNull();
+    expect(ui.queryByText('Título Principal')).toBeNull();
+    // Sem escolha, o quadrado novo mostra a cor herdada.
+    expect(ui.getByTestId('palette-target-textSearch').textContent).toContain(customTokens.palette.textMain);
+    const before = generateCssVariables(api.draftTokens);
+    for (const [id, cssVar, hex] of [
+      ['textSearch', '--dc-text-search', '#102030'], ['textMain', '--dc-text-main', '#203040'], ['textStoreName', '--dc-text-store-name', '#304050'],
+      ['textTitle', '--dc-text-title', '#405060'], ['textCategory', '--dc-text-category', '#506070'],
+    ] as const) {
+      fireEvent.click(ui.getByTestId(`palette-target-${id}`));
+      const snapshot = generateCssVariables(api.draftTokens);
+      fireEvent.change(ui.getByTestId('palette-color-picker-hex-input'), { target: { value: hex } });
+      const after = generateCssVariables(api.draftTokens);
+      expect(Object.keys(after).filter(name => after[name] !== snapshot[name]), id).toEqual([cssVar]);
+      fireEvent.click(within(ui.getByTestId('floating-color-card')).getByRole('button', { name: 'Fechar' }));
+    }
+    expect(before['--dc-text-search']).toBe(before['--dc-text-main']);
+  });
+  it('mudar a descrição sem nunca ter mexido na pesquisa não arrasta a pesquisa nem a quantidade', () => {
+    const ui = render(<Harness />);
+    const old = customTokens.palette.textMain;
+    fireEvent.click(ui.getByTestId('palette-target-textMain'));
+    fireEvent.change(ui.getByTestId('palette-color-picker-hex-input'), { target: { value: '#7c2d12' } });
+    const vars = generateCssVariables(api.draftTokens);
+    expect(vars['--dc-text-main']).toBe('#7c2d12');
+    expect(vars['--dc-text-search']).toBe(old);
+    expect(vars['--dc-text-quantity']).toBe(old);
+    fireEvent.click(ui.getByTestId('palette-target-textTitle'));
+    fireEvent.change(ui.getByTestId('palette-color-picker-hex-input'), { target: { value: '#1e3a8a' } });
+    const next = generateCssVariables(api.draftTokens);
+    expect(next['--dc-text-title']).toBe('#1e3a8a');
+    expect(next['--dc-text-store-name']).toBe(customTokens.palette.textTitle);
+    expect(next['--dc-text-category']).toBe(customTokens.palette.textTitle);
   });
   it('abre o cartão flutuante ao tocar numa cor e fecha por Fechar, Esc ou novo toque, devolvendo o foco', () => {
     const ui = render(<Harness />);

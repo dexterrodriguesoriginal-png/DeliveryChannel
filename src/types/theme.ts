@@ -57,6 +57,25 @@ export interface ThemePalette {
 
   // Linhas e Contornos
   border: ColorHex;
+
+  // Entrega 7: cada parte da vitrine com a sua própria cor. Opcionais: sem valor salvo, usam a cor
+  // antiga (veja PALETTE_FALLBACKS em themeEngine), então lojas existentes não mudam de aparência.
+  /** Nome da loja no cabeçalho (antes: textTitle). */
+  textStoreName?: ColorHex;
+  /** Texto dos botões de categoria (antes: textTitle). */
+  textCategory?: ColorHex;
+  /** Texto digitado e dica da barra de pesquisa (antes: textMain). */
+  textSearch?: ColorHex;
+  /** Quantidade no cartão do produto: número e botão de menos (antes: textMain). */
+  textQuantity?: ColorHex;
+  /** Tempo de preparo e entrega no cabeçalho (antes: textSecondary). */
+  textHeaderInfo?: ColorHex;
+  /** Lupa da barra de pesquisa (antes: iconColor). */
+  iconSearch?: ColorHex;
+  /** Relógio do cabeçalho (antes: iconColor). */
+  iconHeader?: ColorHex;
+  /** Contorno da categoria escolhida (antes: iconColor). */
+  categoryActiveBorder?: ColorHex;
 }
 
 export interface TypographyConfig {

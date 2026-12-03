@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { ThemePalette, ThemeTokens, BackgroundStyleConfig } from '../../../types/theme';
-import { normalizeHexColor, validateHexColor } from '../../../lib/theme/themeEngine';
+import { normalizeHexColor, paletteColor, setPaletteColorIsolated, validateHexColor } from '../../../lib/theme/themeEngine';
 import { systemBarsFromTokens } from '../../../lib/pwa/systemBars';
 import type { BarLocks } from './useThemeDraft';
 
@@ -45,15 +45,27 @@ export function useThemeControls(
     },
     {
       id: 'categoryBg',
-      label: 'Botão Categoria',
+      label: 'Fundo dos botões de categoria',
       group: 'Superfícies',
       desc: 'Controla exclusivamente o fundo dos botões de categorias',
     },
     {
       id: 'iconColor',
-      label: 'Cor dos Ícones',
+      label: 'Ícones do menu inferior',
       group: 'Ícones',
-      desc: 'Ícones do menu inferior, lupa da pesquisa e relógio de entrega',
+      desc: 'Somente os ícones e os nomes da barra de menu de baixo do app (Início, Buscar, Sacola…). É a mesma cor de “Cor dos ícones da barra” acima.',
+    },
+    {
+      id: 'iconSearch',
+      label: 'Lupa da pesquisa',
+      group: 'Ícones',
+      desc: 'Somente a lupa dentro da barra de pesquisa da vitrine',
+    },
+    {
+      id: 'iconHeader',
+      label: 'Relógio do cabeçalho',
+      group: 'Ícones',
+      desc: 'Somente o reloginho ao lado do tempo de preparo, no cabeçalho da loja',
     },
     {
       id: 'bgHeader',
@@ -68,22 +80,52 @@ export function useThemeControls(
       desc: 'Controla exclusivamente a superfície de fundo geral da tela',
     },
     {
-      id: 'textTitle',
-      label: 'Título Principal',
+      id: 'textStoreName',
+      label: 'Nome da loja',
       group: 'Textos',
-      desc: 'Nome da loja e títulos dos produtos',
+      desc: 'Somente o nome da loja no cabeçalho da vitrine',
+    },
+    {
+      id: 'textHeaderInfo',
+      label: 'Tempo de preparo (cabeçalho)',
+      group: 'Textos',
+      desc: 'Somente a linha de tempo de preparo e entrega, abaixo do nome da loja',
+    },
+    {
+      id: 'textSearch',
+      label: 'Texto da barra de pesquisa',
+      group: 'Textos',
+      desc: 'Somente o texto que o cliente digita e a dica dentro da barra de pesquisa',
+    },
+    {
+      id: 'textCategory',
+      label: 'Texto dos botões de categoria',
+      group: 'Textos',
+      desc: 'Somente o nome escrito nos botões de categoria (Todos, Lanches, Bebidas…)',
+    },
+    {
+      id: 'textTitle',
+      label: 'Nome do produto',
+      group: 'Textos',
+      desc: 'Somente o nome dos produtos nos cartões. Também pinta os títulos da tela de chamada (TV), que usa a mesma paleta.',
     },
     {
       id: 'textMain',
-      label: 'Texto Principal',
+      label: 'Descrição do produto',
       group: 'Textos',
-      desc: 'Descrições de produtos e textos corridos principais',
+      desc: 'Somente a descrição dos produtos nos cartões. Também pinta os textos da tela de chamada (TV), que usa a mesma paleta.',
     },
     {
       id: 'textSecondary',
-      label: 'Texto Secundário',
+      label: 'Detalhes do produto',
       group: 'Textos',
-      desc: 'Metadados, horários, status e textos auxiliares',
+      desc: 'Somente a unidade (/kg, /un), o preço antigo riscado e o aviso “Esgotado” nos cartões dos produtos',
+    },
+    {
+      id: 'textQuantity',
+      label: 'Quantidade no cartão',
+      group: 'Textos',
+      desc: 'Somente o número da quantidade e o botão “–” quando o produto já está na sacola',
     },
     {
       id: 'buttonBg',
@@ -116,6 +158,12 @@ export function useThemeControls(
       desc: 'Cor do selo “% OFF” nos cartões de oferta do app do cliente. Também pinta os códigos “Prontos para retirada” na tela de chamada (TV).',
     },
     {
+      id: 'categoryActiveBorder',
+      label: 'Contorno da categoria escolhida',
+      group: 'Linhas',
+      desc: 'Somente o contorno que marca a categoria selecionada',
+    },
+    {
       id: 'border',
       label: 'Cor das Bordas',
       group: 'Linhas',
@@ -129,7 +177,7 @@ export function useThemeControls(
     },
   ];
 
-  const currentTargetColor = draftTokens.palette[activeColorTarget] || '#15803d';
+  const currentTargetColor = paletteColor(draftTokens.palette, activeColorTarget) || '#15803d';
 
   const handleColorChange = (hex: string) => {
     if (activeColorTarget === 'primary') return;
@@ -140,10 +188,8 @@ export function useThemeControls(
     setHexInputError(null);
     const normalized = normalizeHexColor(hex);
     updateTokens((prev) => {
-      const nextPalette: ThemePalette = {
-        ...prev.palette,
-        [activeColorTarget]: normalized,
-      };
+      // Entrega 7: mudar um quadrado nunca arrasta outro elemento (veja setPaletteColorIsolated).
+      const nextPalette: ThemePalette = setPaletteColorIsolated(prev.palette, activeColorTarget, normalized);
       const nextBackgrounds = { ...prev.backgrounds };
 
       // Sincroniza apenas a superfície correspondente quando editada pela aba Paleta

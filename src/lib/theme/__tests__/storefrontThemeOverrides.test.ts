@@ -24,13 +24,16 @@ describe('vitrine aplica as edições salvas por cima do modelo', () => {
     const style = getSurfaceBackgroundStyle(tokens.backgrounds.general, tokens.palette.bgGeneral);
     expect(String(style.backgroundImage)).toMatch(/linear-gradient\(.*#dd7106.*#166534/);
     expect(generateCssVariables(tokens)['--dc-text-title' as keyof object]).toBe('#1c1917');
+    // Entrega 7: o nome da loja ganhou cor própria, mas sem valor salvo herda a cor antiga (sem mudar a loja).
+    expect(generateCssVariables(tokens)['--dc-text-store-name' as keyof object]).toBe('#1c1917');
+    expect(generateCssVariables(tokens)['--dc-text-header-info' as keyof object]).toBe('#57534e');
   });
 
   it('ClientApp usa o fundo completo do tema e cores do tema no cabeçalho (sem cores fixas)', () => {
     const src = fs.readFileSync(path.resolve(__dirname, '../../../pages/client/ClientApp.tsx'), 'utf8');
     expect(src).toContain('getSurfaceBackgroundStyle(activeTokens.backgrounds.general');
     const header = src.slice(src.indexOf('data-testid="store-header-title"'), src.indexOf('data-testid="store-header-title"') + 900);
-    expect(header).toContain('var(--dc-text-title)');
+    expect(header).toContain('var(--dc-text-store-name)');
     expect(header).not.toMatch(/text-gray-900|text-emerald-700/);
     const bar = src.slice(src.indexOf('data-testid="staff-preview-bar"'), src.indexOf('data-testid="staff-preview-bar"') + 1500);
     expect(bar).toContain('DEFAULT_PALETTE.primary');

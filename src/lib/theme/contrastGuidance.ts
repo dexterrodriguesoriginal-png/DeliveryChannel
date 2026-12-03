@@ -1,5 +1,5 @@
 import type { ThemePalette, ThemeTokens } from '../../types/theme';
-import { contrastRatio } from './themeEngine';
+import { contrastRatio, resolvePalette } from './themeEngine';
 import { ensureContrast } from './templates/palettes';
 import { appTabBarColor } from './appTabBar';
 
@@ -7,9 +7,9 @@ import { appTabBarColor } from './appTabBar';
 export const BAR_ICON_MIN_CONTRAST = 3;
 export interface ContrastGuidance { foreground: keyof ThemePalette; background: keyof ThemePalette; label: string; ratio: number; minimum: number; suggestion: string }
 export function themeContrastGuidance(tokens: ThemeTokens): ContrastGuidance[] {
-  const p = tokens.palette;
+  const p = resolvePalette(tokens.palette);
   const pairs: [keyof ThemePalette, keyof ThemePalette, string, number][] = [
-    ['textTitle', 'bgHeader', 'Nome da loja / cabeçalho', 4.5],
+    ['textStoreName', 'bgHeader', 'Nome da loja / cabeçalho', 4.5],
     ['textTitle', 'bgGeneral', 'Títulos / fundo geral', 4.5],
     ['textTitle', 'bgCard', 'Títulos / cartões', 4.5],
     ['textMain', 'bgCard', 'Descrições / cartões', 4.5],
@@ -19,7 +19,9 @@ export function themeContrastGuidance(tokens: ThemeTokens): ContrastGuidance[] {
     ['textSecondary', 'bgCard', 'Texto auxiliar / cartões', 4.5],
     ['textSecondary', 'bgMenu', 'Legendas / menu', 4.5],
     ['buttonText', 'buttonBg', 'Texto / botão', 4.5],
-    ['textTitle', 'categoryBg', 'Texto / categoria selecionada', 4.5],
+    ['textCategory', 'categoryBg', 'Texto / botão de categoria', 4.5],
+    ['textSearch', 'bgGeneral', 'Texto da pesquisa / fundo geral', 4.5],
+    ['textHeaderInfo', 'bgHeader', 'Tempo de preparo / cabeçalho', 4.5],
     ['price', 'bgCard', 'Preço / cartão', 4.5],
     ['promoPrice', 'bgCard', 'Preço promocional / cartão', 4.5],
     ['iconColor', 'bgMenu', 'Ícones / menu', BAR_ICON_MIN_CONTRAST],

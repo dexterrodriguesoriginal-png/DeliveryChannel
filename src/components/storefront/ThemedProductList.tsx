@@ -12,7 +12,7 @@ import { paletteInkFor } from '../../lib/theme/contrastGuidance';
  */
 
 import React from 'react';
-import { computeTypographyStyles, getSurfaceBackgroundStyle, resolveCardBorderRadius, resolveCardBorderWidth, computeCardBoxShadow } from '../../lib/theme/themeEngine';
+import { computeTypographyStyles, getSurfaceBackgroundStyle, resolvePalette, resolveCardBorderRadius, resolveCardBorderWidth, computeCardBoxShadow } from '../../lib/theme/themeEngine';
 import { ThemeTokens } from '../../types/theme';
 import { ShoppingBag, Plus, Minus, Star, Flame } from 'lucide-react';
 
@@ -60,7 +60,7 @@ export const ThemedProductList: React.FC<ThemedProductListProps> = ({
   emptySubtitle = 'Tente selecionar outra categoria ou buscar por outro termo.',
   isEmulatorPreview = false,
 }) => {
-  const p = tokens.palette;
+  const p = resolvePalette(tokens.palette);
   const typo = computeTypographyStyles(tokens.typography);
   const c = tokens.components;
   const layout = tokens.layout || {
@@ -114,9 +114,10 @@ export const ThemedProductList: React.FC<ThemedProductListProps> = ({
 
   // Textos auxiliares e controles de quantidade usam apenas tokens do tema
   const mutedStyle: React.CSSProperties = { color: p.textSecondary };
-  const qtyBoxStyle: React.CSSProperties = { backgroundColor: `color-mix(in srgb, ${p.textMain} 10%, transparent)` };
-  const qtyMinusStyle: React.CSSProperties = { backgroundColor: p.bgCard, color: p.textMain };
-  const qtyValueStyle: React.CSSProperties = { color: p.textMain };
+  // Entrega 7: a quantidade tem cor própria (herda a descrição enquanto o dono não escolher).
+  const qtyBoxStyle: React.CSSProperties = { backgroundColor: `color-mix(in srgb, ${p.textQuantity} 10%, transparent)` };
+  const qtyMinusStyle: React.CSSProperties = { backgroundColor: p.bgCard, color: p.textQuantity };
+  const qtyValueStyle: React.CSSProperties = { color: p.textQuantity };
 
   // Renderiza um card individual
   const renderCard = (prod: ThemedProductItem, isFeaturedHero = false, isGridCard = false) => {

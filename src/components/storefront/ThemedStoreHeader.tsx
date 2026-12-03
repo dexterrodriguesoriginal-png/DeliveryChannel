@@ -8,7 +8,7 @@
  */
 
 import React from 'react';
-import { DEFAULT_PALETTE, getSurfaceBackgroundStyle } from '../../lib/theme/themeEngine';
+import { DEFAULT_PALETTE, getSurfaceBackgroundStyle, resolvePalette } from '../../lib/theme/themeEngine';
 import { ThemeTokens } from '../../types/theme';
 import { Clock, Store } from 'lucide-react';
 
@@ -34,7 +34,7 @@ export const ThemedStoreHeader: React.FC<ThemedStoreHeaderProps> = ({
   tokens,
   rightAction,
 }) => {
-  const p = tokens.palette;
+  const p = resolvePalette(tokens.palette);
   const layout = tokens.layout || {
     productLayout: 'grid-2',
     photoSize: 'medium',
@@ -52,14 +52,14 @@ export const ThemedStoreHeader: React.FC<ThemedStoreHeaderProps> = ({
   };
 
   const storeTitleStyle: React.CSSProperties = {
-    color: p.textTitle,
+    color: p.textStoreName,
     fontFamily: 'var(--dc-heading-font-family, var(--dc-font-family, sans-serif))',
     fontWeight: 'var(--dc-title-weight, 700)',
     letterSpacing: 'var(--dc-letter-spacing, normal)',
   };
 
   const secondaryTextStyle: React.CSSProperties = {
-    color: p.textSecondary,
+    color: p.textHeaderInfo,
     fontFamily: 'var(--dc-font-family, sans-serif)',
   };
 
@@ -115,7 +115,7 @@ export const ThemedStoreHeader: React.FC<ThemedStoreHeaderProps> = ({
             <Clock
               data-testid="preview-icon-clock"
               className="w-3 h-3"
-              style={{ color: p.iconColor }}
+              style={{ color: p.iconHeader }}
             />
             <span>{statusText}</span>
           </p>
@@ -278,7 +278,7 @@ export const ThemedStoreHeader: React.FC<ThemedStoreHeaderProps> = ({
             <Clock
               data-testid="preview-icon-clock"
               className="w-3 h-3"
-              style={{ color: p.iconColor }}
+              style={{ color: p.iconHeader }}
             />
             <span>{statusText}</span>
           </p>

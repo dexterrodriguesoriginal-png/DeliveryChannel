@@ -1,5 +1,6 @@
 import { themeContrastGuidance } from '../../../../lib/theme/contrastGuidance';
 import { ColorPicker } from '../../../../components/ui/ColorPicker';
+import { paletteColor } from '../../../../lib/theme/themeEngine';
 import { Card } from '../../../../components/ui/Card';
 import { Palette, AlertTriangle } from 'lucide-react';
 import { useThemeEditorContext } from '../ThemeEditorContext';
@@ -85,7 +86,7 @@ function FineColorsCard() {
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
           {['Selos', 'Fundos', 'Textos', 'Botões', 'Preços', 'Ícones', 'Linhas'].map(group => <fieldset key={group} className="col-span-full"><legend className="text-xs font-bold mb-2">{group}</legend><div className="grid grid-cols-2 sm:grid-cols-3 gap-2">{colorTargets.filter(item => (item.id === 'bgCard' ? 'Cartões' : item.group === 'Superfícies' ? 'Fundos' : item.group) === group).map((item) => {
             const isSelected = activeColorTarget === item.id;
-            const hex = draftTokens.palette[item.id];
+            const hex = paletteColor(draftTokens.palette, item.id);
             return (
               <button
                 key={item.id}

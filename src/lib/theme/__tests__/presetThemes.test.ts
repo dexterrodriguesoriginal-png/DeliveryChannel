@@ -81,7 +81,7 @@ describe('Suíte de Testes — 40 Temas Homologados (presetThemes.test.ts)', () 
       ];
       for (const k of keys) {
         expect(
-          validateHexColor(p[k]),
+          validateHexColor(p[k] ?? ''),
           `Tema "${theme.name}" (${theme.id}) possui cor inválida no token "${k}": ${p[k]}`
         ).toBe(true);
       }
