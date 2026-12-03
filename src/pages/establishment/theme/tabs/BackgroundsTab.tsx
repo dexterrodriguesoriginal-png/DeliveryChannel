@@ -254,7 +254,7 @@ export function BackgroundsTab() {
 
 
                 {currentBg.type === 'gradient-linear' && (
-                  <GradientAngleControl angle={currentBg.angle} onChange={(angle) => updateCurrentBg({ angle })} />
+                  <GradientAngleControl key={activeBgTarget} angle={currentBg.angle} onChange={(angle) => updateCurrentBg({ angle })} />
                 )}
 
                 {/* Abas / Botões de Cada Parada de Cor */}
