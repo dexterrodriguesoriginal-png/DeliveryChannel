@@ -4,7 +4,7 @@ import { useFramePanZoom } from './useFramePanZoom';
 export const ICON_SIZE = 512;
 type Frame = { zoom: number; x: number; y: number };
 
-/** Geometria do PNG quadrado; a prévia maskable reduz esta composição sem alterar o arquivo. */
+/** Geometria do PNG quadrado; a prévia mostra este mesmo quadro dentro de um único círculo (Entrega 7). */
 export function iconFrameGeometry(width: number, height: number, frame: Frame) {
   const scale = ICON_SIZE / Math.max(width, height) * frame.zoom;
   const w = width * scale;
@@ -43,7 +43,7 @@ export function LogoIconFramer({ source, onApply, onCancel, applyLabel = 'Aplica
   const percent = (n: number) => `${n / ICON_SIZE * 100}%`;
   const geometry = useCallback((f: Frame) => ready ? iconFrameGeometry(dimensions.width, dimensions.height, f) : null, [ready, dimensions.width, dimensions.height]);
   const { ref: previewRef, handlers } = useFramePanZoom<HTMLDivElement>({
-    frame, setFrame, geometry, canvas: { width: ICON_SIZE, height: ICON_SIZE }, boxFraction: 0.8, disabled: disabled || busy || !ready,
+    frame, setFrame, geometry, canvas: { width: ICON_SIZE, height: ICON_SIZE }, boxFraction: 1, disabled: disabled || busy || !ready,
   });
 
   const apply = async () => {
@@ -58,19 +58,17 @@ export function LogoIconFramer({ source, onApply, onCancel, applyLabel = 'Aplica
   return (
     <section data-testid="logo-icon-framer" className="space-y-3 rounded-xl border border-slate-200 bg-white p-3">
       <h4 className="text-xs font-bold text-slate-900">Enquadramento do ícone</h4>
-      <p className="text-xs text-slate-600">Ajuste o zoom e a posição na prévia do ícone mascarável do Android. A arte ocupa o quadro central de 80%, com margem ao redor, como no ícone instalado. O círculo tracejado indica a área segura. O PNG salvo continua quadrado, sem margem extra; a variante comum do ícone usa o quadro inteiro.</p>
-      <div ref={previewRef} {...handlers} style={{ touchAction: 'none' }} className="relative mx-auto aspect-square w-full max-w-[240px] cursor-grab overflow-hidden rounded-full border border-slate-300 bg-white select-none active:cursor-grabbing" data-testid="logo-maskable-preview">
-        <div data-testid="logo-maskable-box" className="absolute inset-[10%] overflow-hidden">
+      <p className="text-xs text-slate-600">Arraste a logo e use o zoom até ela ficar do jeito que você quer dentro do círculo, como numa foto de perfil. O que aparece no círculo é o seu ícone. Deixe uma pequena folga nas bordas: cada celular arredonda o ícone de um jeito.</p>
+      {/* Um único círculo: o quadro inteiro do PNG exportado, mascarado em círculo (sem guia interno). */}
+      <div ref={previewRef} {...handlers} style={{ touchAction: 'none' }} className="relative mx-auto aspect-square w-full max-w-[240px] cursor-grab overflow-hidden rounded-full border-2 border-emerald-600 bg-white shadow-sm select-none active:cursor-grabbing" data-testid="logo-maskable-preview">
         <img ref={imageRef} src={source} crossOrigin="anonymous" alt="Prévia circular do ícone"
           onLoad={e => { setDimensions({ width: e.currentTarget.naturalWidth, height: e.currentTarget.naturalHeight }); setError(''); }}
           onError={() => { setDimensions({ width: 0, height: 0 }); setError('Não foi possível carregar a imagem para recorte. Envie o arquivo pelo Upload.'); }}
           draggable={false}
           className="pointer-events-none absolute max-w-none"
           style={g ? { left: percent(g.x), top: percent(g.y), width: percent(g.width), height: percent(g.height) } : { visibility: 'hidden' }} />
-        </div>
-        <div aria-hidden="true" data-testid="logo-safe-circle" className="pointer-events-none absolute inset-[10%] rounded-full border-2 border-dashed border-emerald-600 ring-1 ring-white" />
       </div>
-      <p data-testid="logo-framer-help" className="text-center text-[11px] text-slate-600">Arraste a imagem e use o zoom. O círculo é como o ícone aparece na tela inicial; a linha tracejada é a área segura.</p>
+      <p data-testid="logo-framer-help" className="text-center text-[11px] text-slate-600">Arraste a imagem e use o zoom. O círculo mostra como o ícone aparece na tela inicial.</p>
       <fieldset disabled={disabled || busy || !ready} className="space-y-2">
         <label className="block text-xs font-semibold text-slate-700">Zoom ({Math.round(frame.zoom * 100)}%)
           <input aria-label="Zoom do ícone" type="range" min={0.5} max={3} step={0.05} value={frame.zoom} onChange={e => setFrame(f => ({ ...f, zoom: Number(e.target.value) }))} className="block w-full accent-emerald-700" />

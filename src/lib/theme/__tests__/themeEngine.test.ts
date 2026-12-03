@@ -174,7 +174,7 @@ describe('Galeria de 40 Temas Prontos — Validação Completa', () => {
       ];
       for (const key of paletteKeys) {
         const val = p[key];
-        expect(validateHexColor(val), `Cor inválida "${key}": ${val} no tema ${preset.name}`).toBe(true);
+        expect(validateHexColor(val ?? ''), `Cor inválida "${key}": ${val} no tema ${preset.name}`).toBe(true);
       }
     }
   });

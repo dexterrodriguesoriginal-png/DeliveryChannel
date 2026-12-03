@@ -28,11 +28,37 @@ describe('Ângulo do gradiente', () => {
       fireEvent.click(button);
       expect(onChange).toHaveBeenLastCalledWith(angle);
     }
-    expect(ui.getByTestId('gradient-direction-left-right').getAttribute('aria-pressed')).toBe('true');
+    // Entrega 7: o último atalho clicado fica marcado (o pai do teste não atualiza o ângulo).
+    expect(ui.getByTestId('gradient-direction-diagonal-left').getAttribute('aria-pressed')).toBe('true');
+    expect(ui.getByTestId('gradient-direction-left-right').getAttribute('aria-pressed')).toBe('false');
     expect(ui.getByTestId('gradient-direction-top-bottom').getAttribute('aria-pressed')).toBe('false');
     expect(ui.getByRole('button', { name: 'Diagonal para a esquerda' })).toBeTruthy();
     expect(ui.queryByTestId('gradient-angle-custom')).toBeNull();
     expect(ui.queryByTestId('gradient-angle-preset-45')).toBeNull();
+  });
+  it('o atalho escolhido continua marcado ao mexer no slider ou no campo, sem voltar o ângulo', () => {
+    function Harness() {
+      const [angle, setAngle] = React.useState(135);
+      return <><GradientAngleControl angle={angle} onChange={setAngle} /><output data-testid="angle">{angle}</output></>;
+    }
+    const ui = render(<Harness />);
+    expect(ui.getByTestId('gradient-direction-diagonal-right').getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(ui.getByTestId('gradient-direction-top-bottom'));
+    expect(ui.getByTestId('angle').textContent).toBe('180');
+    fireEvent.change(ui.getByTestId('gradient-angle-range'), { target: { value: '200' } });
+    expect(ui.getByTestId('angle').textContent).toBe('200');
+    expect((ui.getByTestId('gradient-angle-range') as HTMLInputElement).value).toBe('200');
+    expect(ui.getByTestId('gradient-direction-top-bottom').getAttribute('aria-pressed')).toBe('true');
+    for (const id of ['left-right', 'diagonal-right', 'diagonal-left']) expect(ui.getByTestId(`gradient-direction-${id}`).getAttribute('aria-pressed')).toBe('false');
+    expect(ui.getByTestId('gradient-angle-adjusted').textContent).toBe('De cima para baixo, ajustado para 200°');
+    fireEvent.change(ui.getByTestId('gradient-angle-input'), { target: { value: '135' } });
+    expect(ui.getByTestId('gradient-direction-top-bottom').getAttribute('aria-pressed')).toBe('true');
+    expect(ui.getByTestId('gradient-direction-diagonal-right').getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(ui.getByTestId('gradient-direction-left-right'));
+    fireEvent.change(ui.getByTestId('gradient-angle-range'), { target: { value: '60' } });
+    expect(ui.getByTestId('gradient-direction-left-right').getAttribute('aria-pressed')).toBe('true');
+    expect(ui.getByTestId('gradient-direction-top-bottom').getAttribute('aria-pressed')).toBe('false');
+    expect(ui.getByTestId('angle').textContent).toBe('60');
   });
   it('ângulo salvo fora dos atalhos não marca nenhum e mostra o valor personalizado', () => {
     const onChange = vi.fn();

@@ -13,10 +13,18 @@ import { RADIAL_POSITIONS } from '../../types/theme';
  * bgCard            | --dc-bg-card, -color          | Fundo dos cartões de produtos (NÃO afeta busca/botões)
  * bgMenu            | --dc-bg-menu                  | Fundo da barra de navegação inferior
  * categoryBg        | --dc-category-bg              | Fundo dos botões / pílulas de categorias
- * iconColor         | --dc-icon-color               | Ícones do cabeçalho, pesquisa e navegação
- * textTitle         | --dc-text-title               | Nome da loja, títulos dos produtos e modais
- * textMain          | --dc-text-main                | Descrições dos produtos e textos corridos (Texto Principal)
- * textSecondary     | --dc-text-secondary           | Metadados, tempo de preparo, unidades e legendas
+ * iconColor         | --dc-icon-color               | Ícones do menu inferior (barra de abas)
+ * textTitle         | --dc-text-title               | Nome do produto (e títulos da TV de chamada)
+ * textMain          | --dc-text-main                | Descrição do produto (e textos da TV de chamada)
+ * textSecondary     | --dc-text-secondary           | Detalhes do produto: unidade, preço riscado, esgotado; legendas do menu
+ * textStoreName     | --dc-text-store-name          | Nome da loja no cabeçalho            (opcional, usa textTitle)
+ * textCategory      | --dc-text-category            | Texto dos botões de categoria        (opcional, usa textTitle)
+ * textSearch        | --dc-text-search              | Texto da barra de pesquisa           (opcional, usa textMain)
+ * textQuantity      | --dc-text-quantity            | Quantidade (número e “–”) no cartão  (opcional, usa textMain)
+ * textHeaderInfo    | --dc-text-header-info         | Tempo de preparo/entrega no cabeçalho(opcional, usa textSecondary)
+ * iconSearch        | --dc-icon-search              | Lupa da barra de pesquisa            (opcional, usa iconColor)
+ * iconHeader        | --dc-icon-header              | Relógio do cabeçalho                 (opcional, usa iconColor)
+ * categoryActiveBorder | --dc-category-active-border | Contorno da categoria escolhida     (opcional, usa iconColor)
  * buttonBg          | --dc-button-bg                | Fundo dos botões de ação principal (Adicionar, Sacola)
  * buttonText        | --dc-button-text              | Texto dos botões de ação principal
  * price             | --dc-price                    | Preço normal dos produtos (R$)
@@ -515,6 +523,51 @@ export const DEFAULT_PALETTE: ThemePalette = {
   border: '#e2e8f0',
 };
 
+/**
+ * Entrega 7: cores opcionais da paleta e a cor antiga que cada uma herda quando a loja ainda não escolheu.
+ * Não entram no DEFAULT_PALETTE de propósito: themeToTokens faz merge com o padrão, e um valor padrão aqui
+ * esconderia a herança (a loja mudaria de aparência sem o dono editar nada).
+ */
+export const PALETTE_FALLBACKS = {
+  textStoreName: 'textTitle',
+  textCategory: 'textTitle',
+  textSearch: 'textMain',
+  textQuantity: 'textMain',
+  textHeaderInfo: 'textSecondary',
+  iconSearch: 'iconColor',
+  iconHeader: 'iconColor',
+  categoryActiveBorder: 'iconColor',
+} as const satisfies Partial<Record<keyof ThemePalette, keyof ThemePalette>>;
+export type OptionalPaletteKey = keyof typeof PALETTE_FALLBACKS;
+export type ResolvedPalette = Required<ThemePalette>;
+
+/** Cor efetiva de um alvo da paleta, com herança para as cores opcionais. */
+export function paletteColor(palette: ThemePalette, key: keyof ThemePalette): string {
+  const own = palette[key];
+  if (own) return own;
+  const parent = (PALETTE_FALLBACKS as Partial<Record<keyof ThemePalette, keyof ThemePalette>>)[key];
+  return (parent && palette[parent]) || (DEFAULT_PALETTE[key] as string | undefined) || (parent ? DEFAULT_PALETTE[parent] as string : '');
+}
+
+/**
+ * Troca uma cor da paleta sem arrastar outra parte da vitrine: cores opcionais que ainda herdam desta
+ * ficam gravadas com a cor de antes (ex.: mudar a descrição não muda a barra de pesquisa).
+ */
+export function setPaletteColorIsolated(palette: ThemePalette, key: keyof ThemePalette, color: string): ThemePalette {
+  const frozen: Partial<ThemePalette> = {};
+  for (const [child, parent] of Object.entries(PALETTE_FALLBACKS) as [keyof ThemePalette, keyof ThemePalette][]) {
+    if (parent === key && !palette[child]) frozen[child] = paletteColor(palette, child);
+  }
+  return { ...palette, ...frozen, [key]: color };
+}
+
+/** Paleta completa (cores opcionais resolvidas). Não grava nada: só para pintar. */
+export function resolvePalette(palette: ThemePalette): ResolvedPalette {
+  const resolved = { ...palette } as ResolvedPalette;
+  for (const key of Object.keys(PALETTE_FALLBACKS) as OptionalPaletteKey[]) resolved[key] = paletteColor(palette, key);
+  return resolved;
+}
+
 // ============================================================================
 // CONVERSORES BI-DIRECIONAIS: THEME <-> TOKENS
 // ============================================================================
@@ -758,7 +811,7 @@ export function tokensToTheme(
 // ============================================================================
 
 export function generateCssVariables(tokens: ThemeTokens): Record<string, string> {
-  const p = tokens.palette;
+  const p = resolvePalette(tokens.palette);
   const c = tokens.components;
   const typo = computeTypographyStyles(tokens.typography);
 
@@ -806,6 +859,14 @@ export function generateCssVariables(tokens: ThemeTokens): Record<string, string
     '--dc-text-title': p.textTitle,
     '--dc-text-main': p.textMain,
     '--dc-text-secondary': p.textSecondary,
+    '--dc-text-store-name': p.textStoreName,
+    '--dc-text-category': p.textCategory,
+    '--dc-text-search': p.textSearch,
+    '--dc-text-quantity': p.textQuantity,
+    '--dc-text-header-info': p.textHeaderInfo,
+    '--dc-icon-search': p.iconSearch,
+    '--dc-icon-header': p.iconHeader,
+    '--dc-category-active-border': p.categoryActiveBorder,
     '--dc-button-bg': p.buttonBg,
     '--dc-button-text': p.buttonText,
     '--dc-price': p.price,

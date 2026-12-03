@@ -5,6 +5,7 @@ import {
   themeToTokens,
   generateCssVariables,
   getSurfaceBackgroundStyle,
+  resolvePalette,
 } from '../../../lib/theme/themeEngine';
 import { ThemedStoreHeader } from '../../storefront/ThemedStoreHeader';
 import { ThemedProductList, ThemedProductItem } from '../../storefront/ThemedProductList';
@@ -33,7 +34,7 @@ export function StorefrontPreview({
   maxProducts = 4,
 }: LiveStorePreviewProps) {
   const tokens = useMemo(() => themeToTokens(theme), [theme]);
-  const p = tokens.palette;
+  const p = resolvePalette(tokens.palette);
   const items = useMemo(
     () => (products?.length ? products : sampleProducts(segmentId)).slice(0, maxProducts),
     [products, segmentId, maxProducts]
@@ -66,9 +67,9 @@ export function StorefrontPreview({
         <div
           data-testid="preview-search-bar"
           className="flex items-center gap-2 rounded-xl border p-2.5 text-xs"
-          style={{ borderColor: p.border, color: p.textSecondary }}
+          style={{ borderColor: p.border, color: p.textSearch }}
         >
-          <Search data-testid="preview-icon-search" size={14} style={{ color: p.iconColor }} />{' '}
+          <Search data-testid="preview-icon-search" size={14} style={{ color: p.iconSearch }} />{' '}
           Buscar na loja
         </div>
         <div
@@ -96,7 +97,7 @@ export function StorefrontPreview({
               className="px-3 py-1.5 text-[11px]"
               style={{
                 backgroundColor: p.categoryBg,
-                color: p.textTitle,
+                color: p.textCategory,
                 border: `1px solid ${p.border}`,
                 borderRadius:
                   layout?.categoryStyle === 'tabs-underline'
@@ -104,7 +105,7 @@ export function StorefrontPreview({
                     : layout?.categoryStyle === 'pill'
                       ? 999
                       : 8,
-                borderBottom: category === label ? `2px solid ${p.iconColor}` : undefined,
+                borderBottom: category === label ? `2px solid ${p.categoryActiveBorder}` : undefined,
               }}
             >
               {label}

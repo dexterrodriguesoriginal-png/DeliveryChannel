@@ -115,10 +115,10 @@ describe('arrastar e zoom na prévia do recorte', () => {
     vi.spyOn(preview, 'getBoundingClientRect').mockReturnValue({ width: 240, height: 240, left: 0, top: 0, right: 240, bottom: 240, x: 0, y: 0, toJSON: () => ({}) });
     // zoom 1: largura 512 (sem folga no eixo X) → não move; altura 256 (folga 128) → move.
     fireEvent.pointerDown(preview, { pointerId: 1, clientX: 100, clientY: 100 });
-    fireEvent.pointerMove(preview, { pointerId: 1, clientX: 160, clientY: 124 });
+    fireEvent.pointerMove(preview, { pointerId: 1, clientX: 160, clientY: 130 });
     fireEvent.pointerUp(preview, { pointerId: 1 });
     expect(image.style.left).toBe('0%');
-    // dy 24px → 24 * 512/192 = 64 canvas → 64/128*100 = 50%
+    // Entrega 7: o quadro ocupa o círculo inteiro (240 px). dy 30px → 30 * 512/240 = 64 canvas → 64/128*100 = 50%
     const expectedTop = (512 - 256) / 2 + 128 * 0.5;
     expect(image.style.top).toBe(`${expectedTop / 512 * 100}%`);
     fireEvent.pointerDown(preview, { pointerId: 2, clientX: 0, clientY: 0 });

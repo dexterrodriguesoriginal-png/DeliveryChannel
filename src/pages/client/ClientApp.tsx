@@ -2107,12 +2107,12 @@ export const ClientApp: React.FC<{ forcedSlug?: string }> = ({ forcedSlug }) => 
         <div className="flex items-center gap-3 min-w-0">
           <StoreLogo logoUrl={theme.logoUrl} name={theme.storeName || storeData.tenant.name} color={DEFAULT_PALETTE.primary} />
           <div className="min-w-0">
-            <h1 data-testid="store-header-title" className="font-extrabold text-sm truncate flex items-center gap-1.5" style={{ color: 'var(--dc-text-title)', fontFamily: 'var(--dc-heading-font-family, var(--dc-font-family))' }}>
+            <h1 data-testid="store-header-title" className="font-extrabold text-sm truncate flex items-center gap-1.5" style={{ color: 'var(--dc-text-store-name)', fontFamily: 'var(--dc-heading-font-family, var(--dc-font-family))' }}>
               <span>{storeData.tenant.name}</span>
               <span className="w-2 h-2 rounded-full bg-emerald-500 inline-block shrink-0" title="Aberto para pedidos" />
             </h1>
-            <p data-testid="store-header-subtitle" className="text-[11px] truncate flex items-center gap-1" style={{ color: 'var(--dc-text-secondary)' }}>
-              <Clock className="w-3 h-3" style={{ color: 'var(--dc-icon-color)' }} />
+            <p data-testid="store-header-subtitle" className="text-[11px] truncate flex items-center gap-1" style={{ color: 'var(--dc-text-header-info)' }}>
+              <Clock data-testid="store-header-clock" className="w-3 h-3" style={{ color: 'var(--dc-icon-header)' }} />
               <span>{storeData.settings.defaultPrepTimeMinutes ? `Preparo: ${storeData.settings.defaultPrepTimeMinutes} min` : (storeData.settings.estimatedDeliveryTime || 'Preparo: 30 min')}</span>
               <span>•</span>
               <span className="font-medium text-emerald-700">
@@ -2573,11 +2573,12 @@ export const ClientApp: React.FC<{ forcedSlug?: string }> = ({ forcedSlug }) => 
                                     <button
                                       type="button"
                                       onClick={() => handleRemoveFromCart(campaignKey)}
-                                      className="w-5 h-5 rounded bg-white flex items-center justify-center text-gray-700 hover:bg-gray-200 cursor-pointer shadow-xs"
+                                      className="w-5 h-5 rounded bg-white flex items-center justify-center hover:bg-gray-200 cursor-pointer shadow-xs"
+                                      style={{ color: 'var(--dc-text-quantity)' }}
                                     >
                                       <Minus className="w-2.5 h-2.5" />
                                     </button>
-                                    <span className="text-[11px] font-black font-mono px-0.5">{inCart.quantity}</span>
+                                    <span className="text-[11px] font-black font-mono px-0.5" style={{ color: 'var(--dc-text-quantity)' }}>{inCart.quantity}</span>
                                     <button
                                       type="button"
                                       onClick={() => handleAddToCart(p, campaignOrigin)}
@@ -2611,14 +2612,15 @@ export const ClientApp: React.FC<{ forcedSlug?: string }> = ({ forcedSlug }) => 
 
           {/* Barra de Busca de Produtos */}
           <div className="relative">
-            <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2" style={{ color: 'var(--dc-icon-color)' }} />
+            <Search data-testid="store-search-icon" className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2" style={{ color: 'var(--dc-icon-search)' }} />
             <input
               type="text"
               placeholder="Buscar produtos, bebidas ou petiscos..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full pl-9.5 pr-4 py-2.5 rounded-2xl border text-xs shadow-2xs focus:outline-none focus:ring-2"
-              style={{ color: 'var(--dc-text-main)', borderColor: 'var(--dc-border)', background: 'transparent' }}
+              className="w-full pl-9.5 pr-4 py-2.5 rounded-2xl border text-xs shadow-2xs focus:outline-none focus:ring-2 placeholder:text-[var(--dc-text-search)] placeholder:opacity-100"
+              data-testid="store-search-input"
+              style={{ color: 'var(--dc-text-search)', borderColor: 'var(--dc-border)', background: 'transparent' }}
             />
           </div>
 
@@ -2652,7 +2654,7 @@ export const ClientApp: React.FC<{ forcedSlug?: string }> = ({ forcedSlug }) => 
                     onClick={() => setActiveCategory('ALL')}
                     className={getCatButtonClass(activeCategory === 'ALL')}
                     style={{
-                      backgroundColor: 'var(--dc-category-bg)', color: 'var(--dc-text-title)', borderColor: activeCategory === 'ALL' ? 'var(--dc-icon-color)' : 'var(--dc-border)',
+                      backgroundColor: 'var(--dc-category-bg)', color: 'var(--dc-text-category)', borderColor: activeCategory === 'ALL' ? 'var(--dc-category-active-border)' : 'var(--dc-border)',
                       borderRadius: catStyle === 'tabs-underline' ? '0' : borderRadius,
                     }}
                   >
@@ -2664,7 +2666,7 @@ export const ClientApp: React.FC<{ forcedSlug?: string }> = ({ forcedSlug }) => 
                       onClick={() => setActiveCategory(c.id)}
                       className={getCatButtonClass(activeCategory === c.id)}
                       style={{
-                        backgroundColor: 'var(--dc-category-bg)', color: 'var(--dc-text-title)', borderColor: activeCategory === c.id ? 'var(--dc-icon-color)' : 'var(--dc-border)',
+                        backgroundColor: 'var(--dc-category-bg)', color: 'var(--dc-text-category)', borderColor: activeCategory === c.id ? 'var(--dc-category-active-border)' : 'var(--dc-border)',
                         borderRadius: catStyle === 'tabs-underline' ? '0' : borderRadius,
                       }}
                     >

@@ -11,15 +11,9 @@ export interface OfferCarouselProps {
   autoPlayInterval?: number; // mantido por compatibilidade (duração padrão vem de getCardDisplayDurationMs)
   /** Diferença (ms) entre o relógio do servidor e o local; filtra início/término pelo relógio do servidor. */
   clockOffsetMs?: number;
-  /** Cards de exemplo (loja sem cards ativos): arte própria, selo “Exemplo”, sem clique nem métricas. */
+  /** Cards de exemplo (loja sem cards ativos): só a arte de imagem, sem texto por cima, sem clique nem métricas. */
   demo?: boolean;
 }
-
-const DEMO_TONES = [
-  'from-amber-400 via-orange-500 to-rose-500',
-  'from-emerald-500 via-teal-600 to-cyan-700',
-  'from-violet-500 via-purple-600 to-fuchsia-600',
-];
 
 /** Sem progresso do vídeo por este tempo (rede travada / arquivo inválido) → avança para o próximo card. */
 const VIDEO_STALL_TIMEOUT_MS = 8000;
@@ -233,12 +227,8 @@ export const OfferCarousel: React.FC<OfferCarouselProps> = ({
         {/* Ocupa toda a área do card sem faixas coloridas e sem textos      */}
         {/* ================================================================ */}
         <div className="absolute inset-0 w-full h-full overflow-hidden bg-black flex items-center justify-center">
-          {demo ? (
-            <div className={`flex h-full w-full flex-col justify-center bg-linear-to-br px-6 text-left text-white ${DEMO_TONES[currentIndex % DEMO_TONES.length]}`}>
-              <p className="text-lg font-extrabold leading-tight drop-shadow-sm sm:text-xl">{currentOffer.title}</p>
-              {currentOffer.subtitle && <p className="mt-1 max-w-[85%] text-xs text-white/90 sm:text-sm">{currentOffer.subtitle}</p>}
-            </div>
-          ) : isVideo && mediaSource ? (
+          {/* Entrega 7: a face do card é só a mídia do estabelecimento. Nenhum título, subtítulo ou selo por cima. */}
+          {isVideo && mediaSource ? (
             <video
               key={currentKey}
               ref={videoRef}
@@ -252,21 +242,19 @@ export const OfferCarousel: React.FC<OfferCarouselProps> = ({
             />
           ) : mediaSource ? (
             <img
+              key={currentKey}
               src={mediaSource}
-              alt={currentOffer.title || 'Arte Promocional'}
+              alt={currentOffer.title || 'Card promocional'}
+              data-testid={demo ? 'offer-carousel-demo-image' : 'offer-carousel-image'}
+              draggable={false}
               className="w-full h-full object-cover object-center"
             />
           ) : (
-            <div className="text-white/40 text-xs">Mídia promocional</div>
+            // Card sem mídia: fundo neutro, sem escrever o nome do card por cima.
+            <div data-testid="offer-carousel-empty-media" role="img" aria-label={currentOffer.title || 'Card promocional'} className="h-full w-full bg-gray-200" />
           )}
         </div>
       </div>
-
-      {demo && (
-        <span data-testid="offer-carousel-demo-badge" className="absolute left-3 top-3 z-20 rounded-full bg-black/35 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-white/90 backdrop-blur-sm">
-          Exemplo
-        </span>
-      )}
 
       {/* Setas de Navegação Manual */}
       {total > 1 && (

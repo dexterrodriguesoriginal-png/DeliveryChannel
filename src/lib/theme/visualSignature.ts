@@ -1,5 +1,6 @@
 import type { StoreTemplate, ThemeTokens } from '../../types/theme';
 import { deltaE2000 } from './colorDistance';
+import { paletteColor } from './themeEngine';
 
 /** Canonical visual identity: metadata, names and insertion order cannot hide aliases. */
 const canonical = (value: unknown): unknown => Array.isArray(value) ? value.map(canonical)
@@ -13,7 +14,7 @@ export function visualSignature(tokens: ThemeTokens): string {
 export function isVisualNearDuplicate(a: StoreTemplate, b: StoreTemplate): boolean {
   if (a.mode !== b.mode) return false;
   const x = a.tokens, y = b.tokens;
-  const distances = (Object.keys(x.palette) as (keyof typeof x.palette)[]).map(key => deltaE2000(x.palette[key], y.palette[key]));
+  const distances = (Object.keys(x.palette) as (keyof typeof x.palette)[]).map(key => deltaE2000(paletteColor(x.palette, key), paletteColor(y.palette, key)));
   const backgroundsClose = (['general', 'header', 'card'] as const).every(surface => {
     const p = x.backgrounds[surface], q = y.backgrounds[surface];
     return p.type === q.type && p.imageUrl === q.imageUrl && Math.abs((p.angle || 0) - (q.angle || 0)) < 15
