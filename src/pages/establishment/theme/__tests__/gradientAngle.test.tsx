@@ -1,25 +1,45 @@
 // @vitest-environment happy-dom
 import React from 'react';
-import { describe, it, expect, vi } from 'vitest';
-import { render, fireEvent } from '@testing-library/react';
-import { GradientAngleControl, normalizeAngle, ANGLE_PRESETS } from '../tabs/GradientAngleControl';
+import { afterEach, describe, it, expect, vi } from 'vitest';
+import { cleanup, render, fireEvent } from '@testing-library/react';
+import { GradientAngleControl, normalizeAngle, DIRECTION_PRESETS } from '../tabs/GradientAngleControl';
 import { themeToTokens, tokensToTheme, formatCssBackground, getSurfaceBackgroundStyle } from '../../../../lib/theme/themeEngine';
 
+afterEach(cleanup);
+
 describe('Ângulo do gradiente', () => {
-  it('tem slider 0–360, campo numérico e atalhos 0/45/90/135/180', () => {
+  it('tem slider 0–360, campo numérico e quatro atalhos nomeados com seta', () => {
     const onChange = vi.fn();
     const ui = render(<GradientAngleControl angle={90} onChange={onChange} />);
     const range = ui.getByTestId('gradient-angle-range') as HTMLInputElement;
     expect(range.min).toBe('0'); expect(range.max).toBe('360'); expect(range.value).toBe('90');
     expect((ui.getByTestId('gradient-angle-input') as HTMLInputElement).value).toBe('90');
-    expect(ANGLE_PRESETS).toEqual([0, 45, 90, 135, 180]);
+    expect(DIRECTION_PRESETS.map(p => [p.label, p.angle])).toEqual([
+      ['De cima para baixo', 180], ['Da esquerda para a direita', 90], ['Diagonal para a direita', 135], ['Diagonal para a esquerda', 225],
+    ]);
     fireEvent.change(range, { target: { value: '210' } });
     expect(onChange).toHaveBeenLastCalledWith(210);
     fireEvent.change(ui.getByTestId('gradient-angle-input'), { target: { value: '999' } });
     expect(onChange).toHaveBeenLastCalledWith(360);
-    fireEvent.click(ui.getByTestId('gradient-angle-preset-45'));
-    expect(onChange).toHaveBeenLastCalledWith(45);
-    expect(ui.getByTestId('gradient-angle-preset-90').getAttribute('aria-pressed')).toBe('true');
+    const expected: Record<string, number> = { 'top-bottom': 180, 'left-right': 90, 'diagonal-right': 135, 'diagonal-left': 225 };
+    for (const [id, angle] of Object.entries(expected)) {
+      const button = ui.getByTestId(`gradient-direction-${id}`);
+      expect(button.textContent).toContain(DIRECTION_PRESETS.find(p => p.id === id)!.label);
+      fireEvent.click(button);
+      expect(onChange).toHaveBeenLastCalledWith(angle);
+    }
+    expect(ui.getByTestId('gradient-direction-left-right').getAttribute('aria-pressed')).toBe('true');
+    expect(ui.getByTestId('gradient-direction-top-bottom').getAttribute('aria-pressed')).toBe('false');
+    expect(ui.getByRole('button', { name: 'Diagonal para a esquerda' })).toBeTruthy();
+    expect(ui.queryByTestId('gradient-angle-custom')).toBeNull();
+    expect(ui.queryByTestId('gradient-angle-preset-45')).toBeNull();
+  });
+  it('ângulo salvo fora dos atalhos não marca nenhum e mostra o valor personalizado', () => {
+    const onChange = vi.fn();
+    const ui = render(<GradientAngleControl angle={45} onChange={onChange} />);
+    for (const p of DIRECTION_PRESETS) expect(ui.getByTestId(`gradient-direction-${p.id}`).getAttribute('aria-pressed')).toBe('false');
+    expect(ui.getByTestId('gradient-angle-custom').textContent).toBe('Ângulo personalizado: 45°');
+    expect(onChange).not.toHaveBeenCalled();
   });
   it('normaliza valores inválidos', () => {
     expect(normalizeAngle('abc', 135)).toBe(135);
