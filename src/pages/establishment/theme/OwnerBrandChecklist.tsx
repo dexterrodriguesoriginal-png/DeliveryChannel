@@ -1,11 +1,11 @@
 import { useId, useState } from 'react';
-import { BatteryFull, CheckCircle2, ChevronDown, ChevronLeft, Circle, GraduationCap, Lock, Share2, Signal, Sparkles, Square, Store, Zap } from 'lucide-react';
+import { BatteryFull, CheckCircle2, ChevronDown, ChevronLeft, Circle, GraduationCap, Info, Lock, Share2, Signal, Sparkles, Square, Store, Zap } from 'lucide-react';
 import type { TenantTheme } from '../../../types';
 import { isDraftLogoConfirmed, isLogoConfirmed } from '../../../lib/pwa/logoConfirmation';
 import { QRCodeCard } from '../../../components/common/QRCodeCard';
 import { DEFAULT_PALETTE, safeImageUrl, themeToTokens } from '../../../lib/theme/themeEngine';
 import { systemBarsFromTokens } from '../../../lib/pwa/systemBars';
-import { BrandGuideDialog } from './BrandGuide';
+import { BrandGuideDialog, INSTALLED_PARTS_SUMMARY } from './BrandGuide';
 
 /** Entrega 7: o bloco de treinamento abre e fecha; padrão fechado para a escolha da logo ficar no topo. */
 export const BRAND_TRAINING_OPEN_KEY = 'dc.themeEditor.brandTrainingOpen';
@@ -184,7 +184,10 @@ export function OwnerBrandChecklist({ draftTheme, savedTheme, barsReviewed, prev
             <p><span className="font-semibold text-slate-900">Escolha com cuidado antes de divulgar:</span> <strong>a logo (que vira o ícone na tela inicial do cliente)</strong>, <strong>a tela de abertura</strong> e <strong>as cores da barra de status (a de cima do celular)</strong> e <strong>da barra de navegação (a de baixo)</strong>. Quando o cliente instala o aplicativo, o Android grava essas partes no celular. Isso não é uma limitação só nossa: nenhum aplicativo consegue trocar o ícone ou as barras de quem já instalou. Por isso, se precisar mudar, o ideal é fazer <strong>no máximo uma vez por ano</strong>.</p>
           </div>
         </div>
-        <p className="text-sm leading-relaxed text-slate-700">Se você mudar a logo ou as barras depois, o cliente continua comprando normalmente, mas só vê a novidade quando baixar a nova versão. <button type="button" className="font-bold text-emerald-800 underline" onClick={() => setGuideOpen(true)}>Clique aqui para entender mais</button></p>
+        <div data-testid="brand-installed-summary" className="flex gap-3 rounded-2xl border border-emerald-200 bg-white p-4 text-sm leading-relaxed text-slate-700">
+          <Info size={20} className="mt-0.5 shrink-0 text-emerald-700" aria-hidden="true" />
+          <p>{INSTALLED_PARTS_SUMMARY} <button type="button" className="font-bold text-emerald-800 underline" onClick={() => setGuideOpen(true)}>Clique aqui para saber mais</button></p>
+        </div>
         {guideOpen && <BrandGuideDialog onClose={() => setGuideOpen(false)} />}
       </div>
       <BrandTraining theme={draftTheme} storeName={storeName} />

@@ -128,15 +128,43 @@ describe('orientação de marca do dono', () => {
     expect(ui.getByTestId('brand-list-installed').textContent).toBe('Escolha com cuidado antes de divulgar: a logo (que vira o ícone na tela inicial do cliente), a tela de abertura e as cores da barra de status (a de cima do celular) e da barra de navegação (a de baixo). Quando o cliente instala o aplicativo, o Android grava essas partes no celular. Isso não é uma limitação só nossa: nenhum aplicativo consegue trocar o ícone ou as barras de quem já instalou. Por isso, se precisar mudar, o ideal é fazer no máximo uma vez por ano.');
     expect(ui.getByTestId('brand-list-live').className).toContain('border-emerald-300');
     expect(ui.getByTestId('brand-list-installed').className).toContain('bg-amber-50');
-    expect(text).toContain('Se você mudar a logo ou as barras depois, o cliente continua comprando normalmente, mas só vê a novidade quando baixar a nova versão. Clique aqui para entender mais');
+    expect(ui.getByTestId('brand-installed-summary').textContent).toBe('Você pode mudar tudo no aplicativo e a mudança aparece na hora para o cliente, menos duas coisas: a logo, que vira o ícone na tela inicial, e a barra de navegação, a barra de baixo do celular. O Android, sistema do Google, grava essas duas partes quando o cliente instala o aplicativo. Se você mudar a logo ou a barra de navegação depois, o cliente continua comprando normalmente, mas só vê a novidade quando baixar a nova versão ou instalar o aplicativo de novo. Clique aqui para saber mais');
     expect(text).not.toContain('Uma identidade consistente ajuda seus clientes a reconhecerem sua loja.');
     expect(ui.queryByRole('dialog')).toBeNull();
-    fireEvent.click(ui.getByRole('button', { name: 'Clique aqui para entender mais' }));
+    fireEvent.click(ui.getByRole('button', { name: 'Clique aqui para saber mais' }));
     const dialog = ui.getByRole('dialog', { name: 'Guia de identidade do app' });
     for (const topic of ['1. Identidade e ícone', '2. Barras do celular', '3. Temas e cores internas', '4. Prévia ao vivo', '5. Divulgação e QR Code', '6. Atualização para clientes antigos']) {
       expect(within(dialog).getByText(topic)).toBeTruthy();
     }
     fireEvent.click(within(dialog).getByRole('button', { name: 'Fechar' }));
     expect(ui.queryByRole('dialog')).toBeNull();
+  });
+
+  it('o guia tem botão em cada cartão, abrir todas e uma FAQ longa', () => {
+    const ui = renderOpen(<OwnerBrandChecklist {...props} />);
+    fireEvent.click(ui.getByRole('button', { name: 'Clique aqui para saber mais' }));
+    const dialog = within(ui.getByRole('dialog', { name: 'Guia de identidade do app' }));
+    const card = within(ui.getByTestId('brand-topic-bars'));
+    expect(ui.queryByTestId('brand-topic-bars-details')).toBeNull();
+    const toggle = card.getByRole('button', { name: /Ver explicação/ });
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(toggle);
+    const details = ui.getByTestId('brand-topic-bars-details');
+    expect(details.textContent).toContain('não muda em tempo real');
+    expect(details.textContent).toContain('Por que o aviso âmbar fala das duas barras');
+    expect(card.getByRole('button', { name: /Esconder explicação/ }).getAttribute('aria-expanded')).toBe('true');
+    fireEvent.click(card.getByRole('button', { name: /Esconder explicação/ }));
+    expect(ui.queryByTestId('brand-topic-bars-details')).toBeNull();
+    const faq = within(ui.getByTestId('brand-faq'));
+    const questions = faq.getAllByRole('button');
+    expect(questions.length).toBeGreaterThanOrEqual(12);
+    expect(faq.queryByText(/sem garantia/)).toBeNull();
+    fireEvent.click(faq.getByRole('button', { name: 'Quanto tempo o ícone demora para trocar sozinho?' }));
+    expect(faq.getByText(/24 a 72 horas, sem garantia/)).toBeTruthy();
+    fireEvent.click(dialog.getByRole('button', { name: 'Abrir todas' }));
+    for (const id of ['identity', 'bars', 'themes', 'preview', 'share', 'update']) expect(ui.getByTestId(`brand-topic-${id}-details`)).toBeTruthy();
+    expect(questions.every(button => button.getAttribute('aria-expanded') === 'true')).toBe(true);
+    fireEvent.click(dialog.getByRole('button', { name: 'Fechar todas' }));
+    expect(ui.queryByTestId('brand-topic-identity-details')).toBeNull();
   });
 });
