@@ -1657,8 +1657,30 @@ export const MarketingPage: React.FC<MarketingPageProps> = ({ activeTab: request
           onClose={() => !isSaving && setIsEditorOpen(false)}
           title={editingCard ? 'Editar Criativo Promocional' : 'Novo Card Promocional'}
           size="2xl"
+          footer={
+            <>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setIsEditorOpen(false)}
+                disabled={isSaving}
+              >
+                Cancelar
+              </Button>
+              <Button
+                type="submit"
+                form="promo-card-editor-form"
+                data-testid="promo-card-save"
+                disabled={isSaving || isUploading}
+                className="flex items-center gap-2 font-bold"
+              >
+                {isSaving ? <RefreshCw className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
+                <span>{editingCard ? 'Salvar card' : 'Salvar e publicar'}</span>
+              </Button>
+            </>
+          }
         >
-          <form onSubmit={handleSaveCard} className="space-y-6">
+          <form id="promo-card-editor-form" onSubmit={handleSaveCard} className="space-y-6">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
               {/* ============================================================== */}
               {/* COLUNA ESQUERDA: FORMULÁRIO COMPLETO                           */}
@@ -3077,25 +3099,7 @@ export const MarketingPage: React.FC<MarketingPageProps> = ({ activeTab: request
               </div>
             </div>
 
-            {/* BOTÕES DE FINALIZAÇÃO */}
-            <div className="pt-4 border-t border-gray-200 flex items-center justify-end gap-3">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setIsEditorOpen(false)}
-                disabled={isSaving}
-              >
-                Cancelar
-              </Button>
-              <Button
-                type="submit"
-                disabled={isSaving || isUploading}
-                className="flex items-center gap-2"
-              >
-                {isSaving ? <RefreshCw className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
-                <span>{editingCard ? 'Salvar Alterações' : 'Publicar Card na Vitrine'}</span>
-              </Button>
-            </div>
+            {/* Botões Cancelar / Salvar ficam no rodapé fixo do modal (sempre visíveis). */}
           </form>
         </Modal>
       )}

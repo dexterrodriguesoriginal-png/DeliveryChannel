@@ -79,13 +79,13 @@ export const Modal: React.FC<ModalProps> = ({
         </div>
 
         {/* Body */}
-        <div className="p-4 sm:p-6 max-h-[85vh] overflow-y-auto">
+        <div className={cn('p-4 sm:p-6 overflow-y-auto', footer ? 'max-h-[calc(100dvh-12rem)]' : 'max-h-[85vh]')}>
           {children}
         </div>
 
         {/* Footer */}
         {footer && (
-          <div className="p-4 sm:p-5 pt-3 border-t border-gray-100 bg-gray-50/50 flex items-center justify-end gap-2.5">
+          <div data-testid="modal-footer" className="p-4 sm:p-5 pt-3 border-t border-gray-100 bg-gray-50/50 flex items-center justify-end gap-2.5">
             {footer}
           </div>
         )}

@@ -11,7 +11,15 @@ export interface OfferCarouselProps {
   autoPlayInterval?: number; // mantido por compatibilidade (duração padrão vem de getCardDisplayDurationMs)
   /** Diferença (ms) entre o relógio do servidor e o local; filtra início/término pelo relógio do servidor. */
   clockOffsetMs?: number;
+  /** Cards de exemplo (loja sem cards ativos): arte própria, selo “Exemplo”, sem clique nem métricas. */
+  demo?: boolean;
 }
+
+const DEMO_TONES = [
+  'from-amber-400 via-orange-500 to-rose-500',
+  'from-emerald-500 via-teal-600 to-cyan-700',
+  'from-violet-500 via-purple-600 to-fuchsia-600',
+];
 
 /** Sem progresso do vídeo por este tempo (rede travada / arquivo inválido) → avança para o próximo card. */
 const VIDEO_STALL_TIMEOUT_MS = 8000;
@@ -21,6 +29,7 @@ export const OfferCarousel: React.FC<OfferCarouselProps> = ({
   onOfferClick,
   onOfferView,
   clockOffsetMs = 0,
+  demo = false,
 }) => {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
@@ -77,8 +86,8 @@ export const OfferCarousel: React.FC<OfferCarouselProps> = ({
 
   // Exposição efetiva do slide ativo, nunca a cada rerender do carrossel.
   useEffect(() => {
-    if (currentOffer) onOfferView?.(currentOffer);
-  }, [currentKey, onOfferView]);
+    if (currentOffer && !demo) onOfferView?.(currentOffer);
+  }, [currentKey, onOfferView, demo]);
 
   // Gerenciamento do AutoPlay e Barra de Progresso
   useEffect(() => {
@@ -208,12 +217,13 @@ export const OfferCarousel: React.FC<OfferCarouselProps> = ({
       {/* Banner Card Container 16:9 */}
       <div
         className={`relative ${aspectClass} w-full flex items-center p-0 ${
-          currentOffer.destinationType === 'BANNER_ONLY' && !currentOffer.internalLink && !currentOffer.linkUrl
+          demo || (currentOffer.destinationType === 'BANNER_ONLY' && !currentOffer.internalLink && !currentOffer.linkUrl)
             ? 'cursor-default'
             : 'cursor-pointer'
         } overflow-hidden bg-black transition-all duration-500`}
+        data-testid={demo ? 'offer-carousel-demo-slide' : undefined}
         onClick={() => {
-          if (onOfferClick) {
+          if (onOfferClick && !demo) {
             onOfferClick(currentOffer);
           }
         }}
@@ -223,7 +233,12 @@ export const OfferCarousel: React.FC<OfferCarouselProps> = ({
         {/* Ocupa toda a área do card sem faixas coloridas e sem textos      */}
         {/* ================================================================ */}
         <div className="absolute inset-0 w-full h-full overflow-hidden bg-black flex items-center justify-center">
-          {isVideo && mediaSource ? (
+          {demo ? (
+            <div className={`flex h-full w-full flex-col justify-center bg-linear-to-br px-6 text-left text-white ${DEMO_TONES[currentIndex % DEMO_TONES.length]}`}>
+              <p className="text-lg font-extrabold leading-tight drop-shadow-sm sm:text-xl">{currentOffer.title}</p>
+              {currentOffer.subtitle && <p className="mt-1 max-w-[85%] text-xs text-white/90 sm:text-sm">{currentOffer.subtitle}</p>}
+            </div>
+          ) : isVideo && mediaSource ? (
             <video
               key={currentKey}
               ref={videoRef}
@@ -246,6 +261,12 @@ export const OfferCarousel: React.FC<OfferCarouselProps> = ({
           )}
         </div>
       </div>
+
+      {demo && (
+        <span data-testid="offer-carousel-demo-badge" className="absolute left-3 top-3 z-20 rounded-full bg-black/35 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-white/90 backdrop-blur-sm">
+          Exemplo
+        </span>
+      )}
 
       {/* Setas de Navegação Manual */}
       {total > 1 && (

@@ -44,6 +44,7 @@ import { readTrackingDeepLink, trackingUrlFor } from '../../lib/orders/trackingD
 import { isN1N6Backend } from '../../lib/backendSchema';
 import { OfferCarousel } from '../../components/common/OfferCarousel';
 import { buildStorefrontCards } from '../../utils/storefrontCards';
+import { demoStorefrontCards } from '../../utils/demoStorefrontCards';
 import { PromotionalCheckoutModal } from '../../components/client/PromotionalCheckoutModal';
 import { MobileNavigation } from '../../components/layout/MobileNavigation';
 import { AddressAutocompleteInput, ParsedAddress } from '../../components/onboarding/AddressAutocompleteInput';
@@ -625,6 +626,8 @@ export const ClientApp: React.FC<{ forcedSlug?: string }> = ({ forcedSlug }) => 
     }
     return live;
   }, [storeData, storefrontClockTick, previewMode, previewCard]);
+
+  const demoCards = useMemo(() => demoStorefrontCards(storeData?.tenant.id ?? ''), [storeData?.tenant.id]);
 
   useEffect(() => {
     loadStore();
@@ -2420,21 +2423,23 @@ export const ClientApp: React.FC<{ forcedSlug?: string }> = ({ forcedSlug }) => 
             </div>
           )}
 
-          {/* Carrossel de Ofertas Válidas do Estabelecimento */}
-          {storefrontCards.length > 0 && (
-            <div className="space-y-1">
-              <div className="flex items-center gap-1.5 text-xs font-bold text-gray-700">
-                <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-                <span>Ofertas & Promoções em Destaque</span>
-              </div>
+          {/* Carrossel de Ofertas Válidas do Estabelecimento (sem card ativo: cards de exemplo, sem ação nem métricas) */}
+          <div className="space-y-1">
+            <div className="flex items-center gap-1.5 text-xs font-bold text-gray-700">
+              <Sparkles className="w-3.5 h-3.5 text-amber-500" />
+              <span>Ofertas & Promoções em Destaque</span>
+            </div>
+            {storefrontCards.length > 0 ? (
               <OfferCarousel
                 offers={storefrontCards}
                 onOfferClick={handleOfferClick}
                 onOfferView={handleOfferView}
                 clockOffsetMs={storeData.serverTimeOffsetMs}
               />
-            </div>
-          )}
+            ) : (
+              <OfferCarousel offers={demoCards} demo />
+            )}
+          </div>
 
           {/* Carrosséis Promocionais da Vitrine (COMANDO 138) */}
           {storeData.promotionCarousels && storeData.promotionCarousels.length > 0 && !searchTerm.trim() && (
