@@ -5,7 +5,7 @@ export const MIN_FRAME_ZOOM = 0.5;
 export const MAX_FRAME_ZOOM = 3;
 
 const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n));
-export const clampZoom = (zoom: number) => clamp(Math.round(zoom * 100) / 100, MIN_FRAME_ZOOM, MAX_FRAME_ZOOM);
+export const clampZoom = (zoom: number, min = MIN_FRAME_ZOOM, max = MAX_FRAME_ZOOM) => clamp(Math.round(zoom * 100) / 100, min, max);
 
 /**
  * Converte um arraste em pixels de tela para o percentual de posição (−100..100) usado pelos recortes.
@@ -24,7 +24,7 @@ type Geometry = { width: number; height: number };
  * Arrastar (1 dedo/mouse), pinça (2 dedos) e roda do mouse sobre a prévia de um recorte.
  * `geometry(frame)` devolve o tamanho da imagem no canvas; `canvas` é o tamanho do quadro final.
  */
-export function useFramePanZoom<T extends HTMLElement>({ frame, setFrame, geometry, canvas, boxFraction = 1, disabled = false }: {
+export function useFramePanZoom<T extends HTMLElement>({ frame, setFrame, geometry, canvas, boxFraction = 1, disabled = false, minZoom = MIN_FRAME_ZOOM, maxZoom = MAX_FRAME_ZOOM }: {
   frame: PanZoomFrame;
   setFrame: (updater: (f: PanZoomFrame) => PanZoomFrame) => void;
   geometry: (frame: PanZoomFrame) => Geometry | null;
@@ -32,12 +32,14 @@ export function useFramePanZoom<T extends HTMLElement>({ frame, setFrame, geomet
   /** Fração da largura da prévia ocupada pelo quadro do canvas (logo: 0,8). */
   boxFraction?: number;
   disabled?: boolean;
+  minZoom?: number;
+  maxZoom?: number;
 }) {
   const ref = useRef<T>(null);
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const start = useRef<{ frame: PanZoomFrame; x: number; y: number; distance: number } | null>(null);
-  const latest = useRef({ frame, geometry, disabled });
-  latest.current = { frame, geometry, disabled };
+  const latest = useRef({ frame, geometry, disabled, minZoom, maxZoom });
+  latest.current = { frame, geometry, disabled, minZoom, maxZoom };
 
   const scale = () => {
     const width = ref.current?.getBoundingClientRect().width || ref.current?.offsetWidth || 0;
@@ -58,7 +60,7 @@ export function useFramePanZoom<T extends HTMLElement>({ frame, setFrame, geomet
     const onWheel = (event: WheelEvent) => {
       if (latest.current.disabled) return;
       event.preventDefault();
-      setFrame(f => ({ ...f, zoom: clampZoom(f.zoom * Math.exp(-event.deltaY * 0.0015)) }));
+      setFrame(f => ({ ...f, zoom: clampZoom(f.zoom * Math.exp(-event.deltaY * 0.0015), latest.current.minZoom, latest.current.maxZoom) }));
     };
     el.addEventListener('wheel', onWheel, { passive: false });
     return () => el.removeEventListener('wheel', onWheel);
@@ -78,7 +80,7 @@ export function useFramePanZoom<T extends HTMLElement>({ frame, setFrame, geomet
       const origin = start.current;
       if (pointers.current.size >= 2) {
         const d = distance();
-        if (origin.distance > 0 && d > 0) setFrame(f => ({ ...f, zoom: clampZoom(origin.frame.zoom * d / origin.distance) }));
+        if (origin.distance > 0 && d > 0) setFrame(f => ({ ...f, zoom: clampZoom(origin.frame.zoom * d / origin.distance, latest.current.minZoom, latest.current.maxZoom) }));
         return;
       }
       const g = latest.current.geometry(origin.frame);
