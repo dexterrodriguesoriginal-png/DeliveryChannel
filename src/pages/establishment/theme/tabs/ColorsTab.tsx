@@ -60,16 +60,16 @@ function FineColorsCard() {
     currentTargetColor,
     handleColorChange,
   } = useThemeEditorContext();
-  const colorTargets = paletteTargets.filter(item => !['primary', 'bgGeneral', 'bgHeader', 'bgCard'].includes(item.id));
+  const colorTargets = paletteTargets.filter(item => !['primary', 'bgGeneral', 'bgHeader', 'bgCard', 'secondary', 'bgMenu'].includes(item.id));
   return (
     <Card className="theme-tab-card p-5 space-y-5">
       {/* Seletor de Alvos de Cor */}
       <div className="space-y-2">
         <span className="text-xs font-bold text-gray-700 block">
-          Selecione o elemento para customizar a cor:
+          Mude as cores do seu jeito
         </span>
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-          {['Marca', 'Fundos', 'Textos', 'Botões', 'Preços', 'Ícones', 'Linhas'].map(group => <fieldset key={group} className="col-span-full"><legend className="text-xs font-bold mb-2">{group}</legend><div className="grid grid-cols-2 sm:grid-cols-3 gap-2">{colorTargets.filter(item => (item.id === 'bgCard' ? 'Cartões' : item.group === 'Superfícies' ? 'Fundos' : item.group) === group).map((item) => {
+          {['Selos', 'Fundos', 'Textos', 'Botões', 'Preços', 'Ícones', 'Linhas'].map(group => <fieldset key={group} className="col-span-full"><legend className="text-xs font-bold mb-2">{group}</legend><div className="grid grid-cols-2 sm:grid-cols-3 gap-2">{colorTargets.filter(item => (item.id === 'bgCard' ? 'Cartões' : item.group === 'Superfícies' ? 'Fundos' : item.group) === group).map((item) => {
             const isSelected = activeColorTarget === item.id;
             const hex = draftTokens.palette[item.id];
             return (
