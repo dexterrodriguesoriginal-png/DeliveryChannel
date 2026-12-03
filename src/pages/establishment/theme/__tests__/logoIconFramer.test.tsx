@@ -32,18 +32,19 @@ describe('enquadramento do ícone', () => {
     fireEvent.click(ui.getByRole('button', { name: 'Recortar e enquadrar ícone' }));
     expect(ui.getByTestId('logo-icon-framer')).toBeTruthy();
     const preview = ui.getByTestId('logo-maskable-preview');
-    const box = ui.getByTestId('logo-maskable-box');
-    const guide = ui.getByTestId('logo-safe-circle');
-    expect(preview.contains(box)).toBe(true);
-    expect(box.classList.contains('inset-[10%]')).toBe(true);
-    expect(box.classList.contains('overflow-hidden')).toBe(true);
-    expect(box.contains(ui.getByAltText('Prévia circular do ícone'))).toBe(true);
-    expect(guide.parentElement).toBe(preview);
-    expect(guide.classList.contains('inset-[10%]')).toBe(true);
-    expect(box.contains(guide)).toBe(false);
+    // Entrega 7: um único círculo, como a foto de perfil do WhatsApp: sem recorte interno nem guia tracejado.
+    expect(preview.classList.contains('rounded-full')).toBe(true);
+    expect(preview.classList.contains('overflow-hidden')).toBe(true);
+    expect(ui.queryByTestId('logo-maskable-box')).toBeNull();
+    expect(ui.queryByTestId('logo-safe-circle')).toBeNull();
+    expect(preview.querySelector('.border-dashed')).toBeNull();
+    expect(preview.querySelector('[class*="inset-"]')).toBeNull();
+    expect(preview.querySelectorAll('.rounded-full')).toHaveLength(0);
+    expect(ui.getByAltText('Prévia circular do ícone').parentElement).toBe(preview);
+    expect(ui.getByTestId('logo-icon-framer').textContent).not.toMatch(/tracejad|80%/);
   });
 
-  it('reduz a composição apenas na prévia maskable e entrega PNG quadrado sem padding ao uploader', async () => {
+  it('a prévia mostra o quadro inteiro do PNG no círculo e entrega PNG quadrado sem padding ao uploader', async () => {
     const drawImage = vi.fn();
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ drawImage } as unknown as CanvasRenderingContext2D);
     vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation(function (this: HTMLCanvasElement, callback) {
@@ -57,9 +58,7 @@ describe('enquadramento do ícone', () => {
     Object.defineProperties(image, { naturalWidth: { value: 1024 }, naturalHeight: { value: 512 } });
     fireEvent.load(image);
     fireEvent.change(ui.getByLabelText('Zoom do ícone'), { target: { value: '2' } });
-    const box = ui.getByTestId('logo-maskable-box');
-    expect(box.contains(image)).toBe(true);
-    expect(box.classList.contains('inset-[10%]')).toBe(true);
+    expect(image.parentElement).toBe(ui.getByTestId('logo-maskable-preview'));
     expect(image.style.left).toBe('-50%');
     expect(image.style.width).toBe('200%');
     expect(image.style.height).toBe('100%');
