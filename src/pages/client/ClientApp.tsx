@@ -2573,7 +2573,8 @@ export const ClientApp: React.FC<{ forcedSlug?: string }> = ({ forcedSlug }) => 
                                     <button
                                       type="button"
                                       onClick={() => handleRemoveFromCart(campaignKey)}
-                                      className="w-5 h-5 rounded bg-white flex items-center justify-center text-gray-700 hover:bg-gray-200 cursor-pointer shadow-xs"
+                                      className="w-5 h-5 rounded bg-white flex items-center justify-center hover:bg-gray-200 cursor-pointer shadow-xs"
+                                      style={{ color: 'var(--dc-text-quantity)' }}
                                     >
                                       <Minus className="w-2.5 h-2.5" />
                                     </button>
@@ -2617,7 +2618,7 @@ export const ClientApp: React.FC<{ forcedSlug?: string }> = ({ forcedSlug }) => 
               placeholder="Buscar produtos, bebidas ou petiscos..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full pl-9.5 pr-4 py-2.5 rounded-2xl border text-xs shadow-2xs focus:outline-none focus:ring-2"
+              className="w-full pl-9.5 pr-4 py-2.5 rounded-2xl border text-xs shadow-2xs focus:outline-none focus:ring-2 placeholder:text-[var(--dc-text-search)] placeholder:opacity-100"
               data-testid="store-search-input"
               style={{ color: 'var(--dc-text-search)', borderColor: 'var(--dc-border)', background: 'transparent' }}
             />
