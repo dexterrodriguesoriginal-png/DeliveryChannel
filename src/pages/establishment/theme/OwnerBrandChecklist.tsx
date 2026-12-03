@@ -1,11 +1,20 @@
-import { useState } from 'react';
-import { BatteryFull, CheckCircle2, ChevronLeft, Circle, Lock, Share2, Signal, Sparkles, Square, Store, Zap } from 'lucide-react';
+import { useId, useState } from 'react';
+import { BatteryFull, CheckCircle2, ChevronDown, ChevronLeft, Circle, GraduationCap, Lock, Share2, Signal, Sparkles, Square, Store, Zap } from 'lucide-react';
 import type { TenantTheme } from '../../../types';
 import { isDraftLogoConfirmed, isLogoConfirmed } from '../../../lib/pwa/logoConfirmation';
 import { QRCodeCard } from '../../../components/common/QRCodeCard';
 import { DEFAULT_PALETTE, safeImageUrl, themeToTokens } from '../../../lib/theme/themeEngine';
 import { systemBarsFromTokens } from '../../../lib/pwa/systemBars';
 import { BrandGuideDialog } from './BrandGuide';
+
+/** Entrega 7: o bloco de treinamento abre e fecha; padrão fechado para a escolha da logo ficar no topo. */
+export const BRAND_TRAINING_OPEN_KEY = 'dc.themeEditor.brandTrainingOpen';
+function readTrainingOpen(): boolean {
+  try { return window.localStorage.getItem(BRAND_TRAINING_OPEN_KEY) === '1'; } catch { return false; }
+}
+function writeTrainingOpen(open: boolean) {
+  try { window.localStorage.setItem(BRAND_TRAINING_OPEN_KEY, open ? '1' : '0'); } catch { /* armazenamento indisponível: só não lembra a escolha */ }
+}
 
 type Props = {
   draftTheme: TenantTheme;
@@ -107,7 +116,7 @@ function BrandTraining({ theme, storeName }: { theme: TenantTheme; storeName: st
           <h3 className="text-sm font-bold text-slate-900">Como montar a marca do seu app</h3>
           <p className="text-xs text-slate-600">Mini-treinamento opcional em quatro etapas.</p>
         </div>
-        <button type="button" aria-expanded={open} className="theme-secondary" onClick={() => setOpen(value => !value)}>{open ? 'Fechar treinamento' : 'Abrir treinamento'}</button>
+        <button type="button" aria-expanded={open} className="theme-secondary" onClick={() => setOpen(value => !value)}>{open ? 'Fechar passo a passo' : 'Começar passo a passo'}</button>
       </div>
       {open && (
         <div className="space-y-3">
@@ -144,8 +153,23 @@ export function OwnerBrandChecklist({ draftTheme, savedTheme, barsReviewed, prev
   ];
   const count = steps.filter(step => step.done).length;
   const ready = count === steps.length;
+  const [expanded, setExpanded] = useState(readTrainingOpen);
+  const bodyId = useId();
+  const toggle = () => setExpanded(value => { writeTrainingOpen(!value); return !value; });
   return (
-    <section className="mb-4 space-y-4 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 shadow-sm sm:p-5" data-testid="owner-brand-checklist">
+    <section className={`mb-4 rounded-2xl border border-emerald-200 bg-emerald-50 shadow-sm ${expanded ? 'p-4 sm:p-5' : 'p-3 sm:px-4'}`} data-testid="owner-brand-checklist" data-expanded={expanded ? 'true' : 'false'}>
+      <div className="flex flex-wrap items-center gap-3" data-testid="brand-training-toggle-row">
+        <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-emerald-700 shadow-sm"><GraduationCap size={20} /></span>
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-bold text-slate-900">Treinamento da sua marca</p>
+          <p className="text-xs text-slate-600">Dicas de logo, cores e o que muda no celular do cliente. <span className="font-semibold text-emerald-800" data-testid="brand-training-progress">{count} de 3 conferidos</span></p>
+        </div>
+        <button type="button" className="theme-secondary" aria-expanded={expanded} aria-controls={bodyId} onClick={toggle}>
+          {expanded ? 'Esconder treinamento' : 'Mostrar treinamento'}
+          <ChevronDown size={16} aria-hidden="true" className={`transition-transform ${expanded ? 'rotate-180' : ''}`} />
+        </button>
+      </div>
+      {expanded && <div id={bodyId} className="mt-4 space-y-4 border-t border-emerald-200 pt-4" data-testid="brand-training-body">
       <div className="space-y-2">
         <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-800"><Sparkles size={15} /> Identidade da sua loja</span>
         <h2 className="text-lg font-bold tracking-tight text-slate-900">Sua marca merece ser reconhecida</h2>
@@ -191,6 +215,7 @@ export function OwnerBrandChecklist({ draftTheme, savedTheme, barsReviewed, prev
         </div>
       )}
       <p className="text-xs text-slate-500">O checklist é uma recomendação. O link público e o QR Code da loja continuam disponíveis nos atalhos de divulgação.</p>
+      </div>}
     </section>
   );
 }
