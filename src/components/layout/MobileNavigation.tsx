@@ -3,7 +3,7 @@ import { Home, Search, Tag, ShoppingBag, Clock, Bike, User, ClipboardList } from
 import type { TenantTheme } from '../../types';
 import { themeToTokens } from '../../lib/theme/themeEngine';
 import { appTabBarColor } from '../../lib/theme/appTabBar';
-import { readablePaletteInkFor } from '../../lib/theme/contrastGuidance';
+import { iconInkFor } from '../../lib/theme/contrastGuidance';
 import { cn } from '../../utils/cn';
 
 export interface MobileNavigationProps {
@@ -105,7 +105,7 @@ export const MobileNavigation: React.FC<MobileNavigationProps> = ({
             aria-current={isActive ? 'page' : undefined}
             className="flex flex-col items-center gap-0.5 py-1 text-[10px] sm:text-[11px] font-semibold transition-all cursor-pointer active:scale-95"
             style={{
-              color: readablePaletteInkFor(tokens, background, tokens.palette.iconColor),
+              color: iconInkFor(tokens, background, tokens.palette.iconColor),
             }}
           >
             {tab.icon}

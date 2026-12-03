@@ -12,7 +12,7 @@ import { useThemeDraft } from '../useThemeDraft';
 import { useThemeControls } from '../useThemeControls';
 import { MobileNavigation } from '../../../../components/layout/MobileNavigation';
 import { PhonePreview } from '../../../../components/common/PhonePreview';
-import { DEFAULT_DELIVERY_CHANNEL_THEME, themeToTokens, tokensToTheme } from '../../../../lib/theme/themeEngine';
+import { DEFAULT_DELIVERY_CHANNEL_THEME, contrastRatio, themeToTokens, tokensToTheme } from '../../../../lib/theme/themeEngine';
 import { systemBarsFromTokens } from '../../../../lib/pwa/systemBars';
 import { appTabBarColor } from '../../../../lib/theme/appTabBar';
 
@@ -104,6 +104,20 @@ describe('editor: cores das barras do celular', () => {
     expect(ui.getByTestId('phone-nav-bar').style.backgroundColor).toBe(nav);
     fireEvent.click(ui.getByTestId('bar-icons-auto'));
     expect(tabs.style.backgroundColor).toBe(appTabBarColor(baseTokens));
+  });
+  it('avisa quando a cor dos ícones tem pouco contraste e aplica a cor sugerida', () => {
+    const ui = render(<Harness />);
+    fireEvent.click(ui.getByTestId('bar-icons-preset-branco'));
+    const bar = ui.getByTestId('customer-bottom-nav').style.backgroundColor;
+    expect(ui.getByTestId('bar-icon-ink-field').textContent).toContain('o app usa automaticamente uma cor legível');
+    fireEvent.change(ui.getByTestId('bar-icon-ink-picker-hex-input'), { target: { value: '#fde68a' } });
+    expect(ui.getByTestId('bar-icon-ink-warning').textContent).toContain('pouco contraste');
+    fireEvent.click(ui.getByTestId('bar-icon-ink-suggest'));
+    expect(ui.queryByTestId('bar-icon-ink-warning')).toBeNull();
+    expect(contrastRatio(ui.getByTestId('nav-home').style.color, bar)).toBeGreaterThanOrEqual(3);
+    fireEvent.change(ui.getByTestId('bar-icon-ink-picker-hex-input'), { target: { value: '#3b82f6' } });
+    expect(ui.queryByTestId('bar-icon-ink-warning')).toBeNull();
+    expect(ui.getByTestId('nav-home').style.color.toLowerCase()).toBe('#3b82f6');
   });
   it('mostra o aviso do app instalado junto da cor da barra de navegação (sem dizer que a barra de ícones segue)', () => {
     const ui = render(<Harness />);

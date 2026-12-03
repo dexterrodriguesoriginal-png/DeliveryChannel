@@ -1,4 +1,6 @@
 import { appTabBarColor } from '../../../../lib/theme/appTabBar';
+import { BAR_ICON_MIN_CONTRAST, barIconSuggestion } from '../../../../lib/theme/contrastGuidance';
+import { contrastRatio } from '../../../../lib/theme/themeEngine';
 
 export const INSTALLED_APP_BARS_HINT = 'Uma identidade consistente fortalece sua marca. Mudanças futuras de ícone ou da cor da barra de navegação geram o aviso “Baixar nova versão” para clientes antigos, que continuam comprando normalmente. Em instalações compatíveis, o ícone pode levar 24 a 72 horas para atualizar, sem garantia; no fluxo versionado, pode ser necessário baixar a nova versão.';
 import { BarSwitches } from '../BrandGuide';
@@ -23,6 +25,8 @@ export function SystemBarsCard() {
   const locked = (key: Which) => key === 'statusBarColor' ? !barsEnabled.status : key === 'navBarColor' ? !barsEnabled.nav : false;
   const update = (key: Which, color: string | null) => locked(key) ? undefined : key === 'appTabBarColor' ? updateAppTabBar(color) : updateSystemBars({ [key]: color });
   const current: Record<Which, string> = { statusBarColor: bars.status, navBarColor: bars.nav, appTabBarColor: appTabBarColor(draftTokens) };
+  const iconContrastLow = contrastRatio(draftTokens.palette.iconColor, current.appTabBarColor) < BAR_ICON_MIN_CONTRAST;
+  const setIconColor = (color: string) => updateTokens(prev => ({ ...prev, palette: { ...prev.palette, iconColor: color } }));
   return (
     <Card className="theme-tab-card p-5 space-y-5" data-testid="system-bars-card">
       <div className="pb-3 border-b border-gray-100">
@@ -92,10 +96,16 @@ export function SystemBarsCard() {
           {f.key === 'appTabBarColor' && (
             <section className="space-y-2 border-t border-gray-200 pt-3" data-testid="bar-icon-ink-field">
               <p className="text-xs font-bold text-gray-800">Cor dos ícones da barra</p>
-              <p className="text-[11px] text-gray-500">Cor dos ícones ativos e inativos; o contraste é ajustado quando necessário.</p>
+              <p className="text-[11px] text-gray-500">Cor dos ícones e dos nomes das abas. Se a cor ficar difícil de ver sobre a barra, o app usa automaticamente uma cor legível.</p>
               <ColorPicker color={draftTokens.palette.iconColor}
-                onChange={color => updateTokens(prev => ({ ...prev, palette: { ...prev.palette, iconColor: color } }))}
+                onChange={setIconColor}
                 label="Cor dos ícones da barra" defaultColor={draftTokens.palette.iconColor} testIdPrefix="bar-icon-ink-picker" />
+              {iconContrastLow && (
+                <div role="status" data-testid="bar-icon-ink-warning" className="space-y-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+                  <p>Esta cor tem pouco contraste com a barra e será trocada por uma cor legível no app. Escolha uma cor mais forte ou use a sugestão.</p>
+                  <button type="button" data-testid="bar-icon-ink-suggest" className="theme-secondary" onClick={() => setIconColor(barIconSuggestion(draftTokens))}>Usar cor sugerida</button>
+                </div>
+              )}
             </section>
           )}
         </div>
