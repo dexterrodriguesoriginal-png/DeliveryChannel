@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import React from 'react';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render } from '@testing-library/react';
@@ -11,7 +11,7 @@ import { Modal } from '../../ui/Modal';
 afterEach(cleanup);
 
 describe('cards de exemplo da vitrine', () => {
-  it('gera 2 a 3 cards de exemplo ativos, sem produto, link nem checkout', () => {
+  it('gera 2 a 3 cards de exemplo ativos (artes 16:9 próprias), sem produto, link nem checkout', () => {
     const cards = demoStorefrontCards('loja-1');
     expect(cards.length).toBeGreaterThanOrEqual(2);
     expect(cards.length).toBeLessThanOrEqual(3);
@@ -22,24 +22,43 @@ describe('cards de exemplo da vitrine', () => {
       expect(card.productId).toBeUndefined();
       expect(card.linkUrl).toBeUndefined();
       expect(card.hasPromoCheckout).toBeFalsy();
-      expect(card.imageUrl).toBeUndefined();
+      expect(card.mediaType).toBe('IMAGE');
+      expect(card.imageUrl).toMatch(/^\/demo\/cards\/promo-exemplo-\d\.jpg$/);
+      expect(card.subtitle).toBeUndefined();
+      expect(existsSync(resolve(process.cwd(), 'public' + card.imageUrl))).toBe(true);
     }
   });
 
-  it('mostra selo “Exemplo”, barrinhas de tempo e não dispara clique nem visualização', () => {
+  it('mostra só a arte (sem título, subtítulo nem selo), barrinhas de tempo e não dispara clique nem visualização', () => {
     const onClick = vi.fn();
     const onView = vi.fn();
     const ui = render(<OfferCarousel offers={demoStorefrontCards('loja-1')} demo onOfferClick={onClick} onOfferView={onView} />);
-    expect(ui.getByTestId('offer-carousel-demo-badge').textContent).toContain('Exemplo');
-    expect(ui.getByText('Ofertas da semana')).toBeTruthy();
+    expect(ui.queryByTestId('offer-carousel-demo-badge')).toBeNull();
+    expect(ui.queryByText('Exemplo')).toBeNull();
+    const slide = ui.getByTestId('offer-carousel-demo-slide');
+    expect(slide.textContent).toBe('');
+    expect((ui.getByTestId('offer-carousel-demo-image') as HTMLImageElement).getAttribute('src')).toBe('/demo/cards/promo-exemplo-1.jpg');
     expect(ui.getAllByRole('button', { name: /Ir para card promocional/ })).toHaveLength(3);
-    fireEvent.click(ui.getByTestId('offer-carousel-demo-slide'));
+    fireEvent.click(slide);
     expect(onClick).not.toHaveBeenCalled();
     expect(onView).not.toHaveBeenCalled();
     fireEvent.click(ui.getByRole('button', { name: 'Ir para card promocional 2 de 3' }));
-    expect(ui.getByText('Combos e descontos')).toBeTruthy();
+    expect((ui.getByTestId('offer-carousel-demo-image') as HTMLImageElement).getAttribute('src')).toBe('/demo/cards/promo-exemplo-2.jpg');
+    expect(ui.getByTestId('offer-carousel-demo-slide').textContent).toBe('');
     expect(onView).not.toHaveBeenCalled();
-    expect(ui.container.querySelector('img, video')).toBeNull();
+    expect(ui.container.querySelector('video')).toBeNull();
+  });
+
+  it('card real: nunca desenha título/subtítulo por cima; sem mídia fica só o fundo, sem texto', () => {
+    const withMedia = { id: 'o1', tenantId: 'loja-1', title: 'Combo X', subtitle: 'Só hoje', badge: 'NOVO', isActive: true, imageUrl: 'https://cdn.example.com/a.png' } as never;
+    const ui = render(<OfferCarousel offers={[withMedia]} onOfferClick={vi.fn()} />);
+    expect(ui.container.textContent).not.toMatch(/Combo X|Só hoje|NOVO/);
+    cleanup();
+    const noMedia = { id: 'o2', tenantId: 'loja-1', title: 'Sem arte', isActive: true } as never;
+    const empty = render(<OfferCarousel offers={[noMedia]} onOfferClick={vi.fn()} />);
+    expect(empty.getByTestId('offer-carousel-empty-media').textContent).toBe('');
+    expect(empty.container.textContent).not.toContain('Sem arte');
+    expect(empty.container.textContent).not.toContain('Mídia promocional');
   });
 
   it('cards reais continuam com clique e visualização, sem selo de exemplo', () => {

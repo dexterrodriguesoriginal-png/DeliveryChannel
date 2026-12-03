@@ -1725,10 +1725,15 @@ export const MarketingPage: React.FC<MarketingPageProps> = ({ activeTab: request
                       <span>1. Destino do Card (O que acontece ao clicar?)</span>
                     </label>
                   </div>
+                  <p data-testid="card-destination-help" className="text-[11px] leading-snug text-gray-600">
+                    No celular do cliente, o card mostra só a sua imagem ou vídeo, sem nada escrito por cima. Escolha o que abre quando o cliente toca nele.
+                  </p>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5" role="radiogroup" aria-label="Destino do card">
                     {/* MODO 1: APENAS VISUAL */}
                     <div
+                      role="radio" aria-checked={destinationType === 'BANNER_ONLY'} tabIndex={0} data-testid="card-destination-BANNER_ONLY"
+                      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
                       onClick={() => {
                         setDestinationType('BANNER_ONLY');
                         setHasPromoCheckout(false);
@@ -1741,7 +1746,7 @@ export const MarketingPage: React.FC<MarketingPageProps> = ({ activeTab: request
                     >
                       <div className="flex items-center justify-between">
                         <span className="text-xs font-black tracking-wide text-gray-900">
-                          👁️ Apenas Visual
+                          👁️ Apenas visual
                         </span>
                         {destinationType === 'BANNER_ONLY' && (
                           <div className="w-4 h-4 rounded-full bg-emerald-600 text-white flex items-center justify-center">
@@ -1750,12 +1755,14 @@ export const MarketingPage: React.FC<MarketingPageProps> = ({ activeTab: request
                         )}
                       </div>
                       <p className="text-[11px] text-gray-500 leading-snug">
-                        Exibição pura de arte ou vídeo sem abrir produtos ou checkout.
+                        Só mostra a imagem ou o vídeo. Tocar no card não abre nada.
                       </p>
                     </div>
 
                     {/* MODO 2: PRODUTO DO CATÁLOGO */}
                     <div
+                      role="radio" aria-checked={destinationType === 'PRODUCT'} tabIndex={0} data-testid="card-destination-PRODUCT"
+                      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
                       onClick={() => {
                         setDestinationType('PRODUCT');
                         setHasPromoCheckout(false);
@@ -1771,7 +1778,7 @@ export const MarketingPage: React.FC<MarketingPageProps> = ({ activeTab: request
                     >
                       <div className="flex items-center justify-between">
                         <span className="text-xs font-black tracking-wide text-gray-900">
-                          🛒 Produto Loja
+                          🛒 Produto da loja
                         </span>
                         {destinationType === 'PRODUCT' && (
                           <div className="w-4 h-4 rounded-full bg-emerald-600 text-white flex items-center justify-center">
@@ -1780,12 +1787,14 @@ export const MarketingPage: React.FC<MarketingPageProps> = ({ activeTab: request
                         )}
                       </div>
                       <p className="text-[11px] text-gray-500 leading-snug">
-                        Abre um produto existente do catálogo para adicionar à sacola.
+                        Ao tocar, abre um produto do seu cardápio para o cliente colocar na sacola.
                       </p>
                     </div>
 
                     {/* MODO 3: CHECKOUT PROMOCIONAL */}
                     <div
+                      role="radio" aria-checked={destinationType === 'CUSTOM_OFFER'} tabIndex={0} data-testid="card-destination-CUSTOM_OFFER"
+                      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
                       onClick={() => {
                         setDestinationType('CUSTOM_OFFER');
                         setHasPromoCheckout(true);
@@ -1798,7 +1807,7 @@ export const MarketingPage: React.FC<MarketingPageProps> = ({ activeTab: request
                     >
                       <div className="flex items-center justify-between">
                         <span className="text-xs font-black tracking-wide text-amber-950 flex items-center gap-1">
-                          ⚡ Checkout
+                          ⚡ Checkout promocional
                         </span>
                         {destinationType === 'CUSTOM_OFFER' && (
                           <div className="w-4 h-4 rounded-full bg-amber-600 text-white flex items-center justify-center">
@@ -1807,7 +1816,7 @@ export const MarketingPage: React.FC<MarketingPageProps> = ({ activeTab: request
                         )}
                       </div>
                       <p className="text-[11px] text-amber-800/90 leading-snug">
-                        Oferta direta independente com preço De/Por, cupons e regras.
+                        Ao tocar, abre a compra da promoção (preço De/Por, cupom e regras) para o cliente finalizar.
                       </p>
                     </div>
                   </div>
