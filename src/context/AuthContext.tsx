@@ -1,3 +1,4 @@
+import { hasAuthCallbackParams } from '../lib/auth/authCallback';
 import { captchaToken, friendlyAuthProtectionError } from '../lib/turnstile';
 import { LEGAL_VERSION } from '../lib/legal/documents';
 import { AUTH_STORE_KEY, rememberAuthStore } from '../lib/auth/storeEmailBranding';
@@ -1151,10 +1152,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       } else {
         // Se a URL contiver hash de OAuth (#access_token=...), NÃO finaliza o loading ainda,
         // pois o onAuthStateChange do Supabase irá processar o token em alguns milissegundos
-        const isOAuthRedirect = typeof window !== 'undefined' && (
-          window.location.hash.includes('access_token=') || 
-          window.location.search.includes('code=')
-        );
+        const isOAuthRedirect = typeof window !== 'undefined' && hasAuthCallbackParams(window.location);
 
         if (!isOAuthRedirect) {
           if (isPreviewBypassActive()) {
@@ -1207,10 +1205,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         } else if (session?.user) {
           handleAuthChange(session, event);
         } else if (event === 'INITIAL_SESSION' && !session) {
-          const isOAuthRedirect = typeof window !== 'undefined' && (
-            window.location.hash.includes('access_token=') || 
-            window.location.search.includes('code=')
-          );
+          const isOAuthRedirect = typeof window !== 'undefined' && hasAuthCallbackParams(window.location);
           if (!isOAuthRedirect) {
             if (isPreviewBypassActive()) {
               enterPreviewWithoutLogin();
@@ -1791,7 +1786,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (typeof window === 'undefined') return;
 
     const isCallbackPath = window.location.pathname.startsWith('/confirmar-estabelecimento');
-    const hasAuthParams = window.location.hash.includes('access_token=') || window.location.search.includes('code=');
+    const hasAuthParams = hasAuthCallbackParams(window.location);
 
     if ((isCallbackPath || hasAuthParams) && supabaseUser) {
       confirmPendingTenantAfterEmail().then((res) => {
