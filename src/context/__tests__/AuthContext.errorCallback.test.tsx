@@ -10,7 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
  * estabelecimento, que liga o loading global, desmonta o painel (e o iframe) e recomeça o ciclo.
  */
 const h = vi.hoisted(() => {
-  const state: { cb: ((event: string, session: unknown) => void) | null; rpc: ReturnType<typeof vi.fn> } = { cb: null, rpc: vi.fn() };
+  const state: { cb: ((event: string, session: unknown) => void) | null; rpc: any } = { cb: null, rpc: vi.fn() };
   const chain: any = {};
   for (const m of ['select', 'eq', 'in', 'order', 'limit', 'neq', 'is', 'single']) chain[m] = () => chain;
   chain.maybeSingle = () => Promise.resolve({ data: null, error: null });
