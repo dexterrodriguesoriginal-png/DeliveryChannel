@@ -757,7 +757,7 @@ function AppContent() {
       case 'est-settings':
         return <SettingsPage />;
       case 'est-modules':
-        return <ModulesPage onNavigate={setActiveTab} />;
+        return <ModulesPage onNavigate={setActiveTab} onNavigateRoute={openPanelRoute} />;
       case 'est-kitchen':
         return <KitchenPage key={activeTenant?.id || 'device'} />;
 
