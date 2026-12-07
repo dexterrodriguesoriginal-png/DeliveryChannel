@@ -62,7 +62,7 @@ export const MyToolsSection: React.FC<MyToolsSectionProps> = ({
     <div className="space-y-0.5" data-testid="my-tools-section" aria-labelledby="my-tools-title">
       {!collapsed ? (
         <div className="flex items-center justify-between gap-1 px-2 pb-0.5">
-          <span id="my-tools-title" className="flex items-center gap-1.5 text-[9.5px] font-bold uppercase tracking-wider text-gray-400 select-none">
+          <span id="my-tools-title" className="flex min-w-0 items-center gap-1.5 overflow-hidden text-ellipsis whitespace-nowrap text-[9.5px] font-bold uppercase tracking-wider text-gray-400 select-none">
             <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
             Minhas ferramentas
           </span>
@@ -71,14 +71,17 @@ export const MyToolsSection: React.FC<MyToolsSectionProps> = ({
               type="button"
               onClick={() => setOrganizing(value => !value)}
               aria-pressed={isOrganizing}
+              aria-label={isOrganizing ? 'Concluir organização' : 'Organizar Minhas ferramentas'}
+              title={isOrganizing ? 'Concluir' : 'Organizar a ordem'}
               data-testid="my-tools-organize"
               className={cn(
-                'inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-bold transition-colors cursor-pointer',
+                'inline-flex shrink-0 items-center gap-1 rounded-md py-0.5 text-[10px] font-bold transition-colors cursor-pointer',
+                isOrganizing ? 'px-1.5 lg:px-1' : 'px-1',
                 isOrganizing ? 'bg-emerald-600 text-white hover:bg-emerald-700' : 'text-emerald-700 hover:bg-emerald-50',
               )}
             >
               {isOrganizing ? <Check className="h-3 w-3" /> : <ArrowUpDown className="h-3 w-3" />}
-              {isOrganizing ? 'Concluir' : 'Organizar'}
+              {isOrganizing && <span className="lg:hidden">Concluir</span>}
             </button>
           )}
         </div>
@@ -168,13 +171,13 @@ export const MyToolsSection: React.FC<MyToolsSectionProps> = ({
                   title={collapsed ? item.label : undefined}
                   className={cn(
                     'flex min-w-0 flex-1 items-center gap-2 rounded-lg text-[12.5px] font-semibold tracking-tight leading-none transition-all duration-150 text-left',
-                    collapsed ? 'lg:justify-center lg:px-0 lg:py-2 px-2.5 py-[7px]' : 'px-2.5 py-[7px]',
+                    collapsed ? 'lg:justify-center lg:px-0 lg:py-2 px-2.5 py-[7px]' : isOrganizing ? 'px-2.5 lg:px-1.5 py-[7px]' : 'px-2.5 py-[7px]',
                     reorderEnabled && !isOrganizing && 'lg:group-hover:pl-1',
                     isOrganizing ? 'cursor-grab text-gray-700' : 'cursor-pointer',
                     active && !isOrganizing ? 'bg-[#15803d] text-white shadow-sm font-bold' : !isOrganizing && 'text-gray-600 hover:text-gray-950 hover:bg-gray-100/80',
                   )}
                 >
-                  <span className={cn(active && !isOrganizing ? 'text-white' : 'text-emerald-600/80 group-hover:text-emerald-700', 'shrink-0')}>
+                  <span className={cn(active && !isOrganizing ? 'text-white' : 'text-emerald-600/80 group-hover:text-emerald-700', 'shrink-0', isOrganizing && 'lg:hidden')}>
                     <Icon className="w-3.5 h-3.5" />
                   </span>
                   <span className={cn('truncate', collapsed ? 'lg:hidden' : '')}>{item.label}</span>

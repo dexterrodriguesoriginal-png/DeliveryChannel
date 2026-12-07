@@ -267,7 +267,9 @@ export const ModulesPage: React.FC<{ onNavigate?: (tab: string) => void; onNavig
 
   const visibleCategories = TOOL_STORE_CATEGORIES.filter(category => filter === 'all' || filter === 'active' || filter === category.id);
   const toolsFor = (category: ToolStoreCategoryId) => TOOL_CATALOG.filter(tool =>
-    tool.category === category && (filter !== 'active' || decisions.get(tool.key)?.status === 'active'));
+    tool.category === category && (filter !== 'active' || decisions.get(tool.key)?.status === 'active'))
+    // Prontas primeiro; "Em breve" no fim de cada categoria (ordem estável do catálogo).
+    .sort((a, b) => Number(a.availability !== 'ready') - Number(b.availability !== 'ready'));
   const presetLabels = presetModuleKeys(businessType).map(key => MODULES.find(module => module.key === key)?.label).filter(Boolean);
   const filters: Array<{ id: Filter; label: string }> = [
     { id: 'all', label: 'Todas' },
