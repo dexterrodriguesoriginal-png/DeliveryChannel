@@ -115,3 +115,5 @@
 @media (prefers-reduced-motion: reduce) { .nf-panel, .nf-check, .nf-drawer, .nf-drawer-backdrop, .nf-spin, .nf-pulse { animation: none; } .nf-progress > i, .nf-choice, .nf-row, .nf-switch::after { transition: none; } .nf-choice:hover, .nf-row:hover { transform: none; } }
 .nf-pop-in { animation: nf-pop 420ms cubic-bezier(.2,.8,.2,1) both; }
 @media (prefers-reduced-motion: reduce) { .nf-pop-in { animation: none; } }
+/* Grades do Tailwind sem colunas explícitas: uma coluna que encolhe (evita estourar a largura no celular). */
+.nf-root .grid:not([class*="grid-cols"]) { grid-template-columns: minmax(0, 1fr); }

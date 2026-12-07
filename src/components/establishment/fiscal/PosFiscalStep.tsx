@@ -112,7 +112,7 @@ export const PosFiscalStep: React.FC<{
             </>} />
           )}
 
-          {doc?.status === 'queued' && <Note tone="warn">A Sefaz ou o emissor está fora do ar agora. A venda está salva e a nota sai sozinha assim que voltar. Pode seguir vendendo.</Note>}
+          {doc?.status === 'queued' && <p className="text-[12.5px] text-slate-500 px-1">Pode seguir vendendo: a nota sai sozinha assim que o serviço voltar.</p>}
 
           {cancelOpen && doc && (
             <div className="rounded-[18px] border border-slate-200 p-4 grid gap-2">

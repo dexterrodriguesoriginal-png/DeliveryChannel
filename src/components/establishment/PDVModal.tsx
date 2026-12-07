@@ -425,6 +425,7 @@ export const PDVModal: React.FC<PDVModalProps> = ({
                 </div>
                 {fiscalPos && (fiscalPos.ask_cpf === 'always' || showCpf) && (
                   <div>
+                    <span className="text-[10px] font-mono text-gray-500 uppercase tracking-wider block font-bold mb-1">CPF na nota</span>
                     <input
                       type="text"
                       inputMode="numeric"

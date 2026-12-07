@@ -96,7 +96,7 @@ export const NotaFiscalWizard: React.FC<NotaFiscalWizardProps> = ({ settings, pr
 
   const meta = WIZARD_STEPS[step - 1];
   return (
-    <div className="nf-root grid gap-5">
+    <div className="nf-root grid grid-cols-1 gap-5">
       <header className="nf-hero">
         <div className="relative z-[1] flex flex-wrap items-start justify-between gap-4">
           <div className="flex items-start gap-4 min-w-0">

@@ -180,6 +180,7 @@ describe('PosFiscalStep (nota no fim da venda)', () => {
     render(<PosFiscalStep tenantId="t" sale={{ id: 'o1', totalAmount: 30, paymentStatus: 'PAID' }} pos={pos} repo={repo} now={() => T0} pollMs={5} onNewSale={vi.fn()} onClose={vi.fn()} />);
     expect(await screen.findByText(/Na fila/)).toBeTruthy();
     expect(screen.getByText(/Pode seguir vendendo/)).toBeTruthy();
+    expect(screen.getByText(/A venda está salva/)).toBeTruthy();
     await waitFor(() => expect(screen.getByText('Nota autorizada')).toBeTruthy(), { timeout: 3000 });
     expect(repo.status).toHaveBeenCalledWith('t', 'd1');
   });

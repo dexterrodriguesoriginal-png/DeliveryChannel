@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Check, ChevronRight, Loader2, Search, UserPlus, Wand2, X, Mail, Trash2 } from 'lucide-react';
 import type { Category, Product } from '../../../types';
 import type { ProductFiscalData, RegimeTributario } from '../../../../supabase/functions/_shared/fiscal/types';
@@ -153,8 +154,9 @@ export const ProductFiscalDrawer: React.FC<{ product: Product; regime: RegimeTri
   const issues = productFiscalIssues(v, regime);
   const bad = (k: keyof ProductFiscalData) => issues.find(i => i.field === k)?.message;
   const cstOptions = usesCsosn(regime) ? CSOSN_OPTIONS : CST_OPTIONS;
-  return (
-    <>
+  // Portal: o painel do passo tem animação com transform, que prenderia o drawer "fixed" dentro dele.
+  return createPortal(
+    <div className="nf-root">
       <div className="nf-drawer-backdrop" onClick={onClose} />
       <aside className="nf-drawer" role="dialog" aria-modal="true" aria-label={`Dados fiscais de ${product.name}`}>
         <header className="flex items-start justify-between gap-3 p-5 border-b border-slate-200 bg-white">
@@ -218,7 +220,8 @@ export const ProductFiscalDrawer: React.FC<{ product: Product; regime: RegimeTri
           }}>{busy ? <Loader2 className="w-4 h-4 nf-spin" /> : <Check className="w-4 h-4" />}Salvar</button>
         </footer>
       </aside>
-    </>
+    </div>,
+    document.body,
   );
 };
 
