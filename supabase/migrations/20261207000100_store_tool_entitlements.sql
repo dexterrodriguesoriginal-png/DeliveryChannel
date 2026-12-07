@@ -30,17 +30,25 @@ END $pre$;
 -- ---------------------------------------------------------------------------
 -- 1. Totem vira ferramenta ligável (chave nova em tenant_modules)
 -- ---------------------------------------------------------------------------
+-- Une 'totem' às chaves já presentes (outras migrações, ex.: nota_fiscal, também acrescentam chaves).
 DO $chk$
-DECLARE d text;
+DECLARE d text; v_keys text[];
 BEGIN
   SELECT pg_get_constraintdef(oid) INTO d FROM pg_constraint
    WHERE conrelid = 'public.tenant_modules'::regclass AND conname = 'tenant_modules_module_key_check';
-  IF d IS NULL OR position('totem' in d) = 0 THEN
-    ALTER TABLE public.tenant_modules DROP CONSTRAINT IF EXISTS tenant_modules_module_key_check;
-    ALTER TABLE public.tenant_modules ADD CONSTRAINT tenant_modules_module_key_check
-     CHECK (module_key IN ('delivery','pickup','addons','kds','dine_in','counter','service_fee',
-     'printing','weight','barcode','substitution','variants','reserve_exchange','scheduling',
-     'quotes','street_vendor','pos','loyalty','credit_tab','store_presentation','totem'));
+  IF d IS NULL THEN
+    RAISE EXCEPTION 'TOOLS PRE: tenant_modules_module_key_check ausente, revisar antes de migrar';
+  END IF;
+  IF position('''totem''' in d) = 0 THEN
+    SELECT array_agg(DISTINCT m[1] ORDER BY m[1]) INTO v_keys FROM regexp_matches(d, '''([a-z_]+)''', 'g') AS m;
+    IF v_keys IS NULL OR NOT ('delivery' = ANY (v_keys)) OR NOT ('store_presentation' = ANY (v_keys)) THEN
+      RAISE EXCEPTION 'TOOLS PRE: tenant_modules_module_key_check com formato inesperado: %', d;
+    END IF;
+    v_keys := v_keys || ARRAY['totem'];
+    ALTER TABLE public.tenant_modules DROP CONSTRAINT tenant_modules_module_key_check;
+    -- ARRAY['a','b'] para que a definição continue legível por outras migrações.
+    EXECUTE format('ALTER TABLE public.tenant_modules ADD CONSTRAINT tenant_modules_module_key_check CHECK (module_key = ANY (ARRAY[%s]::text[]))',
+      (SELECT string_agg(quote_literal(k), ',' ORDER BY k) FROM unnest(v_keys) AS k));
   END IF;
 END $chk$;
 

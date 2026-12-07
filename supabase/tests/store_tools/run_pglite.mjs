@@ -256,4 +256,37 @@ await db2.exec(UP);
 assert.equal((await db2.query(`SELECT count(*)::int n FROM public.store_tool_entitlements`)).rows[0].n > 0, true);
 console.log('PASS rollback limpo restaura set_tenant_module exato; reaplicar funciona');
 
+// Convive com outras migrações que acrescentam chaves (ex.: nota_fiscal aplicada antes no staging).
+const db3 = new PGlite();
+await fixture(db3);
+await db3.exec(`
+DO $nf$ DECLARE v_def text; v_keys text[]; d text; BEGIN
+ SELECT pg_get_constraintdef(c.oid) INTO v_def FROM pg_constraint c
+  WHERE c.conname = 'tenant_modules_module_key_check' AND c.conrelid = 'public.tenant_modules'::regclass;
+ SELECT array_agg(DISTINCT m[1] ORDER BY m[1]) INTO v_keys FROM regexp_matches(v_def, '''([a-z_]+)''', 'g') AS m;
+ v_keys := v_keys || ARRAY['nota_fiscal'];
+ ALTER TABLE public.tenant_modules DROP CONSTRAINT tenant_modules_module_key_check;
+ EXECUTE format('ALTER TABLE public.tenant_modules ADD CONSTRAINT tenant_modules_module_key_check CHECK (module_key = ANY (ARRAY[%s]::text[]))',
+  (SELECT string_agg(quote_literal(k), ',' ORDER BY k) FROM unnest(v_keys) AS k));
+ SELECT pg_get_functiondef('public.set_tenant_module(uuid,text,boolean,jsonb)'::regprocedure) INTO d;
+ EXECUTE regexp_replace(d, '''store_presentation''', '''store_presentation'', ''nota_fiscal''');
+END $nf$;
+INSERT INTO public.tenant_modules (tenant_id, module_key, enabled) VALUES ('${T}', 'nota_fiscal', false);
+`);
+await db3.exec(UP);
+await db3.exec(UP);
+const chk3 = (await db3.query(`SELECT pg_get_constraintdef(oid) d FROM pg_constraint WHERE conname='tenant_modules_module_key_check'`)).rows[0].d;
+assert.match(chk3, /'nota_fiscal'/); assert.match(chk3, /'totem'/); assert.match(chk3, /'store_presentation'/);
+const fn3 = (await db3.query(`SELECT pg_get_functiondef('public.set_tenant_module(uuid,text,boolean,jsonb)'::regprocedure) d`)).rows[0].d;
+assert.match(fn3, /'nota_fiscal'/); assert.match(fn3, /'totem'/);
+await db3.exec(`INSERT INTO public.tenant_modules (tenant_id, module_key, enabled) VALUES ('${O}', 'totem', false) ON CONFLICT DO NOTHING`);
+await db3.exec(`DELETE FROM public.tenant_modules WHERE tenant_id='${O}' AND module_key='totem'`);
+await db3.exec(DOWN);
+const chk3b = (await db3.query(`SELECT pg_get_constraintdef(oid) d FROM pg_constraint WHERE conname='tenant_modules_module_key_check'`)).rows[0].d;
+assert.match(chk3b, /'nota_fiscal'/); assert.doesNotMatch(chk3b, /'totem'/);
+const fn3b = (await db3.query(`SELECT pg_get_functiondef('public.set_tenant_module(uuid,text,boolean,jsonb)'::regprocedure) d`)).rows[0].d;
+assert.match(fn3b, /'nota_fiscal'/); assert.doesNotMatch(fn3b, /'totem'/);
+assert.equal((await db3.query(`SELECT count(*)::int n FROM public.tenant_modules WHERE module_key='nota_fiscal'`)).rows[0].n, 1);
+console.log('PASS convive com nota_fiscal (chave preservada na migração e no rollback)');
+
 console.log('ALL PASS store_tools');
