@@ -21,7 +21,7 @@ export type ModuleKey =
   | 'delivery' | 'pickup' | 'addons' | 'kds' | 'dine_in' | 'counter'
   | 'service_fee' | 'printing' | 'weight' | 'barcode' | 'substitution'
   | 'variants' | 'reserve_exchange' | 'scheduling' | 'quotes'
-  | 'street_vendor' | 'pos' | 'loyalty' | 'credit_tab' | 'store_presentation';
+  | 'street_vendor' | 'pos' | 'loyalty' | 'credit_tab' | 'store_presentation' | 'totem';
 
 /** Grupos da página Ferramentas. */
 export type ToolCategory = 'Vendas' | 'Salão' | 'Cozinha' | 'Marketing' | 'Operação';
@@ -57,6 +57,7 @@ export const MODULES: ModuleDefinition[] = [
   { key: 'delivery', label: 'Entrega', description: 'Receba pedidos para entregar no endereço do cliente.', changes: 'Exibe Entregadores e a opção de entrega no catálogo.', implemented: true, category: 'Vendas', icon: 'Bike', plan: null, addonPriceCents: null },
   { key: 'pickup', label: 'Retirada', description: 'Permita que clientes retirem pedidos no estabelecimento.', changes: 'Exibe a opção de retirada no catálogo.', implemented: true, category: 'Vendas', icon: 'Store', plan: null, addonPriceCents: null },
   { key: 'addons', label: 'Adicionais', description: 'Ofereça complementos e personalizações nos produtos.', changes: 'Adiciona escolhas de complementos ao cardápio.', implemented: true, category: 'Vendas', icon: 'PlusCircle', plan: null, addonPriceCents: null },
+  { key: 'totem', label: 'Totem', description: 'Autoatendimento no balcão: o cliente monta o pedido e paga sozinho.', changes: 'Exibe o Totem em Minhas ferramentas e libera o Design do Totem.', implemented: true, category: 'Vendas', icon: 'MonitorSmartphone', plan: null, addonPriceCents: null },
   { key: 'kds', label: 'Tela da Cozinha', description: 'Organize os pedidos em uma tela de preparo para a cozinha.', changes: 'Exibe Tela da Cozinha, alertas de pedido pronto e Tempo de Preparo no painel.', implemented: true, category: 'Cozinha', icon: 'ChefHat', plan: null, addonPriceCents: null },
   { key: 'dine_in', label: 'Mesa/Comanda', description: 'Atenda clientes em mesas ou comandas individuais.', changes: 'Adiciona atendimento e acompanhamento por mesa/comanda.', implemented: true, category: 'Salão', icon: 'Utensils', plan: null, addonPriceCents: null },
   { key: 'counter', label: 'Balcão', description: 'Registre pedidos feitos diretamente no balcão.', changes: 'Adiciona o fluxo de atendimento no balcão.', implemented: false, category: 'Vendas', icon: 'Store', plan: null, addonPriceCents: null },
@@ -117,9 +118,12 @@ export function canDisableModule(key: ModuleKey, tenantId: string): Promise<Disa
   return (MODULE_DISABLE_CHECKS[key] || (async () => ({ allowed: true })))(tenantId);
 }
 
-/** Telas do painel que dependem de um módulo. Telas fora daqui não dependem de módulo. */
+/**
+ * Telas do painel que dependem de um módulo (tenant_modules). Telas fora daqui não dependem de módulo.
+ * A Tela da Cozinha (est-kitchen) não está aqui: ela segue a ferramenta Cozinha (store_tools.kitchen),
+ * decidida em lib/tools/access.ts — a fonte única de acesso às ferramentas.
+ */
 export const TAB_MODULES: Readonly<Record<string, ModuleKey>> = {
-  'est-kitchen': 'kds',
   'est-drivers': 'delivery',
   'est-salon': 'dine_in',
   'est-mesas-qr': 'dine_in',

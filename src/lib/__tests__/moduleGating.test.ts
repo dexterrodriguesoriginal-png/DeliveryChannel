@@ -12,14 +12,14 @@ const barbearia = new Set(presetModuleKeys('SALAO_BARBEARIA'));
 
 describe('module gating of panel tabs', () => {
   it('maps module-dependent tabs', () => {
-    expect(tabRequiredModule('est-kitchen')).toBe('kds');
+    // A Cozinha segue lib/tools/access (store_tools.kitchen), não mais o módulo kds.
+    expect(tabRequiredModule('est-kitchen')).toBeUndefined();
     expect(tabRequiredModule('est-drivers')).toBe('delivery');
     expect(tabRequiredModule('est-salon')).toBe('dine_in');
     expect(tabRequiredModule('est-products')).toBeUndefined();
   });
 
   it.each([
-    ['est-kitchen', 'kds'],
     ['est-drivers', 'delivery'],
     ['est-salon', 'dine_in'],
   ] as const)('%s shows only when %s is on', (tab, key) => {
@@ -30,13 +30,12 @@ describe('module gating of panel tabs', () => {
   it('barbearia preset hides kitchen, drivers and salon but keeps core tabs', () => {
     expect(barbearia.has('kds')).toBe(false);
     expect(barbearia.has('delivery')).toBe(false);
-    for (const tab of ['est-kitchen', 'est-drivers', 'est-salon']) expect(isTabModuleEnabled(barbearia, tab)).toBe(false);
+    for (const tab of ['est-drivers', 'est-salon']) expect(isTabModuleEnabled(barbearia, tab)).toBe(false);
     for (const tab of ['est-orders', 'est-products', 'est-modules', 'est-settings']) expect(isTabModuleEnabled(barbearia, tab)).toBe(true);
   });
 
   it('legacy fallback does not include the kitchen', () => {
     expect(LEGACY_ENABLED_MODULES.has('kds')).toBe(false);
-    expect(isTabModuleEnabled(null, 'est-kitchen')).toBe(false);
     expect(isTabModuleEnabled(null, 'est-drivers')).toBe(true);
   });
 
