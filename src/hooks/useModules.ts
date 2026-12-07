@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { canDisableModule, DisableCheck, isModuleEnabled, ModuleKey } from '../lib/modules';
 import { tenantModuleRepository } from '../repositories/tenantModuleRepository';
+import { TOOLS_CHANGED_EVENT } from '../lib/tools/events';
 
 export function useModules() {
   const { activeTenant, activeRole } = useAuth();
@@ -10,16 +11,19 @@ export function useModules() {
   const [modules, setModules] = useState<ReadonlySet<ModuleKey> | null>(null);
   const requestRef = useRef(0);
 
-  const refresh = useCallback(async () => {
+  /** silent: recarrega sem esvaziar o estado (evita piscar o menu depois de ligar uma ferramenta). */
+  const refresh = useCallback(async (options?: { silent?: boolean }) => {
     const requestId = ++requestRef.current;
     if (!activeTenant?.id) {
       setAvailable(false);
       setModules(null);
       return;
     }
-    setAvailable(false);
-    setModules(null);
-    setLoading(true);
+    if (!options?.silent) {
+      setAvailable(false);
+      setModules(null);
+      setLoading(true);
+    }
     try {
       const snapshot = await tenantModuleRepository.getForTenant(activeTenant.id);
       // Ignora resposta de uma loja anterior (troca de loja rápida) para não sobrescrever o estado atual.
@@ -35,6 +39,13 @@ export function useModules() {
     void refresh().catch(error => {
       console.error('[useModules] Falha ao carregar os módulos do estabelecimento:', error);
     });
+  }, [refresh]);
+
+  // Qualquer tela que ligar/desligar uma ferramenta avisa as demais (menu, Dashboard, rotas).
+  useEffect(() => {
+    const onChange = () => { void refresh({ silent: true }).catch(() => {}); };
+    window.addEventListener(TOOLS_CHANGED_EVENT, onChange);
+    return () => window.removeEventListener(TOOLS_CHANGED_EVENT, onChange);
   }, [refresh]);
 
   const enabled = useCallback((key: ModuleKey) => isModuleEnabled(modules, key), [modules]);

@@ -27,7 +27,7 @@ describe('acentos oficiais independentes da Cor Principal legada', () => {
     for (const file of ['CeoDashboard', 'CeoTenantsPage']) {
       expect(read('pages/ceo/' + file + '.tsx')).toContain('backgroundColor: DEFAULT_PALETTE.primary');
     }
-    expect(read('pages/establishment/ModulesPage.tsx')).toMatch(/data-testid="presentation-enable"[^\n]*text-emerald-700/);
+    expect(read('pages/establishment/ModulesPage.tsx')).toMatch(/data-testid="tool-enable-label"[^\n]*text-emerald-700/);
     expect(read('components/client/dinein/TableAccessPanels.tsx').match(/const accentStyle = \{ backgroundColor: DEFAULT_PALETTE\.primary \}/g)).toHaveLength(2);
   });
   it('usa verde oficial apenas como default dos cartões de marketing', () => {

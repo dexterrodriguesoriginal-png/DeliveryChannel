@@ -49,7 +49,7 @@ import { dispatchErrorMessage, noApprovedDriverMessage, NO_APPROVED_DRIVER_TITLE
 import { canAccessEstTab } from '../../lib/navPermissions';
 import { playNewOrderSound, playReadySound } from '../../utils/audio';
 import { newReadyIds } from '../../lib/kitchen/kitchenBoard';
-import { useModules } from '../../hooks/useModules';
+import { useToolAccess } from '../../hooks/useToolAccess';
 import { KitchenReadyAlert } from '../../components/kitchen/KitchenReadyAlert';
 import { useNewOrderAlarm } from '../../lib/orders/newOrderAlarm';
 import { arrivalRepository } from '../../repositories/arrivalRepository';
@@ -113,9 +113,10 @@ const EstablishmentDashboardContent: React.FC<EstablishmentDashboardProps> = ({ 
   const [salesPeriod, setSalesPeriod] = useState<'today' | '7d' | '30d'>('7d');
 
   const canListDrivers = canAssignDrivers(activeRole);
-  const { isModuleEnabled } = useModules();
-  const kitchenOn = isModuleEnabled('kds');
-  const deliveryOn = isModuleEnabled('delivery');
+  // Mesma decisão do menu e das rotas (lib/tools/access): Cozinha segue a ferramenta Cozinha (KDS).
+  const { decide } = useToolAccess();
+  const kitchenOn = decide('kds').usable;
+  const deliveryOn = decide('delivery').usable;
 
   // Busca dados reais para o tenant ativo
   const fetchRealData = useCallback(async (silent = false) => {

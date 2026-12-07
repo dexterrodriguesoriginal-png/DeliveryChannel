@@ -3,6 +3,7 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { canAccessEstTab } from '../../../lib/navPermissions';
 import { isTabModuleEnabled, ModuleKey } from '../../../lib/modules';
+import { canUseTab } from '../../../lib/tools/access';
 
 vi.mock('../../../lib/supabase', () => ({
   supabase: {
@@ -18,12 +19,15 @@ vi.mock('../../../lib/supabase', () => ({
 }));
 
 describe('Sidebar — isolamento de módulos e matriz de permissões', () => {
-  it('oculta aba Tela da Cozinha (est-kitchen) quando módulo kds estiver desativado', () => {
-    const modulesSemCozinha = new Set<ModuleKey>(['delivery', 'pickup', 'pos']);
-    expect(isTabModuleEnabled(modulesSemCozinha, 'est-kitchen')).toBe(false);
-
-    const modulesComCozinha = new Set<ModuleKey>(['delivery', 'pickup', 'pos', 'kds']);
-    expect(isTabModuleEnabled(modulesComCozinha, 'est-kitchen')).toBe(true);
+  it('oculta aba Tela da Cozinha (est-kitchen) quando a ferramenta Cozinha estiver desligada (fonte única)', () => {
+    const ctx = (kitchen: boolean, kdsModule: boolean) => ({
+      role: 'OWNER' as const, permissions: [], storeTools: { waiter: false, kitchen },
+      modules: new Set<ModuleKey>(kdsModule ? ['delivery', 'pickup', 'pos', 'kds'] : ['delivery', 'pickup', 'pos']),
+      entitlements: null,
+    });
+    // O módulo kds sozinho não liga mais a Cozinha: a decisão vem de lib/tools/access.
+    expect(canUseTab('est-kitchen', ctx(false, true))).toBe(false);
+    expect(canUseTab('est-kitchen', ctx(true, false))).toBe(true);
   });
 
   it('oculta aba Frota & Entregadores (est-drivers) quando módulo delivery estiver desativado', () => {

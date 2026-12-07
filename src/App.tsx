@@ -57,8 +57,9 @@ import { SalonPage } from './pages/establishment/SalonPage';
 import { MesasQrPage } from './pages/establishment/MesasQrPage';
 import { PanelBillRequestedAlert } from './components/establishment/dashboard/OpenDiningTabsWarning';
 import { readMesaParam } from './lib/salon/tableQr';
-import { useModules } from './hooks/useModules';
-import { tabRequiredModule } from './lib/modules';
+import { useToolAccess } from './hooks/useToolAccess';
+import { tabTool } from './lib/tools/access';
+import { getTool } from './lib/tools/catalog';
 import { ModuleDisabledScreen } from './components/establishment/ModuleDisabledScreen';
 
 // Mobile / Apps
@@ -95,7 +96,7 @@ function AppContent() {
     currentUser, 
     activeRole, 
     activeTenant, 
-    storePermissions, storeTools, storeAccessLoading, storeAccessError, refreshStoreAccess,
+    storePermissions, storeAccessLoading, storeAccessError, refreshStoreAccess,
     isLoadingAuth, 
     isMembershipLoading,
     membershipStatus,
@@ -123,7 +124,9 @@ function AppContent() {
     switchTenant,
     enterPreviewWithoutLogin,
   } = useAuth();
-  const { available: modulesAvailable, loading: modulesLoading, isModuleEnabled } = useModules();
+  const toolAccess = useToolAccess();
+  const { modulesAvailable, modulesLoading } = toolAccess;
+  const { isModuleEnabled } = toolAccess.modulesState;
   const waiterTarget = waiterPanelTarget(activeRole, activeTenant?.slug, window.location);
 
   const [activeTab, setActiveTabState] = useState<string>(() => {
@@ -149,6 +152,14 @@ function AppContent() {
     setActiveTabState(page);
     setActiveSubTab('');
     savePanelRoute(page);
+  };
+
+  /** Abre uma tela já numa subaba (atalhos de Minhas ferramentas: PDV, Totem). */
+  const openPanelRoute = (page: string, tab?: string) => {
+    if (page !== activeTab && !confirmPendingDesignNavigation()) return;
+    setActiveTabState(page);
+    setActiveSubTab(tab || '');
+    savePanelRoute(page, tab);
   };
 
   const setPanelSubTab = (tab: string) => {
@@ -634,11 +645,21 @@ function AppContent() {
       if (fallback === 'est-orders') return <OrdersPage activeTab={activeSubTab} onTabChange={setPanelSubTab} />;
       return <EstablishmentDashboard onNavigate={setActiveTab} />;
     }
-    const requiredModule = (page === 'est-kitchen' ? undefined : tabRequiredModule(page)) || (
-      (page === 'est-marketing' || page === 'est-qrcodes') && activeSubTab === 'pickup-qr'
-        ? 'pickup'
-        : undefined
-    );
+    // Telas de ferramenta (Cozinha, Frota, Salão, Mesas): decisão única em lib/tools/access.
+    const requiredTool = tabTool(page);
+    const toolStateReady = !!requiredTool && (getTool(requiredTool).activation.kind === 'storeTool' || !modulesLoading);
+    if (!isCeoRole && requiredTool && toolStateReady && !toolAccess.decide(requiredTool).usable) {
+      return (
+        <ModuleDisabledScreen
+          label={getTool(requiredTool).label}
+          canManageModules={modulesAvailable && (activeRole === 'OWNER' || activeRole === 'MANAGER')}
+          onOpenModules={() => setActiveTab('est-modules')}
+        />
+      );
+    }
+    const requiredModule = (page === 'est-marketing' || page === 'est-qrcodes') && activeSubTab === 'pickup-qr'
+      ? 'pickup' as const
+      : undefined;
     if (!isCeoRole && requiredModule && !modulesLoading && !isModuleEnabled(requiredModule)) {
       return (
         <ModuleDisabledScreen
@@ -722,7 +743,7 @@ function AppContent() {
           />
         );
       case 'est-theme':
-        return <ThemePage />;
+        return <ThemePage initialTab={activeSubTab === 'totem' ? 'totem' : undefined} />;
       case 'est-drivers':
         return <DriversPage onNavigate={setActiveTab} />;
       case 'est-inventory':
@@ -736,9 +757,8 @@ function AppContent() {
       case 'est-settings':
         return <SettingsPage />;
       case 'est-modules':
-        return <ModulesPage onNavigate={setActiveTab} />;
+        return <ModulesPage onNavigate={setActiveTab} onNavigateRoute={openPanelRoute} />;
       case 'est-kitchen':
-        if (!storeTools.kitchen) return <div className="p-6">A ferramenta Cozinha está desligada. Fale com o dono da loja.</div>;
         return <KitchenPage key={activeTenant?.id || 'device'} />;
 
       default: {
@@ -808,7 +828,9 @@ function AppContent() {
       <div className="flex-1 min-h-0 flex w-full max-w-none overflow-hidden">
         <Sidebar
           currentTab={activeTab}
+          currentSub={activeSubTab}
           onSelectTab={setActiveTab}
+          onSelectRoute={openPanelRoute}
           isOpenMobile={mobileSidebarOpen}
           onCloseMobile={() => setMobileSidebarOpen(false)}
         />

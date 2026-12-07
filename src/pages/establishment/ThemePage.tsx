@@ -1,4 +1,4 @@
-import React, { useId, useState } from 'react';
+import React, { useEffect, useId, useState } from 'react';
 import { MonitorPlay, Smartphone, UtensilsCrossed } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { canManageMenuTheme } from '../../repositories/menuThemeRepository';
@@ -10,13 +10,18 @@ import './theme/menu/menuThemeEditor.css';
 
 type DesignTab = 'app' | 'menu' | 'totem';
 
-function DesignWorkspace({ tenant }: { tenant: Tenant }) {
+function DesignWorkspace({ tenant, initialTab }: { tenant: Tenant; initialTab?: 'totem' }) {
   const { securityContext } = useAuth();
-  const [tab, setTab] = useState<DesignTab>('app');
-  const [openedMenu, setOpenedMenu] = useState(false);
-  const [openedTotem, setOpenedTotem] = useState(false);
-  const id = useId();
   const canEditMenu = canManageMenuTheme(securityContext, tenant.id);
+  const startOnTotem = initialTab === 'totem' && canEditMenu;
+  const [tab, setTab] = useState<DesignTab>(startOnTotem ? 'totem' : 'app');
+  const [openedMenu, setOpenedMenu] = useState(false);
+  const [openedTotem, setOpenedTotem] = useState(startOnTotem);
+  const id = useId();
+  // Atalho "Totem" de Minhas ferramentas com a página já aberta.
+  useEffect(() => {
+    if (initialTab === 'totem' && canEditMenu) { setTab('totem'); setOpenedTotem(true); }
+  }, [initialTab, canEditMenu]);
 
   const tabs: DesignTab[] = [
     'app',
@@ -81,9 +86,9 @@ function DesignWorkspace({ tenant }: { tenant: Tenant }) {
   );
 }
 
-export const ThemePage: React.FC = () => {
+export const ThemePage: React.FC<{ initialTab?: 'totem' }> = ({ initialTab }) => {
   const { activeTenant, securityContext } = useAuth();
   return activeTenant
-    ? <DesignWorkspace key={`${activeTenant.id}:${securityContext.userId}:${securityContext.userRole}`} tenant={activeTenant} />
+    ? <DesignWorkspace key={`${activeTenant.id}:${securityContext.userId}:${securityContext.userRole}`} tenant={activeTenant} initialTab={initialTab} />
     : null;
 };

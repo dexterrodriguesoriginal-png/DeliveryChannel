@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { 
-  ChefHat,
   LayoutDashboard, 
   ShoppingBag, 
   Package, 
@@ -10,7 +9,6 @@ import {
   Users, 
   QrCode, 
   Palette, 
-  Bike, 
   Boxes, 
   DollarSign, 
   TrendingUp, 
@@ -24,21 +22,27 @@ import {
   ExternalLink,
   ChevronLeft,
   ChevronRight,
-  SlidersHorizontal,
   Utensils,
   Gauge,
 } from 'lucide-react';
 import { cn } from '../../utils/cn';
 import { getPublicStorePath, isValidStoreSlug } from '../../utils/publicStoreUrl';
-import { canAccessEstTab } from '../../lib/navPermissions';
-import { useModules } from '../../hooks/useModules';
-import { isTabModuleEnabled } from '../../lib/modules';
+import { useToolAccess } from '../../hooks/useToolAccess';
+import {
+  canOpenToolStore, canReorderTools, mergeToolNavOrder, orderToolNavItems, TOOL_NAV_TABS, visibleToolNavItems, type ToolNavItem,
+} from '../../lib/tools/access';
 import { businessUsesStock } from '../../lib/stock';
 import { supabase } from '../../lib/supabase';
+import { useToast } from '../../context/ToastContext';
+import { MyToolsSection } from './MyToolsSection';
 
 export interface SidebarProps {
   currentTab: string;
+  /** Subaba atual (ex.: ?tab=pdv), para destacar o atalho certo de Minhas ferramentas. */
+  currentSub?: string;
   onSelectTab: (tab: string) => void;
+  /** Abre uma tela com subaba (ex.: PDV em Pedidos, Totem no Design do App). */
+  onSelectRoute?: (tab: string, sub?: string) => void;
   isOpenMobile?: boolean;
   onCloseMobile?: () => void;
 }
@@ -54,12 +58,17 @@ interface NavGroup {
 
 export const Sidebar: React.FC<SidebarProps> = ({
   currentTab,
+  currentSub,
   onSelectTab,
+  onSelectRoute,
   isOpenMobile,
   onCloseMobile = () => {},
 }) => {
-  const { activeRole, activeTenant, storePermissions, storeTools } = useAuth();
-  const { available: modulesAvailable, modules: enabledModuleSet, isModuleEnabled } = useModules();
+  const { activeRole, activeTenant, storePermissions } = useAuth();
+  const toolAccess = useToolAccess();
+  const { modulesAvailable, ctx: toolCtx, canUseTab, order: savedToolOrder, saveOrder } = toolAccess;
+  const isModuleEnabled = toolAccess.modulesState.isModuleEnabled;
+  const { showToast } = useToast();
   const [hasDiningTables, setHasDiningTables] = useState(false);
 
   useEffect(() => {
@@ -118,12 +127,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
       groupTitle: 'VENDAS',
       items: [
         { id: 'est-orders', label: 'Pedidos', icon: <ShoppingBag className="w-4 h-4 shrink-0" /> },
-        ...(modulesAvailable && isModuleEnabled('dine_in') && (hasDiningTables || activeRole === 'WAITER')
-          ? [{ id: 'est-salon', label: 'Salão', icon: <Utensils className="w-4 h-4 shrink-0" /> }]
-          : []),
-        ...(modulesAvailable && isModuleEnabled('dine_in') && (activeRole === 'OWNER' || activeRole === 'MANAGER')
-          ? [{ id: 'est-mesas-qr', label: 'Mesas e QR Code', icon: <QrCode className="w-4 h-4 shrink-0" /> }]
-          : []),
         { id: 'est-products', label: 'Cardápio / Produtos', icon: <Package className="w-4 h-4 shrink-0" /> },
         { id: 'est-quality', label: 'Qualidade do Cardápio', icon: <Gauge className="w-4 h-4 shrink-0" /> },
         { id: 'est-categories', label: 'Categorias', icon: <Layers className="w-4 h-4 shrink-0" /> },
@@ -141,7 +144,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
     {
       groupTitle: 'OPERAÇÃO',
       items: [
-        { id: 'est-drivers', label: 'Frota & Entregadores', icon: <Bike className="w-4 h-4 shrink-0" /> },
         ...(businessUsesStock(activeTenant?.businessType)
           ? [{ id: 'est-inventory', label: 'Estoque', icon: <Boxes className="w-4 h-4 shrink-0" /> }]
           : []),
@@ -158,13 +160,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     {
       groupTitle: 'GESTÃO',
       items: [
-        ...(modulesAvailable && (activeRole === 'OWNER' || activeRole === 'MANAGER')
-          ? [{ id: 'est-modules', label: 'Ferramentas', icon: <SlidersHorizontal className="w-4 h-4 shrink-0" /> }]
-          : []),
         { id: 'est-team', label: 'Equipe & Permissões', icon: <UserPlus className="w-4 h-4 shrink-0" /> },
-        ...(storeTools?.kitchen
-          ? [{ id: 'est-kitchen', label: 'Tela da Cozinha', icon: <ChefHat className="w-4 h-4 shrink-0" /> }]
-          : []),
         { id: 'est-settings', label: 'Configurações da Loja', icon: <Settings className="w-4 h-4 shrink-0" /> },
       ],
     },
@@ -196,17 +192,49 @@ export const Sidebar: React.FC<SidebarProps> = ({
     },
   ];
 
-  const groups = (activeRole === 'CEO' || activeRole === 'SUPER_ADMIN')
+  const isCeo = activeRole === 'CEO' || activeRole === 'SUPER_ADMIN';
+  // Uma só decisão (lib/tools/access) para tudo: telas de gestão e Minhas ferramentas.
+  const groups = isCeo
     ? ceoGroups
     : establishmentGroups
         .map(g => ({
           ...g,
-          items: g.items.filter(it =>
-            canAccessEstTab(activeRole, it.id, storePermissions) &&
-            (it.id === 'est-kitchen' ? storeTools?.kitchen === true : isTabModuleEnabled(enabledModuleSet, it.id))
-          ),
+          items: g.items.filter(it => !TOOL_NAV_TABS.has(it.id) && canUseTab(it.id)),
         }))
         .filter(g => g.items.length > 0);
+
+  // Minhas ferramentas: ferramentas ligadas com tela própria, na ordem salva da loja.
+  const myTools: ToolNavItem[] = isCeo || !activeTenant || !modulesAvailable
+    ? []
+    : orderToolNavItems(visibleToolNavItems(toolCtx, { hasDiningTables }), savedToolOrder);
+  const showToolStore = !isCeo && !!activeTenant && modulesAvailable && canOpenToolStore(activeRole);
+  const openToolItem = (item: ToolNavItem) => {
+    if (item.target.kind === 'path') { window.location.assign(item.target.path); return; }
+    if (item.target.sub && onSelectRoute) onSelectRoute(item.target.tab, item.target.sub);
+    else onSelectTab(item.target.tab);
+    onCloseMobile();
+  };
+  const reorderTools = async (ids: string[]) => {
+    try {
+      await saveOrder(mergeToolNavOrder(ids, savedToolOrder));
+    } catch (error) {
+      showToast({ type: 'error', title: 'Não foi possível salvar a ordem', message: 'Voltamos para a ordem anterior. Tente de novo.' });
+      throw error;
+    }
+  };
+  const myToolsSection = (
+    <MyToolsSection
+      items={myTools}
+      currentTab={currentTab}
+      currentSub={currentSub}
+      collapsed={isCollapsed && !isOpenMobile}
+      canReorder={canReorderTools(activeRole)}
+      showStore={showToolStore}
+      onOpen={openToolItem}
+      onOpenStore={() => { onSelectTab('est-modules'); onCloseMobile(); }}
+      onReorder={reorderTools}
+    />
+  );
 
   return (
     <>
@@ -265,8 +293,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
           {/* Navigation Groups */}
           <div className="flex-1 min-h-0 overflow-y-auto px-2 py-2 space-y-3 scrollbar-thin">
+            {/* Sem Dashboard (ex.: caixa, cozinha), Minhas ferramentas abre o menu. */}
+            {!isCeo && !groups.some(group => group.groupTitle === 'VISÃO GERAL') && myToolsSection}
             {groups.map((group, gIdx) => (
-              <div key={gIdx} className="space-y-0.5">
+              <React.Fragment key={gIdx}>
+              <div className="space-y-0.5">
                 {/* Título do Grupo */}
                 {!isCollapsed && (
                   <div className="px-2 pb-0.5 text-[9.5px] font-bold text-gray-400 uppercase tracking-wider select-none">
@@ -320,6 +351,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   })}
                 </div>
               </div>
+              {!isCeo && group.groupTitle === 'VISÃO GERAL' && myToolsSection}
+              </React.Fragment>
             ))}
           </div>
 

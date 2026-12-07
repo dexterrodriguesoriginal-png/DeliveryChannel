@@ -263,6 +263,15 @@ const OrdersPageContent: React.FC<OrdersPageProps> = ({ activeTab: requestedTab,
   // Impressão Térmica 80mm & Frente de Caixa PDV
   const [orderToPrint, setOrderToPrint] = useState<Order | null>(null);
   const [isPDVOpen, setIsPDVOpen] = useState(false);
+  // Atalho "PDV / Caixa" de Minhas ferramentas: /#/painel/est-orders?tab=pdv abre o caixa direto.
+  const pdvShortcut = requestedTab === 'pdv';
+  useEffect(() => {
+    if (pdvShortcut && isModuleEnabled('pos') && isN1N6Backend()) setIsPDVOpen(true);
+  }, [pdvShortcut, isModuleEnabled]);
+  const closePDV = () => {
+    setIsPDVOpen(false);
+    if (pdvShortcut) onTabChange?.('ALL');
+  };
   const [storeProducts, setStoreProducts] = useState<Product[]>([]);
 
   // Referência para contagem anterior de novos pedidos (alarme sonoro)
@@ -636,7 +645,7 @@ const OrdersPageContent: React.FC<OrdersPageProps> = ({ activeTab: requestedTab,
         title: 'Venda Balcão Registrada',
         message: 'Pedido de caixa concluído e estoque baixado com sucesso.',
       });
-      setIsPDVOpen(false);
+      closePDV();
       await fetchOrders(true);
     } catch (err: any) {
       const msg = rpcErrorMessage(err) || err.message || 'Falha ao registrar venda de balcão.';
@@ -1675,7 +1684,7 @@ const OrdersPageContent: React.FC<OrdersPageProps> = ({ activeTab: requestedTab,
           slug={activeTenant?.slug}
           products={storeProducts}
           addonsEnabled={isModuleEnabled('addons')}
-          onClose={() => setIsPDVOpen(false)}
+          onClose={closePDV}
           onSubmit={handlePDVSubmit}
         />
       )}
