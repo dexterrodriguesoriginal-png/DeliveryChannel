@@ -3,3 +3,7 @@
 [functions.waiter-admin]
 verify_jwt = false
 
+
+# fiscal-nfce: mesmo modelo do waiter-admin (Auth.getUser + papel na loja antes do service_role).
+[functions.fiscal-nfce]
+verify_jwt = false
