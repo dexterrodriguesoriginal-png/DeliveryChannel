@@ -29,11 +29,12 @@ const PANEL_PAGES = new Set([
   'est-settings',
   'est-modules',
   'est-kitchen',
+  'est-nota-fiscal',
 ]);
 
 /** Endereços "bonitos" do painel. A página interna segue se chamando est-modules; o nome visível é Ferramentas. */
-const PAGE_ALIASES: Readonly<Record<string, string>> = { ferramentas: 'est-modules', modulos: 'est-modules' };
-const PAGE_SLUGS: Readonly<Record<string, string>> = { 'est-modules': 'ferramentas' };
+const PAGE_ALIASES: Readonly<Record<string, string>> = { ferramentas: 'est-modules', modulos: 'est-modules', 'nota-fiscal': 'est-nota-fiscal' };
+const PAGE_SLUGS: Readonly<Record<string, string>> = { 'est-modules': 'ferramentas', 'est-nota-fiscal': 'nota-fiscal' };
 
 export interface PanelRoute {
   page: string;

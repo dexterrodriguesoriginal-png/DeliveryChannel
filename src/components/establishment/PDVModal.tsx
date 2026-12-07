@@ -12,6 +12,12 @@ import { rpcErrorMessage } from '../../lib/rpcErrors';
 import { InstalarTotemButton } from './InstalarTotemButton';
 import { TotemPendingPayments } from './TotemPendingPayments';
 import './instalarTotemButton.css';
+import { fiscalRepository, type FiscalPosState } from '../../lib/fiscal/fiscalRepository';
+import { PosFiscalStep, type PosFiscalSale } from './fiscal/PosFiscalStep';
+import { formatCpf, isValidCpf, onlyDigits } from '../../../supabase/functions/_shared/fiscal/validation';
+
+/** O que o pai devolve depois de registrar a venda (o pedido criado). */
+export interface PosSaleResult { id: string; totalAmount: number; paymentStatus?: string | null; paymentMethod?: string | null }
 
 interface PDVModalProps {
   isOpen: boolean;
@@ -30,7 +36,9 @@ interface PDVModalProps {
     notes?: string;
     couponCode?: string;
     idempotencyKey: string;
-  }) => Promise<void>;
+  }) => Promise<void | PosSaleResult>;
+  /** Confirma um Pix pendente (para liberar a nota fiscal). Sem isso, a etapa só orienta. */
+  onConfirmPix?: (orderId: string) => Promise<void>;
   initialCustomerName?: string;
   initialCustomerPhone?: string;
 }
@@ -43,6 +51,7 @@ export const PDVModal: React.FC<PDVModalProps> = ({
   addonsEnabled,
   onClose,
   onSubmit,
+  onConfirmPix,
   initialCustomerName,
   initialCustomerPhone,
 }) => {
@@ -66,6 +75,23 @@ export const PDVModal: React.FC<PDVModalProps> = ({
   const [cashChange, setCashChange] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  // Nota fiscal: só aparece com a ferramenta ligada no caixa (get_fiscal_pos_state). Sem backend fiscal, o PDV segue igual.
+  const [fiscalPos, setFiscalPos] = useState<FiscalPosState | null>(null);
+  const [cpf, setCpf] = useState('');
+  const [showCpf, setShowCpf] = useState(false);
+  const [completedSale, setCompletedSale] = useState<{ sale: PosFiscalSale; cpf: string | null } | null>(null);
+
+  useEffect(() => {
+    if (!isOpen || !tenantId) { setFiscalPos(null); return; }
+    let alive = true;
+    void fiscalRepository.posState(tenantId).then(state => {
+      if (!alive) return;
+      setFiscalPos(state?.live ? state : null);
+      // Notas que ficaram na fila (Sefaz/Focus fora do ar): aproveita a abertura do caixa para reenviar.
+      if (state?.live && state.queued > 0) void fiscalRepository.retryQueue(tenantId);
+    });
+    return () => { alive = false; };
+  }, [isOpen, tenantId]);
 
   useEffect(() => {
     if (isOpen) {
@@ -178,8 +204,12 @@ export const PDVModal: React.FC<PDVModalProps> = ({
     }
   };
 
+  const cpfDigits = onlyDigits(cpf);
+  const cpfInvalid = cpfDigits.length > 0 && !isValidCpf(cpfDigits);
+
   const handleFinishSale = async () => {
     if (cart.length === 0 || isSubmitting) return;
+    if (fiscalPos && cpfInvalid) { setSubmitError('CPF inválido. Confira os números ou deixe em branco.'); return; }
 
     setIsSubmitting(true);
     try {
@@ -187,7 +217,7 @@ export const PDVModal: React.FC<PDVModalProps> = ({
         ? `Venda Balcão | Troco para: R$ ${cashChange}`
         : 'Venda direta realizada pela frente de caixa (PDV).';
 
-      await onSubmit({
+      const result = await onSubmit({
         customerName: customerName.trim(),
         customerPhone: customerPhone.trim(),
         paymentMethod,
@@ -207,6 +237,12 @@ export const PDVModal: React.FC<PDVModalProps> = ({
       setCouponMsg(null);
       setSubmitError(null);
       saleKey.current = newIdempotencyKey();
+      if (fiscalPos && result && typeof result === 'object' && result.id) {
+        setCompletedSale({ sale: { id: result.id, totalAmount: Number(result.totalAmount) || totalAmount, paymentStatus: result.paymentStatus, paymentMethod: result.paymentMethod }, cpf: cpfDigits || null });
+        setCpf(''); setShowCpf(false);
+        return;
+      }
+      setCpf(''); setShowCpf(false);
       onClose();
     } catch (err: any) {
       const msg = rpcErrorMessage(err) || err?.message || 'Falha ao registrar venda de balcão.';
@@ -218,7 +254,11 @@ export const PDVModal: React.FC<PDVModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 animate-in fade-in duration-150">
-      <div className="bg-white border border-gray-200 rounded-3xl w-full max-w-[95vw] 2xl:max-w-[1600px] h-[95vh] sm:h-[90vh] flex flex-col overflow-hidden shadow-2xl text-gray-900 font-sans">
+      <div className="relative bg-white border border-gray-200 rounded-3xl w-full max-w-[95vw] 2xl:max-w-[1600px] h-[95vh] sm:h-[90vh] flex flex-col overflow-hidden shadow-2xl text-gray-900 font-sans">
+        {completedSale && fiscalPos && (
+          <PosFiscalStep tenantId={tenantId} sale={completedSale.sale} pos={fiscalPos} cpf={completedSale.cpf} onConfirmPix={onConfirmPix}
+            onNewSale={() => setCompletedSale(null)} onClose={() => { setCompletedSale(null); onClose(); }} />
+        )}
         {/* Header do PDV */}
         <div className="p-4 border-b border-gray-200 flex justify-between items-center bg-gray-50">
           <div className="flex items-center gap-2.5">
@@ -383,6 +423,24 @@ export const PDVModal: React.FC<PDVModalProps> = ({
                     className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs text-gray-900 placeholder-gray-400 focus:outline-none focus:border-emerald-500"
                   />
                 </div>
+                {fiscalPos && (fiscalPos.ask_cpf === 'always' || showCpf) && (
+                  <div>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      aria-label="CPF na nota"
+                      aria-invalid={cpfInvalid}
+                      placeholder="CPF na nota? (opcional)"
+                      value={formatCpf(cpf)}
+                      onChange={(e) => { setCpf(onlyDigits(e.target.value).slice(0, 11)); setSubmitError(null); }}
+                      className={`w-full bg-gray-50 border rounded-xl px-3 py-2 text-xs text-gray-900 placeholder-gray-400 focus:outline-none focus:border-emerald-500 ${cpfInvalid && cpfDigits.length === 11 ? 'border-rose-300' : 'border-gray-200'}`}
+                    />
+                    {cpfInvalid && cpfDigits.length === 11 && <p className="text-[10px] text-rose-600 mt-1">CPF inválido.</p>}
+                  </div>
+                )}
+                {fiscalPos && fiscalPos.ask_cpf === 'on_request' && !showCpf && (
+                  <button type="button" onClick={() => setShowCpf(true)} className="text-[11px] font-bold text-emerald-700 hover:underline cursor-pointer">+ CPF na nota</button>
+                )}
               </div>
 
               {/* Forma de Pagamento */}
@@ -474,6 +532,11 @@ export const PDVModal: React.FC<PDVModalProps> = ({
               >
                 {isSubmitting ? 'Registrando...' : 'Finalizar Venda no Caixa'}
               </button>
+              {fiscalPos && (
+                <p className="text-[10px] text-gray-500 text-center -mt-1">
+                  {fiscalPos.auto_emit ? 'A nota fiscal sai depois da venda paga' : 'Você poderá emitir a nota depois da venda'}{fiscalPos.environment === 'homologacao' ? ' (modo teste)' : ''}.
+                </p>
+              )}
             </div>
           </div>
         </div>

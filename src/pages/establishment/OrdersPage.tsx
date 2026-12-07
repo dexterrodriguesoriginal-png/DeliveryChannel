@@ -622,7 +622,7 @@ const OrdersPageContent: React.FC<OrdersPageProps> = ({ activeTab: requestedTab,
     if (!activeTenant?.id) return;
     try {
       // F4: process_pos_sale_atomic aceita só OWNER/MANAGER/CASHIER; preço e cupom no servidor.
-      await orderRepository.createPosSale(securityContext, activeTenant.id, {
+      const order = await orderRepository.createPosSale(securityContext, activeTenant.id, {
         customerName: data.customerName || undefined,
         customerPhone: data.customerPhone || undefined,
         items: data.items,
@@ -636,8 +636,9 @@ const OrdersPageContent: React.FC<OrdersPageProps> = ({ activeTab: requestedTab,
         title: 'Venda Balcão Registrada',
         message: 'Pedido de caixa concluído e estoque baixado com sucesso.',
       });
-      setIsPDVOpen(false);
-      await fetchOrders(true);
+      // O PDV fecha sozinho ou mostra a etapa da nota fiscal; por isso não fechamos aqui.
+      void fetchOrders(true);
+      return order ? { id: order.id, totalAmount: order.totalAmount, paymentStatus: order.paymentStatus, paymentMethod: order.paymentMethod } : undefined;
     } catch (err: any) {
       const msg = rpcErrorMessage(err) || err.message || 'Falha ao registrar venda de balcão.';
       showToast({
@@ -1677,6 +1678,11 @@ const OrdersPageContent: React.FC<OrdersPageProps> = ({ activeTab: requestedTab,
           addonsEnabled={isModuleEnabled('addons')}
           onClose={() => setIsPDVOpen(false)}
           onSubmit={handlePDVSubmit}
+          onConfirmPix={async orderId => {
+            if (!activeTenant?.id) return;
+            await orderRepository.updatePaymentStatus(securityContext, activeTenant.id, orderId, 'PAID', 'Pix confirmado no caixa');
+            void fetchOrders(true);
+          }}
         />
       )}
     </div>

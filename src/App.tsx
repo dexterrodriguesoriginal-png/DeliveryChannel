@@ -53,6 +53,7 @@ import { ReportsPage } from './pages/establishment/ReportsPage';
 import { TeamPage } from './pages/establishment/TeamPage';
 import { SettingsPage } from './pages/establishment/SettingsPage';
 import { ModulesPage } from './pages/establishment/ModulesPage';
+import { NotaFiscalPage } from './pages/establishment/NotaFiscalPage';
 import { SalonPage } from './pages/establishment/SalonPage';
 import { MesasQrPage } from './pages/establishment/MesasQrPage';
 import { PanelBillRequestedAlert } from './components/establishment/dashboard/OpenDiningTabsWarning';
@@ -737,6 +738,8 @@ function AppContent() {
         return <SettingsPage />;
       case 'est-modules':
         return <ModulesPage onNavigate={setActiveTab} />;
+      case 'est-nota-fiscal':
+        return <NotaFiscalPage key={activeTenant?.id} />;
       case 'est-kitchen':
         if (!storeTools.kitchen) return <div className="p-6">A ferramenta Cozinha está desligada. Fale com o dono da loja.</div>;
         return <KitchenPage key={activeTenant?.id || 'device'} />;

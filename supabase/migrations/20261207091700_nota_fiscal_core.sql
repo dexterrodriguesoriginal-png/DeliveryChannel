@@ -169,7 +169,7 @@ BEGIN
  IF v_bad IS NOT NULL THEN RAISE EXCEPTION 'FISCAL_INVALID_FIELD: %', v_bad; END IF;
  INSERT INTO public.tenant_fiscal_settings(tenant_id) VALUES (p_tenant) ON CONFLICT (tenant_id) DO NOTHING;
  SELECT * INTO v_row FROM public.tenant_fiscal_settings WHERE tenant_id = p_tenant FOR UPDATE;
- IF p_patch ? 'needs_invoice' AND v_row.legal_notice_accepted_at IS NULL AND COALESCE((p_patch->>'accept_legal_notice')::boolean, false) IS NOT TRUE THEN
+ IF p_patch->>'needs_invoice' = 'yes' AND v_row.legal_notice_accepted_at IS NULL AND COALESCE((p_patch->>'accept_legal_notice')::boolean, false) IS NOT TRUE THEN
   RAISE EXCEPTION 'FISCAL_LEGAL_NOTICE_REQUIRED: Leia e confirme o aviso antes de continuar.';
  END IF;
  IF (p_patch->>'live_enabled')::boolean IS TRUE AND v_row.test_invoice_ok_at IS NULL THEN

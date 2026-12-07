@@ -376,7 +376,7 @@ export const CustomersPage: React.FC = () => {
   }) => {
     if (!activeTenant?.id) return;
     try {
-      await orderRepository.createPosSale(securityContext, activeTenant.id, {
+      const order = await orderRepository.createPosSale(securityContext, activeTenant.id, {
         customerName: data.customerName || undefined,
         customerPhone: data.customerPhone || undefined,
         items: data.items,
@@ -390,11 +390,12 @@ export const CustomersPage: React.FC = () => {
         title: 'Venda Balcão Registrada',
         message: 'Pedido de caixa concluído com sucesso.',
       });
-      setIsPDVOpen(false);
+      // O PDV fecha sozinho (onClose) ou mostra a etapa da nota fiscal.
       if (selectedCustomer?.id) {
         void openCustomer(selectedCustomer, drawerTab);
       }
       void loadCustomers();
+      return order ? { id: order.id, totalAmount: order.totalAmount, paymentStatus: order.paymentStatus, paymentMethod: order.paymentMethod } : undefined;
     } catch (err: any) {
       const msg = rpcErrorMessage(err) || err?.message || 'Falha ao registrar venda no PDV.';
       showToast({
@@ -2136,6 +2137,10 @@ export const CustomersPage: React.FC = () => {
             setPdvCustomer(null);
           }}
           onSubmit={handlePDVSubmit}
+          onConfirmPix={async orderId => {
+            if (!activeTenant?.id) return;
+            await orderRepository.updatePaymentStatus(securityContext, activeTenant.id, orderId, 'PAID', 'Pix confirmado no caixa');
+          }}
         />
       )}
     </div>

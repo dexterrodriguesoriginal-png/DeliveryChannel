@@ -24,6 +24,7 @@ export const EST_TAB_PERMISSION: Record<string, string> = {
   'est-team': 'manage_team',
   'est-settings': 'manage_subscription',
   'est-modules': 'manage_subscription',
+  'est-nota-fiscal': 'manage_subscription',
   'est-kitchen': 'manage_kitchen',
 };
 

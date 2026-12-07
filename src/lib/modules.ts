@@ -21,7 +21,7 @@ export type ModuleKey =
   | 'delivery' | 'pickup' | 'addons' | 'kds' | 'dine_in' | 'counter'
   | 'service_fee' | 'printing' | 'weight' | 'barcode' | 'substitution'
   | 'variants' | 'reserve_exchange' | 'scheduling' | 'quotes'
-  | 'street_vendor' | 'pos' | 'loyalty' | 'credit_tab' | 'store_presentation';
+  | 'street_vendor' | 'pos' | 'loyalty' | 'credit_tab' | 'store_presentation' | 'nota_fiscal';
 
 /** Grupos da página Ferramentas. */
 export type ToolCategory = 'Vendas' | 'Salão' | 'Cozinha' | 'Marketing' | 'Operação';
@@ -71,6 +71,7 @@ export const MODULES: ModuleDefinition[] = [
   { key: 'quotes', label: 'Orçamentos', description: 'Prepare e acompanhe orçamentos.', changes: 'Adiciona o fluxo de orçamento ao painel.', implemented: false, category: 'Vendas', icon: 'FileText', plan: null, addonPriceCents: null },
   { key: 'street_vendor', label: 'Ambulante', description: 'Organize vendas realizadas na rua.', changes: 'Adiciona ferramentas para operação ambulante.', implemented: false, category: 'Operação', icon: 'Bike', plan: null, addonPriceCents: null },
   { key: 'pos', label: 'PDV', description: 'Registre vendas presenciais no ponto de venda.', changes: 'Exibe o acesso ao ponto de venda.', implemented: true, category: 'Vendas', icon: 'CreditCard', plan: null, addonPriceCents: null },
+  { key: 'nota_fiscal', label: 'Nota fiscal', description: 'Emita a NFC-e no caixa pela conta da sua loja na Focus NFe.', changes: 'Exibe o passo a passo da Nota fiscal no painel e, quando ligada, a etapa de nota no fim da venda do PDV. Por padrão permanece desligada.', implemented: true, category: 'Vendas', icon: 'FileText', plan: null, addonPriceCents: null },
   { key: 'loyalty', label: 'Fidelidade', description: 'Recompense clientes recorrentes.', changes: 'Adiciona recursos de fidelidade ao painel.', implemented: false, category: 'Marketing', icon: 'Gift', plan: null, addonPriceCents: null },
   { key: 'credit_tab', label: 'Fiado', description: 'Acompanhe vendas a prazo e saldos de clientes.', changes: 'Adiciona controle de conta e fiado.', implemented: false, category: 'Operação', icon: 'Wallet', plan: null, addonPriceCents: null },
 ];
@@ -123,6 +124,7 @@ export const TAB_MODULES: Readonly<Record<string, ModuleKey>> = {
   'est-drivers': 'delivery',
   'est-salon': 'dine_in',
   'est-mesas-qr': 'dine_in',
+  'est-nota-fiscal': 'nota_fiscal',
 };
 
 export function tabRequiredModule(tab: string): ModuleKey | undefined {

@@ -83,6 +83,8 @@ await err('gerente não liga ferramenta', `SELECT public.set_tenant_module($1, '
 await err('gerente não salva configuração fiscal', `SELECT public.save_fiscal_settings($1, '{"current_step":2}')`, [T], MANAGER, 'FISCAL_OWNER_REQUIRED');
 await err('dono de outra loja não salva', `SELECT public.save_fiscal_settings($1, '{"current_step":2}')`, [T], STRANGER, 'FISCAL_OWNER_REQUIRED');
 await err('aviso legal obrigatório na primeira resposta', `SELECT public.save_fiscal_settings($1, '{"needs_invoice":"yes"}')`, [T], OWNER, 'FISCAL_LEGAL_NOTICE_REQUIRED');
+const optOut = await ok('loja que não precisa de nota sai sem aceitar aviso', `SELECT public.save_fiscal_settings($1, '{"needs_invoice":"no","current_step":1}') r`, [T], OWNER);
+eq('opt-out salvo sem aviso', [optOut?.rows[0].r.needs_invoice, optOut?.rows[0].r.legal_notice_accepted_at], ['no', null]);
 await err('campo desconhecido recusado', `SELECT public.save_fiscal_settings($1, '{"focus_prod_connected_at":"2026-01-01"}')`, [T], OWNER, 'FISCAL_INVALID_FIELD');
 const saved = await ok('dono responde passo 1 com aviso', `SELECT public.save_fiscal_settings($1, '{"needs_invoice":"yes","accept_legal_notice":true,"business_kind":"simples","current_step":2}') r`, [T], OWNER);
 eq('aviso registrado com data', !!saved?.rows[0].r.legal_notice_accepted_at, true);

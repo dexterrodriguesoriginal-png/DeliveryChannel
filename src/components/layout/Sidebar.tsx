@@ -153,6 +153,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       items: [
         { id: 'est-finance', label: 'Financeiro & Taxas', icon: <DollarSign className="w-4 h-4 shrink-0" /> },
         { id: 'est-reports', label: 'Relatórios & Fechamento', icon: <TrendingUp className="w-4 h-4 shrink-0" /> },
+        { id: 'est-nota-fiscal', label: 'Nota fiscal', icon: <FileText className="w-4 h-4 shrink-0" /> },
       ],
     },
     {
