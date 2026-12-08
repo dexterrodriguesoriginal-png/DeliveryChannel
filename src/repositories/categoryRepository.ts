@@ -18,6 +18,7 @@ function mapRowToCategory(row: any): Category {
     name: row.name,
     description: row.description || '',
     imageUrl: row.image_url || undefined,
+    color: row.color,
     order: Number(row.display_order ?? 0),
     isActive: Boolean(row.is_active),
     createdAt: row.created_at,
@@ -84,6 +85,7 @@ export const categoryRepository = {
             name: data.name.trim(),
             description: data.description ? data.description.trim() : '',
             image_url: data.imageUrl || null,
+            ...(data.color !== undefined && { color: data.color }),
             display_order: data.order ?? 0,
             is_active: data.isActive !== undefined ? data.isActive : true,
             is_demo: data.isDemo ?? false,
@@ -120,7 +122,8 @@ export const categoryRepository = {
         const dbUpdates: any = { updated_at: new Date().toISOString(), is_demo: false };
         if (updates.name !== undefined) dbUpdates.name = updates.name.trim();
         if (updates.description !== undefined) dbUpdates.description = updates.description.trim();
-        if (updates.imageUrl !== undefined) dbUpdates.image_url = updates.imageUrl;
+        if (updates.imageUrl !== undefined) dbUpdates.image_url = updates.imageUrl || null;
+        if (updates.color !== undefined) dbUpdates.color = updates.color;
         if (updates.order !== undefined) dbUpdates.display_order = updates.order;
         if (updates.isActive !== undefined) dbUpdates.is_active = updates.isActive;
         if (updates.station !== undefined) dbUpdates.station = updates.station;

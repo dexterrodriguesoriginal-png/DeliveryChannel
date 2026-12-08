@@ -151,6 +151,7 @@ export interface Category {
   isActive: boolean;
   createdAt?: string;
   isDemo?: boolean;
+  color?: string | null;
   station?: 'KITCHEN' | 'BAR' | null;
 }
 
@@ -163,7 +164,7 @@ export interface Product {
   description: string;
   price: number;
   promotionalPrice?: number;
-  cost?: number;
+  cost?: number | null;
   sku?: string;
   imageUrl: string;
   isAvailable: boolean;
@@ -172,6 +173,10 @@ export interface Product {
   stockQuantity: number;
   minStock?: number;
   unit: string; // 'un', 'kg', 'lata', 'garrafa', 'porção'
+  soldByWeight?: boolean;
+  scalePlu?: string | null;
+  barcode?: string | null;
+  extraBarcodes?: string[];
   stockUnit?: 'un' | 'kg' | 'g' | 'l' | 'ml';
   safetyStock?: number;
   trackLots?: boolean;
