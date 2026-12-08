@@ -29,6 +29,7 @@ await db.exec('ALTER TABLE public.products ADD COLUMN stock_is_resale boolean NO
 await db.exec(`ALTER TABLE public.products
   ADD COLUMN stock_unit varchar(2) NOT NULL DEFAULT 'un' CHECK (stock_unit IN ('un', 'kg', 'g', 'l', 'ml')),
   ADD COLUMN min_stock numeric(14,3) NOT NULL DEFAULT 5 CHECK (min_stock >= 0),
+  ADD CONSTRAINT products_tenant_id_id_key UNIQUE (tenant_id, id),
   ADD CONSTRAINT products_tenant_id_id_stock_key UNIQUE (tenant_id, id)`);
 await db.exec(extractFn('supabase/migrations/20261020003100_stock_phase1.sql', 'CREATE OR REPLACE FUNCTION public._stock_product_defaults()', '$$;'));
 await db.exec(`CREATE TRIGGER stock_product_defaults BEFORE INSERT OR UPDATE OF unit, min_stock_alert ON public.products

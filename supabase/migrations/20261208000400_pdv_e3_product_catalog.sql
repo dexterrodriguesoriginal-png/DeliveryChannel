@@ -1,7 +1,7 @@
 BEGIN;
 SET LOCAL lock_timeout = '5s';
 
--- The composite FKs below need UNIQUE (tenant_id, id) on products; stock phase 1 already created it.
+-- The composite FKs below need UNIQUE (tenant_id, id) on products; n1 foundations (products_tenant_id_id_key) and stock phase 1 already created it.
 -- Reuse it instead of building a duplicate index, and fail closed if an environment does not have it.
 DO $$
 BEGIN
@@ -12,7 +12,7 @@ BEGIN
               (SELECT attnum FROM pg_attribute WHERE attrelid = 'public.products'::regclass AND attname = 'tenant_id'),
               (SELECT attnum FROM pg_attribute WHERE attrelid = 'public.products'::regclass AND attname = 'id')]
     ) THEN
-        RAISE EXCEPTION 'PRECONDITION_FAILED: products precisa de UNIQUE (tenant_id, id) (stock phase 1).';
+        RAISE EXCEPTION 'PRECONDITION_FAILED: products precisa de UNIQUE (tenant_id, id) (n1 foundations).';
     END IF;
 END $$;
 
