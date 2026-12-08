@@ -265,6 +265,14 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
       AND NOT EXISTS (SELECT 1 FROM public.tenant_users o WHERE o.user_id = p_user AND o.tenant_id IS DISTINCT FROM p_tenant));
 $$;
 
+-- Hierarquia para ações de Auth no staff-admin (ex.: redefinir senha): mesma regra de _staff_actor_can_manage_role.
+CREATE FUNCTION public.staff_can_manage(p_tenant uuid, p_user uuid, p_actor uuid) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
+  SELECT COALESCE((SELECT public._staff_actor_can_manage_role(p_actor, p_tenant, sp.role)
+                   FROM public.staff_profiles sp
+                   WHERE sp.tenant_id = p_tenant AND sp.user_id = p_user AND sp.source = 'STAFF'), false);
+$$;
+
 CREATE FUNCTION public.staff_update(
   p_tenant uuid, p_user uuid, p_actor uuid, p_name text, p_role text, p_phone text, p_shift_label text
 ) RETURNS void
@@ -439,7 +447,7 @@ BEGIN
   FOREACH s IN ARRAY ARRAY[
     'public._staff_synthetic_email(uuid,text)', 'public._staff_actor_can_manage_role(uuid,uuid,text)', 'public._staff_pin_is_acceptable(text)',
     'public.staff_username_state(uuid,text)', 'public.staff_reusable_identity(uuid,text)',
-    'public.staff_provision(uuid,uuid,text,text,text,text,text,text,uuid)', 'public.staff_assert_member(uuid,uuid)',
+    'public.staff_provision(uuid,uuid,text,text,text,text,text,text,uuid)', 'public.staff_assert_member(uuid,uuid)', 'public.staff_can_manage(uuid,uuid,uuid)',
     'public.staff_update(uuid,uuid,uuid,text,text,text,text)', 'public.staff_set_active(uuid,uuid,uuid,boolean)',
     'public.staff_login_check(text,text,text)', 'public.staff_mark_login(uuid,uuid)',
     'public.staff_list(uuid)', 'public.staff_set_pin(uuid,uuid,text)', 'public.staff_clear_pin(uuid,uuid)',
@@ -448,7 +456,7 @@ BEGIN
   END LOOP;
   FOREACH s IN ARRAY ARRAY[
     'public.staff_username_state(uuid,text)', 'public.staff_reusable_identity(uuid,text)',
-    'public.staff_provision(uuid,uuid,text,text,text,text,text,text,uuid)', 'public.staff_assert_member(uuid,uuid)',
+    'public.staff_provision(uuid,uuid,text,text,text,text,text,text,uuid)', 'public.staff_assert_member(uuid,uuid)', 'public.staff_can_manage(uuid,uuid,uuid)',
     'public.staff_update(uuid,uuid,uuid,text,text,text,text)', 'public.staff_set_active(uuid,uuid,uuid,boolean)',
     'public.staff_login_check(text,text,text)', 'public.staff_mark_login(uuid,uuid)'] LOOP
     EXECUTE 'GRANT EXECUTE ON FUNCTION ' || s || ' TO service_role';

@@ -177,6 +177,9 @@ r = await as('service_role', null, () => q(`SELECT public.staff_assert_member($1
 ok('assert_member: só contas do fluxo de funcionário', r.rows[0].a === true && r.rows[0].b === false);
 r = await as('service_role', null, () => q(`SELECT public.staff_reusable_identity($1,'marina') a`, [T]));
 ok('identidade já provisionada não é "reaproveitável"', r.rows[0].a === null);
+r = await as('service_role', null, () => q(`SELECT public.staff_can_manage($1,$2,$3) a, public.staff_can_manage($1,$4,$3) b, public.staff_can_manage($1,$4,$5) c, public.staff_can_manage($1,$6,$5) d`, [T, S1, MANAGER, S2, OWNER, WAITER1]));
+ok('staff_can_manage: gerente mexe em caixa, não em gerente; dono sim; garçom nunca por aqui', r.rows[0].a === true && r.rows[0].b === false && r.rows[0].c === true && r.rows[0].d === false);
+await expectErr('authenticated não executa staff_can_manage', () => as('authenticated', OWNER, () => q(`SELECT public.staff_can_manage($1,$2,$3)`, [T, S1, OWNER])), /permission denied/);
 
 // ---------- leitura (RLS e lista) ----------
 r = await as('authenticated', OWNER, () => q(`SELECT user_id FROM public.staff_profiles`));
@@ -268,8 +271,8 @@ ok('nenhuma conta foi apagada', r.rows[0].n === 11);
 
 // ---------- rollback e reaplicação ----------
 await db.exec(DOWN);
-r = await q(`SELECT to_regclass('public.staff_profiles') a, to_regclass('public.staff_pins') b, to_regprocedure('public.staff_list(uuid)') c`);
-ok('rollback remove tabelas e funções', r.rows[0].a === null && r.rows[0].b === null && r.rows[0].c === null);
+r = await q(`SELECT to_regclass('public.staff_profiles') a, to_regclass('public.staff_pins') b, to_regprocedure('public.staff_list(uuid)') c, to_regprocedure('public.staff_can_manage(uuid,uuid,uuid)') d`);
+ok('rollback remove tabelas e funções', r.rows[0].a === null && r.rows[0].b === null && r.rows[0].c === null && r.rows[0].d === null);
 await expectErr('rollback devolve a regra de termos original', () => q(`INSERT INTO auth.users(id,email,raw_app_meta_data) VALUES (gen_random_uuid(),'n@staff.deliverychannel.local','{"provider":"email","staff_tenant_id":"${T}"}')`), /Aceite/);
 r = await q(`SELECT count(*)::int n FROM public.tenant_users WHERE user_id IN ($1,$2)`, [S1, S2]);
 ok('rollback preserva vínculos e contas', r.rows[0].n === 2);

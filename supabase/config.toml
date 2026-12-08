@@ -3,3 +3,6 @@
 [functions.waiter-admin]
 verify_jwt = false
 
+
+[functions.staff-admin]
+verify_jwt = false

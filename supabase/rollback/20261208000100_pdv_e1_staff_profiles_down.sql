@@ -12,6 +12,7 @@ DROP FUNCTION IF EXISTS public.staff_mark_login(uuid,uuid);
 DROP FUNCTION IF EXISTS public.staff_login_check(text,text,text);
 DROP FUNCTION IF EXISTS public.staff_set_active(uuid,uuid,uuid,boolean);
 DROP FUNCTION IF EXISTS public.staff_update(uuid,uuid,uuid,text,text,text,text);
+DROP FUNCTION IF EXISTS public.staff_can_manage(uuid,uuid,uuid);
 DROP FUNCTION IF EXISTS public.staff_assert_member(uuid,uuid);
 DROP FUNCTION IF EXISTS public.staff_provision(uuid,uuid,text,text,text,text,text,text,uuid);
 DROP FUNCTION IF EXISTS public.staff_reusable_identity(uuid,text);
