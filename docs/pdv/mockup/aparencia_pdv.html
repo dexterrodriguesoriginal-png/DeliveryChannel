@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Aparência do PDV → Tela parada (mockup)</title>
+<style>
+:root{--ink:#0f172a;--mut:#64748b;--line:#e2e8f0;--bg:#f4f6fb;--card:#fff;--ac:#ff8a1f;--ac2:#fff1e3;--blue:#0a1330}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Inter,system-ui,sans-serif;background:var(--bg);color:var(--ink);height:100vh;overflow:hidden;-webkit-font-smoothing:antialiased}
+.shell{display:grid;grid-template-columns:230px 440px 1fr;height:100vh}
+.nav{background:#fff;border-right:1px solid var(--line);padding:20px 14px}
+.nav h4{font-size:11px;letter-spacing:.8px;color:var(--mut);margin:18px 10px 8px;text-transform:uppercase}
+.nav .i{padding:10px 12px;border-radius:10px;font-weight:600;font-size:14px;color:#334155;display:flex;gap:10px;align-items:center}
+.nav .i.on{background:var(--ac2);color:#b45309}
+.nav .logo{font-weight:900;font-size:17px;padding:0 10px 10px}
+.ctl{padding:22px 22px 90px;overflow:auto;border-right:1px solid var(--line);background:#fbfcfe}
+.crumb{font-size:12px;color:var(--mut);font-weight:600}
+h1{font-size:22px;margin:4px 0 4px;font-weight:800;letter-spacing:-.3px}
+.sub{color:var(--mut);font-size:13.5px;margin-bottom:16px;line-height:1.4}
+.tabs{display:flex;gap:4px;background:#eef1f7;padding:4px;border-radius:12px;margin-bottom:18px}
+.tabs span{flex:1;text-align:center;padding:8px 6px;font-size:12.5px;font-weight:700;color:var(--mut);border-radius:9px}
+.tabs .on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.1)}
+.opt{display:flex;gap:12px;background:var(--card);border:2px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px;align-items:flex-start}
+.opt.sel{border-color:var(--ac);background:#fffaf4;box-shadow:0 8px 20px -12px var(--ac)}
+.radio{width:20px;height:20px;border-radius:50%;border:2px solid #cbd5e1;flex:none;margin-top:2px;display:grid;place-items:center}
+.sel .radio{border-color:var(--ac)}.sel .radio:after{content:"";width:10px;height:10px;border-radius:50%;background:var(--ac)}
+.opt .th{width:84px;height:52px;border-radius:8px;flex:none;overflow:hidden;position:relative;background:var(--blue)}
+.opt b{font-size:14.5px}.opt small{display:block;color:var(--mut);font-size:12.5px;margin-top:2px;line-height:1.35}
+.badge{font-size:10px;background:#dcfce7;color:#166534;padding:2px 7px;border-radius:99px;font-weight:800;margin-left:6px;vertical-align:middle}
+.lbl{font-size:12px;font-weight:800;color:#334155;margin:18px 0 8px;text-transform:uppercase;letter-spacing:.6px}
+.seg{display:flex;gap:6px}
+.seg span{flex:1;text-align:center;padding:11px 0;border:2px solid var(--line);border-radius:12px;font-weight:800;font-size:14px;background:#fff;color:#475569}
+.seg .on{border-color:var(--ac);background:var(--ac2);color:#b45309}
+.note{font-size:12px;color:var(--mut);margin-top:8px;line-height:1.45}
+.slides{display:flex;gap:8px;margin-top:6px}
+.sl{width:92px;border-radius:10px;overflow:hidden;border:1px solid var(--line);background:#fff;font-size:11px;font-weight:700}
+.sl i{display:block;height:54px}
+.sl div{padding:5px 7px;color:#475569;display:flex;justify-content:space-between}
+.add{width:92px;height:80px;border:2px dashed #cbd5e1;border-radius:10px;display:grid;place-items:center;color:var(--mut);font-weight:800;font-size:12px;text-align:center}
+.bar{position:fixed;left:230px;width:440px;bottom:0;background:#fff;border-top:1px solid var(--line);padding:14px 22px;display:flex;gap:10px;justify-content:space-between;align-items:center}
+.btn{padding:11px 18px;border-radius:12px;font-weight:800;font-size:14px;border:1px solid var(--line);background:#fff}
+.btn.p{background:var(--ac);border-color:var(--ac);color:#1a0d00;box-shadow:0 8px 20px -8px var(--ac)}
+.draft{font-size:12px;color:#b45309;font-weight:700}
+.prev{padding:22px 26px;display:flex;flex-direction:column;gap:14px;min-width:0}
+.ph{display:flex;align-items:center;justify-content:space-between}
+.ph b{font-size:15px}
+.dev{display:flex;gap:4px;background:#e8ecf4;padding:4px;border-radius:10px}
+.dev span{padding:6px 12px;border-radius:7px;font-size:12px;font-weight:700;color:var(--mut)}.dev .on{background:#fff;color:var(--ink)}
+.sim{display:flex;gap:6px;flex-wrap:wrap}
+.sim span{padding:7px 12px;border-radius:99px;border:1px solid var(--line);background:#fff;font-size:12px;font-weight:700;color:#475569}
+.sim .on{background:var(--blue);color:#fff;border-color:var(--blue)}
+.frame{background:#0b1020;border-radius:18px;padding:12px;box-shadow:0 30px 60px -30px rgba(15,23,42,.6)}
+.vp{width:100%;aspect-ratio:16/9;border-radius:8px;overflow:hidden;position:relative;background:var(--blue)}
+.cv{position:absolute;left:0;top:0;width:1280px;height:720px;transform-origin:0 0;color:#eef2ff}
+.cap{font-size:12px;color:var(--mut);display:flex;justify-content:space-between}
+.pill{display:inline-flex;gap:6px;align-items:center;font-weight:700}
+.live{width:8px;height:8px;background:#19c37d;border-radius:50%;box-shadow:0 0 0 3px rgba(25,195,125,.25)}
+/* cenas dentro da prévia (escala 1280x720) */
+.bgd{background:radial-gradient(900px 500px at 20% -10%,#1b2f6e,transparent 60%),radial-gradient(700px 450px at 100% 110%,#13296b,transparent 55%),#0a1330}
+.scene{position:absolute;inset:0}
+.center{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:20px;height:100%}
+.plate{width:230px;height:230px;border-radius:44px;background:#fff;display:grid;place-items:center;box-shadow:0 40px 80px -20px #000a,0 0 0 12px rgba(255,255,255,.05)}
+.t1{font-size:56px;font-weight:900;letter-spacing:-1px}.t2{font-size:22px;color:#8fa0cf;font-weight:600;margin-top:-8px}
+.sbox{width:640px;border-radius:18px;background:rgba(255,255,255,.07);border:2px solid #ff8a1f;padding:18px 22px;text-align:left;color:#9fb0dc;font-size:20px;font-weight:600}
+.bts{display:flex;gap:14px}.b{padding:16px 28px;border-radius:16px;font-weight:800;font-size:20px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14)}
+.b.o{background:#ff8a1f;color:#1a0d00;border-color:#ff8a1f}
+.foot{position:absolute;left:0;right:0;bottom:0;height:46px;background:rgba(0,0,0,.25);display:flex;align-items:center;gap:30px;padding:0 24px;font-size:16px;color:#8fa0cf;font-weight:600}
+.promo{position:absolute;inset:0;background:linear-gradient(120deg,#ff8a1f 0%,#e11d48 55%,#7c1d6f 100%);display:flex;align-items:center;padding:0 90px;gap:60px}
+.promo h2{font-size:96px;font-weight:900;line-height:.95;letter-spacing:-3px;color:#fff;text-shadow:0 6px 30px #0006}
+.promo p{font-size:30px;font-weight:700;color:#fff;opacity:.95;margin-top:16px}
+.promo .price{font-size:70px;font-weight:900;color:#fff;background:#0a1330;border-radius:26px;padding:6px 30px;display:inline-block;margin-top:22px;transform:rotate(-3deg)}
+.can{width:300px;height:420px;border-radius:30px 30px 60px 60px;background:linear-gradient(#fff,#ffd9b0);flex:none;box-shadow:0 40px 60px -20px #0007;display:grid;place-items:center;font-size:120px}
+.dots{position:absolute;bottom:80px;left:0;right:0;display:flex;gap:10px;justify-content:center}
+.dots i{width:14px;height:14px;border-radius:50%;background:#fff6}.dots i:first-child{background:#fff;width:40px;border-radius:9px}
+.strip{position:absolute;left:50%;transform:translateX(-50%);bottom:90px;background:#0a1330cc;border:1px solid #fff3;border-radius:22px;padding:14px 18px;display:flex;gap:14px;align-items:center;color:#cbd5f5;font-size:20px;font-weight:700;backdrop-filter:blur(8px)}
+.logoc{position:absolute;top:30px;right:34px;width:96px;height:96px;border-radius:24px;background:#fff;display:grid;place-items:center}
+.grid{position:absolute;left:30px;right:30px;top:100px;bottom:70px;display:grid;grid-template-columns:repeat(6,1fr);gap:16px;grid-auto-rows:max-content}
+.cat{position:absolute;left:30px;right:30px;top:24px;display:flex;gap:10px;align-items:center}
+.cat span{padding:12px 22px;border-radius:14px;background:rgba(255,255,255,.08);font-weight:800;font-size:20px;border:1px solid rgba(255,255,255,.1)}
+.cat .on{background:#ff8a1f;color:#1a0d00}
+.cat .srch{flex:1;text-align:left;color:#8fa0cf;font-weight:600;background:rgba(255,255,255,.06)}
+.tile{background:#fff;color:#0f1a3a;border-radius:18px;padding:12px;text-align:center;font-weight:800;font-size:17px}
+.tile .im{height:100px;border-radius:12px;margin-bottom:8px;display:grid;place-items:center;font-size:54px}
+.tile em{display:block;font-style:normal;color:#0f9d58;font-size:22px;margin-top:2px}
+.sale{position:absolute;inset:0;display:grid;grid-template-columns:1.25fr 1fr;grid-template-rows:64px 1fr 40px}
+.sale .tb{grid-column:1/3;background:rgba(8,15,40,.6);display:flex;align-items:center;gap:12px;padding:0 20px;border-bottom:1px solid #fff2;font-weight:800;font-size:18px}
+.sale .tb .t{padding:9px 16px;border-radius:12px;color:#8fa0cf}.sale .tb .on{background:#ff8a1f;color:#1a0d00}
+.sale .l{display:grid;place-items:center;border-right:1px solid #fff1}
+.sale .r{padding:20px;display:flex;flex-direction:column;gap:12px}
+.sale .r .row{background:rgba(255,255,255,.06);padding:14px;border-radius:14px;font-size:20px;color:#8fa0cf;font-weight:600}
+.sale .tot{margin-top:auto;background:#fff;color:#0a1330;border-radius:20px;padding:12px 22px;font-size:20px;font-weight:800}
+.sale .tot b{display:block;font-size:76px;letter-spacing:-2px;line-height:1}
+.sale .st{grid-column:1/3;background:rgba(0,0,0,.3);display:flex;align-items:center;gap:26px;padding:0 20px;font-size:15px;color:#8fa0cf;font-weight:600}
+.hide{display:none}
+</style></head><body>
+<div class="shell">
+  <aside class="nav">
+    <div class="logo">Delivery Channel</div>
+    <h4>Ferramentas</h4>
+    <div class="i">PDV / Caixa</div>
+    <div class="i">Caixas e aparelhos</div>
+    <div class="i on">Aparência do PDV</div>
+    <div class="i">Funcionários</div>
+    <h4>Financeiro</h4>
+    <div class="i">Relatórios</div>
+    <div class="i">Comissões</div>
+  </aside>
+
+  <section class="ctl">
+    <div class="crumb">Ferramentas › PDV › Aparência do PDV</div>
+    <h1>Tela parada</h1>
+    <div class="sub">Protetor de tela, como no Windows: cobre o caixa inteiro quando ninguém mexe e some ao primeiro toque.</div>
+    <div class="tabs"><span>Marca</span><span>Cores</span><span>Layout</span><span>Produtos</span><span class="on">Tela parada</span></div>
+
+    <div class="opt" data-m="logo"><div class="radio"></div><div class="th bgd"><div style="position:absolute;inset:12px 30px;background:#fff;border-radius:8px"></div></div><div><b>Logo da loja <span class="badge">padrão</span></b><small>Protetor em tela cheia com a logo e as cores da loja.</small></div></div>
+    <div class="opt" data-m="promos"><div class="radio"></div><div class="th" style="background:linear-gradient(120deg,#ff8a1f,#e11d48)"></div><div><b>Imagem(ns) / promoções</b><small>Uma imagem ou várias em sequência (pode ter vídeos curtos).</small></div></div>
+    <div class="opt" data-m="video"><div class="radio"></div><div class="th" style="background:linear-gradient(120deg,#0ea5e9,#6366f1);display:grid;place-items:center;color:#fff;font-size:20px">▶</div><div><b>Vídeo</b><small>Um vídeo da loja em tela cheia, repetindo.</small></div></div>
+    <div class="opt" data-m="always"><div class="radio"></div><div class="th bgd"><div style="position:absolute;inset:0;display:grid;grid-template-columns:1fr 1fr"><i style="border-right:1px solid #fff3"></i><i></i></div></div><div><b>Desligado</b><small>Sem protetor: a tela de venda fica sempre aberta.</small></div></div>
+    <div class="note" style="margin:2px 0 4px">Qualquer toque, movimento do mouse, tecla ou bip faz o protetor sumir na hora. O que for bipado ou digitado entra direto na venda.</div>
+
+    <div id="timeout">
+    <div class="lbl">Mostrar o protetor após</div>
+    <div class="seg"><span>15 s</span><span class="on">30 s</span><span>60 s</span><span>Nunca</span></div>
+    <div class="note">Conta só com o carrinho vazio: com itens na venda, o protetor nunca aparece. Depois de finalizar ou cancelar, aparece em 5 s.</div>
+    </div>
+
+    <div id="soundBox">
+    <div class="lbl">Som dos vídeos</div>
+    <div class="seg"><span class="on">🔇 Mudo</span><span>🔊 Som ligado</span></div>
+    <div class="lbl" style="margin-top:14px">Volume</div>
+    <div style="display:flex;align-items:center;gap:12px"><span>🔈</span><div style="flex:1;height:8px;border-radius:9px;background:#e2e8f0;position:relative"><div style="width:50%;height:100%;border-radius:9px;background:var(--ac)"></div><div style="position:absolute;left:calc(50% - 11px);top:-7px;width:22px;height:22px;border-radius:50%;background:#fff;border:3px solid var(--ac)"></div></div><b style="font-size:13px">50%</b></div>
+    <div class="note">Vale também para a tela do cliente. Se o navegador bloquear o som, o vídeo continua tocando mudo.</div>
+    </div>
+
+    <div id="promoBox">
+    <div class="lbl">Promoções (3 de 10)</div>
+    <div class="slides">
+      <div class="sl"><i style="background:linear-gradient(120deg,#ff8a1f,#e11d48)"></i><div>Cerveja <span>6 s</span></div></div>
+      <div class="sl"><i style="background:linear-gradient(120deg,#0ea5e9,#6366f1)"></i><div>▶ Vídeo <span>18 s</span></div></div>
+      <div class="sl"><i style="background:linear-gradient(120deg,#22c55e,#0f766e)"></i><div>Combo <span>6 s</span></div></div>
+      <div class="add">+ Enviar imagem ou vídeo</div>
+    </div>
+    <div class="note">Vídeos tocam sem som, até 30 s. Sem promoções ativas, o caixa mostra a logo.</div>
+    </div>
+
+    <div class="bar"><span class="draft">● Rascunho não publicado</span><div style="display:flex;gap:8px"><span class="btn">Descartar</span><span class="btn p">Publicar</span></div></div>
+  </section>
+
+  <section class="prev">
+    <div class="ph"><b><span class="pill"><i class="live"></i> Prévia ao vivo</span></b><div class="dev"><span class="on">Desktop</span><span>Tablet</span><span>Celular</span></div></div>
+    <div class="sim"><span id="s-idle" class="on">Protetor</span><span>Venda</span><span>Item atual</span><span>Ver produtos</span><span>▶ Ver protetor agora</span></div>
+    <div class="frame"><div class="vp" id="vp"><div class="cv" id="cv"></div></div></div>
+    <div class="cap"><span id="capl">Tela parada: Logo da loja</span><span>Prévia acelerada: o tempo corre em 3 s</span></div>
+  </section>
+</div>
+<script>
+const LOGO='<svg viewBox="0 0 64 64" width="170" height="170"><path d="M32 3 57 13.500v19C57 47 46.500 57.500 32 61 17.500 57.500 7 47 7 32.500v-19z" fill="#0f1a3a"/><path d="M32 9 51 17v15c0 11-8 19-19 22-11-3-19-11-19-22V17z" fill="none" stroke="#ff8a1f" stroke-width="2.400"/><text x="32" y="40" text-anchor="middle" font-family="Inter" font-weight="900" font-size="21" fill="#fff">AZ</text><path d="M23 14l4 4 5-6 5 6 4-4-2 8H25z" fill="#ff8a1f"/></svg>';
+const foot='<div class="foot"><span>● Servidor online</span><span>Caixa: <b style="color:#fff">CAIXA 01</b></span><span>Operador: <b style="color:#fff">Marina</b></span></div>';
+const prods=[['🍺','CERVEJA LATA','R$ 4,99'],['🥤','FANTA LARANJA','R$ 6,50'],['🍔','X-BURGER','R$ 18,00'],['🍟','BATATA FRITA','R$ 14,00'],['🍫','CHOCOLATE','R$ 5,50'],['💧','ÁGUA 500ML','R$ 3,00'],['🥪','NATURAL','R$ 12,00'],['🍇','SUCO UVA','R$ 7,00'],['🍞','PÃO FRANCÊS','R$ 1,20'],['🧀','QUEIJO KG','R$ 49,90'],['🥛','LEITE 1L','R$ 5,80'],['🍕','PIZZA FATIA','R$ 9,00']];
+function logoScene(){return `<div class="scene bgd"><div class="center"><div class="plate" style="width:300px;height:300px">${LOGO.replace(/170/g,'200')}</div><div class="t1" style="font-size:72px">Adega do Zé</div><div class="t2">Bebidas geladas · Lanches · Frios</div></div><div style="position:absolute;bottom:34px;left:0;right:0;text-align:center;color:#ffffff88;font-size:20px;font-weight:600">Toque, mova o mouse ou bipe um produto para começar</div><div style="position:absolute;top:28px;right:40px;font-size:40px;font-weight:800">08:42</div></div>`}
+function promoScene(){return `<div class="scene"><div class="promo"><div class="can">🍺</div><div><h2>CERVEJA<br>GELADA</h2><p>Leve 6 e pague menos — só hoje</p><div class="price">R$ 4,99</div></div></div><div class="logoc">${LOGO.replace(/170/g,'70')}</div><div class="dots"><i></i><i></i><i></i></div><div class="strip">🔇 Mudo</div></div>`}
+function prodScene(){return `<div class="scene bgd"><div class="cat"><span class="on">TODOS</span><span>BEBIDAS</span><span>LANCHES</span><span>FRIOS</span><span class="srch">🔍 Buscar ou bipar…</span></div><div class="grid">${prods.map(p=>`<div class="tile"><div class="im" style="background:#f1f5f9">${p[0]}</div>${p[1]}<em>${p[2]}</em></div>`).join('')}</div>${foot}</div>`}
+function saleScene(){return `<div class="scene bgd"><div class="sale"><div class="tb"><span style="color:#fff">AZ Adega do Zé</span><span class="t on">Venda</span><span class="t">Mesa</span><span class="t">Comanda</span><span class="t">Pedido</span><span class="t">Delivery</span><span class="t">Caixa</span></div><div class="l"><div class="center"><div class="plate">${LOGO.replace(/170/g,'150')}</div><div class="t2" style="margin-top:6px">Bipe um produto para começar</div></div></div><div class="r"><div class="row">Código  ▌</div><div class="tot">Valor total<b>R$ 0,00</b></div></div><div class="st"><span>● Servidor online</span><span>Caixa: CAIXA 01</span><span>Usuário: Marina</span></div></div></div>`}
+function videoScene(){return `<div class="scene" style="background:linear-gradient(135deg,#0ea5e9,#6366f1 60%,#1e1b4b)"><div class="center"><div style="width:150px;height:150px;border-radius:50%;background:#fff3;display:grid;place-items:center;font-size:70px">▶</div><div class="t1">Vídeo da loja</div><div class="t2" style="color:#e0e7ff">promo-verao.mp4 · 0:24 · repetindo</div></div><div class="logoc">${LOGO.replace(/170/g,'70')}</div><div class="strip">🔇 Mudo</div></div>`}
+const modes={logo:['Protetor: Logo da loja',logoScene],promos:['Protetor: Imagens / promoções',promoScene],video:['Protetor: Vídeo',videoScene],always:['Desligado (tela de venda sempre aberta)',saleScene]};
+const q=new URLSearchParams(location.hash.slice(1));let mode=q.get('mode')||'logo';
+function render(){
+  document.querySelectorAll('.opt').forEach(o=>o.classList.toggle('sel',o.dataset.m===mode));
+  document.getElementById('cv').innerHTML=modes[mode][1]();
+  document.getElementById('capl').textContent=modes[mode][0];
+  document.getElementById('timeout').style.opacity=mode==='always'?.4:1;
+  document.getElementById('promoBox').style.display=mode==='promos'?'block':'none';document.getElementById('soundBox').style.display=(mode==='promos'||mode==='video')?'block':'none';
+  fit();
+}
+function fit(){const vp=document.getElementById('vp');document.getElementById('cv').style.transform=`scale(${vp.clientWidth/1280})`}
+document.querySelectorAll('.opt').forEach(o=>o.onclick=()=>{mode=o.dataset.m;render()});
+addEventListener('resize',fit);render();
+</script></body></html>

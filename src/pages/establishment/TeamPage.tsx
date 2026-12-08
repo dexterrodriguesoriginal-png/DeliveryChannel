@@ -19,6 +19,8 @@ import { waiterV2Repository, type DirectoryMember } from '../../repositories/wai
 import { initials } from '../../lib/waiter/waiterRouting';
 import { isWaiterSyntheticEmail } from '../../lib/waiter/waiterIdentity';
 import { TableMoveApprovalSetting } from '../../components/establishment/waiter/TableMoveApprovalSetting';
+import { StaffPanel } from '../../components/establishment/staff/StaffPanel';
+import { usePdvV2 } from '../../pdv/usePdvV2';
 
 const TAB_LABELS: Partial<Record<RoleId, string>> = { ...TEAM_ROLE_LABELS, OPERATOR: 'Estoque', DELIVERY_MANAGER: 'Coordenador' };
 
@@ -30,6 +32,7 @@ export const TeamPage: React.FC = () => {
 const TeamPageForTenant: React.FC = () => {
   const { activeTenant, securityContext, activeRole, refreshStoreAccess } = useAuth();
   const { showToast } = useToast();
+  const pdvV2 = usePdvV2(activeTenant?.id);
 
   const [team, setTeam] = useState<TeamMember[]>([]);
   const [pendingInvites, setPendingInvites] = useState<TeamInvite[]>([]);
@@ -309,6 +312,10 @@ const TeamPageForTenant: React.FC = () => {
       </div>
 
       {settingsError && <p role="alert" className="rounded-xl bg-amber-50 p-3 text-xs text-amber-800">{settingsError}</p>}
+      {/* PDV v2 — E1: funcionários com login próprio e PIN. Só com o interruptor pdv_v2 da loja ligado (E0). */}
+      {pdvV2 && <StaffPanel tenantId={activeTenant.id} canManage={canManage} isOwner={canEditPermissions}
+        notify={toast => showToast(toast)}
+        onOpenWaiters={() => { setRoleFilter('WAITER'); document.getElementById('team-tab-WAITER')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); }} />}
       <p className="text-xs text-gray-500">Garçom e Cozinha aparecem quando a ferramenta está ativa. O Dono pode ativá-las em Ferramentas.</p>
       <div role="tablist" aria-label="Funções da equipe" className="flex gap-2 overflow-x-auto pb-2">
         {tabs.map(tab => {
