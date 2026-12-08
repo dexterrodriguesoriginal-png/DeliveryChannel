@@ -19,6 +19,7 @@ vi.mock('../../../context/ToastContext', () => ({ useToast: () => ({ showToast: 
 vi.mock('../../../repositories/storeTeamRepository', () => ({ storeTeamRepository: h.settings }));
 vi.mock('../../../repositories/teamRepository', () => ({ teamRepository: h.team }));
 vi.mock('../../../repositories/waiterV2Repository', () => ({ waiterV2Repository: h.waiter, WaiterAdminError: class extends Error {} }));
+vi.mock('../../../repositories/staffRepository', () => ({ staffRepository: { list: vi.fn().mockResolvedValue(null) } }));
 vi.mock('../../../components/establishment/WaiterPhonePairingCard', () => ({ WaiterPhonePairingCard: () => null }));
 vi.mock('../../../components/establishment/WaiterAccessBlock', () => ({ WaiterAccessBlock: () => null }));
 vi.mock('../../../components/establishment/waiter/TableMoveApprovalSetting', () => ({ TableMoveApprovalSetting: () => null }));
