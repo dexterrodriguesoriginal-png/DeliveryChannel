@@ -92,6 +92,20 @@ CREATE FUNCTION public._legal_version() RETURNS text LANGUAGE sql IMMUTABLE AS $
 CREATE TABLE public.legal_acceptances(user_id uuid, audience text, version text, PRIMARY KEY(user_id, version));
 `);
 for (const fn of realFns) await db.exec(fn);
+// Igual à produção/staging: a Entrega 1 (20261103000100) aplica um patch dinâmico (guarda de convite) sobre as
+// funções de termos de 20261027005000. A migração E1 precisa preservar esse patch e o rollback devolver byte a byte.
+{
+  const src = read(E1);
+  const helpers = src.slice(src.indexOf('CREATE FUNCTION pg_temp.entrega1_checked_replace('), src.indexOf('CREATE FUNCTION pg_temp.entrega1_empty_search_path('));
+  const g = src.indexOf('-- Guardas também no INSERT do Auth');
+  const patch = src.slice(src.indexOf('DO $patch$', g), src.indexOf('END $patch$;', g) + 'END $patch$;'.length);
+  await db.exec(`CREATE FUNCTION public._team_signup_invited(p_slug text, p_email text, p_role text) RETURNS boolean LANGUAGE sql AS $$ SELECT false $$;`);
+  await db.exec(helpers);
+  await db.exec(patch);
+}
+const legalHash = async () => (await q(`SELECT md5(string_agg(pg_get_functiondef(p.oid),'|' ORDER BY p.oid::regprocedure::text)) h FROM pg_proc p WHERE p.pronamespace='public'::regnamespace AND p.proname IN ('_legal_signup_check','_legal_signup_record')`)).rows[0].h;
+const LEGAL_BEFORE = await legalHash();
+ok('baseline de termos tem a guarda de convite da Entrega 1', (await q(`SELECT pg_get_functiondef('public._legal_signup_check()'::regprocedure) d`)).rows[0].d.includes('INVITE_REQUIRED'));
 await db.exec(`
 GRANT EXECUTE ON FUNCTION public.has_store_permission(uuid,text) TO authenticated;
 CREATE TRIGGER legal_signup_check BEFORE INSERT ON auth.users FOR EACH ROW EXECUTE FUNCTION public._legal_signup_check();
@@ -111,6 +125,12 @@ INSERT INTO public.waiter_profiles(user_id, tenant_id, username, phone) VALUES (
 // ---------- aplicar ----------
 await db.exec(UP);
 ok('migração aplica', true);
+{
+  const d = (await q(`SELECT pg_get_functiondef('public._legal_signup_check()'::regprocedure) c, pg_get_functiondef('public._legal_signup_record()'::regprocedure) r`)).rows[0];
+  ok('patch de termos preserva a guarda de convite e adiciona staff_tenant_id', d.c.includes('INVITE_REQUIRED') && d.c.includes('staff_tenant_id') && d.r.includes('team_signup_slug') && d.r.includes('staff_tenant_id'));
+}
+await expectErr('convite falso continua barrado depois da migração', () => q(`INSERT INTO auth.users(id,email,raw_app_meta_data,raw_user_meta_data) VALUES (gen_random_uuid(),'x@x.com','{"provider":"email"}','{"waiter_signup_slug":"adegaze"}')`), /INVITE_REQUIRED/);
+await expectErr('authenticated não lê _pdv_e1_legal_restore', () => as('authenticated', OWNER, () => q(`SELECT * FROM public._pdv_e1_legal_restore`)), /permission denied/);
 
 let r = await q(`SELECT * FROM public.staff_profiles WHERE user_id=$1`, [WAITER1]);
 ok('backfill copia garçom existente como WAITER', r.rows.length === 1 && r.rows[0].source === 'WAITER' && r.rows[0].role === 'WAITER' && r.rows[0].display_name === 'João Garçom');
@@ -271,6 +291,7 @@ ok('nenhuma conta foi apagada', r.rows[0].n === 11);
 
 // ---------- rollback e reaplicação ----------
 await db.exec(DOWN);
+ok('rollback devolve as funções de termos byte a byte', (await legalHash()) === LEGAL_BEFORE);
 r = await q(`SELECT to_regclass('public.staff_profiles') a, to_regclass('public.staff_pins') b, to_regprocedure('public.staff_list(uuid)') c, to_regprocedure('public.staff_can_manage(uuid,uuid,uuid)') d`);
 ok('rollback remove tabelas e funções', r.rows[0].a === null && r.rows[0].b === null && r.rows[0].c === null && r.rows[0].d === null);
 await expectErr('rollback devolve a regra de termos original', () => q(`INSERT INTO auth.users(id,email,raw_app_meta_data) VALUES (gen_random_uuid(),'n@staff.deliverychannel.local','{"provider":"email","staff_tenant_id":"${T}"}')`), /Aceite/);
@@ -281,6 +302,15 @@ r = await q(`SELECT count(*)::int n FROM public.staff_profiles WHERE source='WAI
 ok('reaplicar a migração refaz o espelho dos garçons', r.rows[0].n === 2);
 await db.exec(DOWN);
 ok('apply → rollback → apply → rollback', true);
+ok('segundo rollback também devolve as funções byte a byte', (await legalHash()) === LEGAL_BEFORE);
+r = await q(`SELECT to_regclass('public._pdv_e1_legal_restore') t`);
+ok('rollback remove a tabela de restauração', r.rows[0].t === null);
+// Falha fechada: se a definição viva não tiver o trecho esperado, nada é aplicado.
+await db.exec(`CREATE OR REPLACE FUNCTION public._legal_signup_record() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$ BEGIN RETURN NEW; END; $$;`);
+await expectErr('migração falha fechada se o trecho de garçom sumiu', () => db.exec(UP), /PDV E1 PATCH/);
+await db.exec('ROLLBACK').catch(() => {});
+r = await q(`SELECT to_regclass('public.staff_profiles') a, to_regclass('public._pdv_e1_legal_restore') b`);
+ok('falha fechada não deixa objetos para trás', r.rows[0].a === null && r.rows[0].b === null);
 
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed) process.exit(1);

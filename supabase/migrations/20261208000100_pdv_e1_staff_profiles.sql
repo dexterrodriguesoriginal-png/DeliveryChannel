@@ -109,48 +109,40 @@ CREATE TRIGGER staff_sync_from_waiter AFTER INSERT OR UPDATE ON public.waiter_pr
 
 -- ---------------------------------------------------------------------------
 -- 3. Isenção de aceite de termos para contas de funcionário criadas pelo dono
---    (mesma regra dos garçons; definição base: 20261027005000).
+--    (mesma regra dos garçons). NÃO reescreve as funções: a definição viva já tem patches
+--    posteriores (ex.: guarda de convite da Entrega 1, 20261103000100). Faz um patch pontual
+--    sobre a definição atual, falha fechado se o trecho esperado não existir, e guarda a
+--    definição original em _pdv_e1_legal_restore para o rollback devolver byte a byte.
 -- ---------------------------------------------------------------------------
-CREATE OR REPLACE FUNCTION public._legal_signup_check() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
-BEGIN
-  IF COALESCE(NEW.raw_app_meta_data->>'waiter_tenant_id','') ~ '^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$' THEN
-    IF EXISTS (SELECT 1 FROM public.tenants t WHERE t.id = (NEW.raw_app_meta_data->>'waiter_tenant_id')::uuid) THEN
-      RETURN NEW;
-    END IF;
-  END IF;
-  IF COALESCE(NEW.raw_app_meta_data->>'staff_tenant_id','') ~ '^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$' THEN
-    IF EXISTS (SELECT 1 FROM public.tenants t WHERE t.id = (NEW.raw_app_meta_data->>'staff_tenant_id')::uuid) THEN
-      RETURN NEW;
-    END IF;
-  END IF;
-  IF NEW.raw_app_meta_data->>'provider' = 'email' THEN
-    IF NEW.raw_user_meta_data->>'legal_accepted' IS DISTINCT FROM 'true'
-     OR NEW.raw_user_meta_data->>'legal_version' IS DISTINCT FROM public._legal_version()
-     OR COALESCE(NEW.raw_user_meta_data->>'legal_audience','') NOT IN ('owner','customer')
-    THEN RAISE EXCEPTION 'Aceite obrigatório dos termos atuais.' USING ERRCODE = '22023'; END IF;
-  END IF;
-  RETURN NEW;
-END; $$;
-REVOKE ALL ON FUNCTION public._legal_signup_check() FROM PUBLIC, anon, authenticated;
+CREATE TABLE public._pdv_e1_legal_restore (fn regprocedure PRIMARY KEY, def text NOT NULL);
+REVOKE ALL ON TABLE public._pdv_e1_legal_restore FROM PUBLIC, anon, authenticated, service_role;
 
-CREATE OR REPLACE FUNCTION public._legal_signup_record() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
-BEGIN
-  IF COALESCE(NEW.raw_app_meta_data->>'waiter_tenant_id','') ~ '^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$' THEN
-    IF EXISTS (SELECT 1 FROM public.tenants t WHERE t.id = (NEW.raw_app_meta_data->>'waiter_tenant_id')::uuid) THEN
-      RETURN NEW;
-    END IF;
-  END IF;
-  IF COALESCE(NEW.raw_app_meta_data->>'staff_tenant_id','') ~ '^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$' THEN
+DO $legal$
+DECLARE
+  v_fn regprocedure; v_def text; v_new text;
+  v_marker constant text := $m$  IF COALESCE(NEW.raw_app_meta_data->>'waiter_tenant_id','')$m$;
+  v_staff constant text := $b$  IF COALESCE(NEW.raw_app_meta_data->>'staff_tenant_id','') ~ '^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$' THEN
     IF EXISTS (SELECT 1 FROM public.tenants t WHERE t.id = (NEW.raw_app_meta_data->>'staff_tenant_id')::uuid) THEN
       RETURN NEW;
     END IF;
   END IF;
-  IF NEW.raw_app_meta_data->>'provider' = 'email' THEN
-    INSERT INTO public.legal_acceptances(user_id,audience,version)
-    VALUES(NEW.id,NEW.raw_user_meta_data->>'legal_audience',public._legal_version()) ON CONFLICT DO NOTHING;
-  END IF;
-  RETURN NEW;
-END; $$;
+$b$;
+BEGIN
+  FOREACH v_fn IN ARRAY ARRAY['public._legal_signup_check()'::regprocedure, 'public._legal_signup_record()'::regprocedure] LOOP
+    v_def := pg_catalog.pg_get_functiondef(v_fn);
+    IF position('staff_tenant_id' IN v_def) > 0 THEN
+      RAISE EXCEPTION 'PDV E1 PATCH: % já contém staff_tenant_id', v_fn USING ERRCODE = '22023';
+    END IF;
+    IF (length(v_def) - length(replace(v_def, v_marker, ''))) / length(v_marker) <> 1 THEN
+      RAISE EXCEPTION 'PDV E1 PATCH: trecho de garçom não encontrado (ou repetido) em %', v_fn USING ERRCODE = '22023';
+    END IF;
+    INSERT INTO public._pdv_e1_legal_restore(fn, def) VALUES (v_fn, v_def);
+    v_new := replace(v_def, v_marker, v_staff || v_marker);
+    EXECUTE v_new;
+  END LOOP;
+END
+$legal$;
+REVOKE ALL ON FUNCTION public._legal_signup_check() FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public._legal_signup_record() FROM PUBLIC, anon, authenticated;
 
 -- ---------------------------------------------------------------------------
