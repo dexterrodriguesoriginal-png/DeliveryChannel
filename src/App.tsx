@@ -50,6 +50,7 @@ import { DriversPage } from './pages/establishment/DriversPage';
 import { InventoryPage } from './pages/establishment/InventoryPage';
 import { FinancePage } from './pages/establishment/FinancePage';
 import { ReportsPage } from './pages/establishment/ReportsPage';
+import { PdvDeviceApp } from './pdv/device/PdvDeviceApp';
 import { TeamPage } from './pages/establishment/TeamPage';
 import { SettingsPage } from './pages/establishment/SettingsPage';
 import { ModulesPage } from './pages/establishment/ModulesPage';
@@ -863,6 +864,10 @@ export default function App() {
   // A TV não inicializa sessão, painel, consentimento analítico ou contexto de equipe.
   if (/^\/tv\/?$/.test(window.location.pathname)) {
     return <ScreenErrorBoundary><TvScreen /></ScreenErrorBoundary>;
+  }
+  // PDV v2 (E4/E5): aparelho pareado por código, com sessão de operador própria (não usa o login do painel).
+  if (/^\/pdv\/?$/.test(window.location.pathname)) {
+    return <ScreenErrorBoundary><PdvDeviceApp /></ScreenErrorBoundary>;
   }
   return (
     <AuthProvider>
