@@ -1,4 +1,5 @@
 BEGIN;
+SET LOCAL lock_timeout = '5s';
 
 -- unit and categories.image_url already exist in the original catalog.
 ALTER TABLE public.products
@@ -9,7 +10,10 @@ ALTER TABLE public.products
     ADD CONSTRAINT products_tenant_id_id_key UNIQUE (tenant_id, id),
     ADD CONSTRAINT products_pdv_unit_check CHECK (
         unit IN ('un', 'kg', 'g') OR (NOT sold_by_weight AND scale_plu IS NULL AND barcode IS NULL)
-    );
+    ),
+    -- Weighed products are priced per kg or g, and a scale PLU only makes sense for them.
+    ADD CONSTRAINT products_pdv_weight_check CHECK (NOT sold_by_weight OR unit IN ('kg', 'g')),
+    ADD CONSTRAINT products_pdv_plu_check CHECK (scale_plu IS NULL OR sold_by_weight);
 CREATE UNIQUE INDEX products_tenant_scale_plu_key
     ON public.products (tenant_id, scale_plu) WHERE scale_plu IS NOT NULL;
 ALTER TABLE public.categories ADD COLUMN color text;

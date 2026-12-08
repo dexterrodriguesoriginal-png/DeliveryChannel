@@ -21,6 +21,7 @@ await db.exec(extractFn(initial, 'CREATE OR REPLACE FUNCTION public.is_ceo('));
 await db.exec(`
   ALTER TABLE public.products ENABLE ROW LEVEL SECURITY;
   GRANT SELECT, INSERT, UPDATE, DELETE ON public.products TO authenticated;
+  GRANT SELECT ON public.categories TO authenticated; -- a base real já concede; a fatia do teste não
 `);
 await db.exec(sql.slice(sql.indexOf('CREATE POLICY "products_staff_select"')).split('-- ----')[0]);
 await db.exec('ALTER TABLE public.products ADD COLUMN stock_is_resale boolean NOT NULL DEFAULT false, ADD COLUMN is_demo boolean NOT NULL DEFAULT false');
@@ -124,7 +125,52 @@ ok('falha no código preserva códigos e histórico de custos', afterFailedSave.
 await expectErr('outra loja não usa a gravação do formulário', () => other(() => saveProduct(saved, {}, [])), /FORBIDDEN/);
 await expectErr('anon não executa a gravação do formulário', () => as('anon', null, () => saveProduct(saved, {}, [])), /permission denied/);
 
-for (const name of [save, costs, catalog]) await db.exec(strip(read(`supabase/rollback/${name}_down.sql`)));
+// --- Revisão: restrições novas, privilégios exatos, funções SECURITY DEFINER, backfill repetido ---
+const weighed = await own(() => insert(T, 1));
+await expectErr('produto por peso exige kg ou g', () => own(() => q("UPDATE products SET sold_by_weight = true, unit = 'un' WHERE id = $1", [weighed])), /products_pdv_weight_check/);
+await expectErr('PLU exige produto vendido por peso', () => own(() => q("UPDATE products SET scale_plu = '9999' WHERE id = $1", [weighed])), /products_pdv_plu_check/);
+await expectErr('código principal exige unidade un, kg ou g', () => own(() => q("UPDATE products SET unit = 'lata', barcode = '777' WHERE id = $1", [weighed])), /products_pdv_unit_check/);
+await expectErr('caixa não grava produto pelo formulário', () => as('authenticated', CASHIER, () => saveProduct(null, fields, [])), /FORBIDDEN/);
+await expectErr('formulário recusa unidade inválida', () => own(() => saveProduct(null, { ...fields, scale_plu: null, barcode: null, sold_by_weight: false, unit: 'caixa' }, [])), /INVALID_UNIT/);
+const foreignCategory = (await q("INSERT INTO categories (tenant_id, name, image_url) VALUES ($1, 'Outra', '') RETURNING id", [O])).rows[0].id;
+await expectErr('formulário recusa categoria de outra loja', () => own(() => saveProduct(null, { ...fields, scale_plu: null, barcode: null, sold_by_weight: false, unit: 'un', category_id: foreignCategory }, [])), /INVALID_CATEGORY/);
+await expectErr('formulário não edita produto de outra loja', () => own(() => saveProduct(b, { name: 'x' }, [])), /NOT_FOUND/);
+ok('caixa não lê histórico de custos', (await as('authenticated', CASHIER, () => history(a))).length === 0);
+const privileges = (await q(`SELECT table_name, grantee, privilege_type FROM information_schema.table_privileges
+  WHERE table_schema = 'public' AND table_name IN ('product_cost_history', 'product_barcodes', 'pdv_product_barcode_keys')
+    AND grantee IN ('anon', 'authenticated', 'service_role', 'PUBLIC') ORDER BY 1, 2, 3`)).rows.map(r => `${r.table_name}:${r.grantee}:${r.privilege_type}`).join();
+ok('privilégios exatos: histórico só SELECT, códigos CRUD sem anon, chaves fechadas',
+  privileges === ['product_barcodes:authenticated:DELETE', 'product_barcodes:authenticated:INSERT', 'product_barcodes:authenticated:SELECT', 'product_barcodes:authenticated:UPDATE',
+    'product_barcodes:service_role:DELETE', 'product_barcodes:service_role:INSERT', 'product_barcodes:service_role:SELECT', 'product_barcodes:service_role:UPDATE',
+    'product_cost_history:authenticated:SELECT', 'product_cost_history:service_role:SELECT'].join(), privileges);
+const definers = (await q(`SELECT proname, prosecdef, proconfig::text cfg FROM pg_proc WHERE pronamespace = 'public'::regnamespace
+  AND proname IN ('_pdv_sync_barcode_key', '_pdv_record_product_cost', 'pdv_save_catalog_product') ORDER BY 1`)).rows;
+ok('funções do E3 com search_path fixo; gatilhos são DEFINER e a gravação do formulário é INVOKER',
+  definers.length === 3 && definers.every(f => /search_path=/.test(f.cfg) && !/public/.test(f.cfg)) &&
+  definers.find(f => f.proname === 'pdv_save_catalog_product').prosecdef === false &&
+  definers.filter(f => f.proname !== 'pdv_save_catalog_product').every(f => f.prosecdef), JSON.stringify(definers));
+const backfillCount = async () => (await q("SELECT count(*)::int n FROM product_cost_history WHERE source = 'backfill'")).rows[0].n;
+const backfillSql = read(`supabase/migrations/${costs}.sql`).split('-- Record the current state')[1].split('NOTIFY')[0].replace(/^[^\n]*\n/, '');
+await db.exec(backfillSql);
+const backfillOnce = await backfillCount();
+await db.exec(backfillSql);
+ok('backfill repetido não duplica (no máximo uma linha por produto)', backfillOnce === await backfillCount() &&
+  (await q("SELECT count(*)::int n FROM (SELECT 1 FROM product_cost_history WHERE source = 'backfill' GROUP BY tenant_id, product_id HAVING count(*) > 1) d")).rows[0].n === 0);
+
+// --- Rollback: recusa com dados novos e volta idêntico sem eles ---
+await db.exec(strip(read(`supabase/rollback/${save}_down.sql`)));
+for (const name of [costs, catalog]) {
+  await expectErr(`rollback ${name.slice(0, 14)} recusa com dados novos`, async () => {
+    try { await db.exec(strip(read(`supabase/rollback/${name}_down.sql`))); } finally { await db.exec('ROLLBACK'); }
+  }, /ROLLBACK_REFUSED/);
+}
+await db.exec(`
+  DELETE FROM product_barcodes;
+  DELETE FROM products WHERE barcode IS NOT NULL OR scale_plu IS NOT NULL OR sold_by_weight;
+  DELETE FROM product_cost_history WHERE source <> 'backfill';
+`);
+for (const name of [costs, catalog]) await db.exec(strip(read(`supabase/rollback/${name}_down.sql`)));
+
 ok('rollback restaura esquema, permissões e políticas', JSON.stringify(await snapshot()) === JSON.stringify(before));
 ok('rollback preserva imagem preexistente', (await q('SELECT image_url FROM categories WHERE id = $1', [category])).rows[0]?.image_url === '/bebidas.png');
 await db.close();

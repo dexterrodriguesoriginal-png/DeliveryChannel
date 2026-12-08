@@ -1,4 +1,5 @@
 BEGIN;
+SET LOCAL lock_timeout = '5s';
 
 CREATE TABLE public.product_cost_history (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -12,6 +13,10 @@ CREATE TABLE public.product_cost_history (
 );
 CREATE INDEX product_cost_history_lookup_idx
     ON public.product_cost_history (tenant_id, product_id, effective_from DESC);
+
+-- At most one backfill row per product, so a repeated run can never duplicate it.
+CREATE UNIQUE INDEX product_cost_history_one_backfill
+    ON public.product_cost_history (tenant_id, product_id) WHERE source = 'backfill';
 
 ALTER TABLE public.product_cost_history ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.product_cost_history FROM PUBLIC, anon, authenticated, service_role;
@@ -42,7 +47,8 @@ CREATE TRIGGER pdv_product_cost_update
 
 -- Record the current state, including unknown costs, without inventing older prices.
 INSERT INTO public.product_cost_history (tenant_id, product_id, cost, effective_from, source)
-SELECT tenant_id, id, cost_price, statement_timestamp(), 'backfill' FROM public.products;
+SELECT tenant_id, id, cost_price, statement_timestamp(), 'backfill' FROM public.products
+ON CONFLICT DO NOTHING;
 
 NOTIFY pgrst, 'reload schema';
 COMMIT;
