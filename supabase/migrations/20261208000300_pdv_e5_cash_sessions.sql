@@ -121,7 +121,8 @@ COMMENT ON COLUMN public.orders.cash_session_id IS 'PDV v2 (E5): sessão de caix
 
 ALTER TABLE public.pdv_cash_sessions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.pdv_cash_movements ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON TABLE public.pdv_cash_sessions, public.pdv_cash_movements FROM PUBLIC, anon, authenticated;
+-- Os privilégios padrão do Supabase dão ALL a anon/authenticated/service_role em tabelas novas: zera e concede só o necessário.
+REVOKE ALL ON TABLE public.pdv_cash_sessions, public.pdv_cash_movements FROM PUBLIC, anon, authenticated, service_role;
 GRANT SELECT ON TABLE public.pdv_cash_sessions, public.pdv_cash_movements TO authenticated;
 GRANT SELECT, INSERT, UPDATE ON TABLE public.pdv_cash_sessions TO service_role;
 GRANT SELECT, INSERT ON TABLE public.pdv_cash_movements TO service_role;
