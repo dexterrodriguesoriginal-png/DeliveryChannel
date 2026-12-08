@@ -1,0 +1,539 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PDV — Venda (mockup)</title>
+<style>
+/* ===== Tokens do tema (vêm do "Design do PDV" da loja; aqui um exemplo) ===== */
+:root{
+  --bg:#0a1330; --bg2:#0e1b45;
+  --panel:#101d47; --panel2:#15265a; --line:rgba(255,255,255,.09);
+  --text:#eef2ff; --muted:#8fa0cf;
+  --accent:#ff8a1f; --accent-ink:#1a0d00;
+  --ok:#19c37d; --danger:#ef4444;
+  --tile:#ffffff; --tile-ink:#0f1a3a; --price:#0f9d58;
+  --radius:18px; --tile-min:150px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{font-family:Inter,system-ui,sans-serif;color:var(--text);background:
+  radial-gradient(1200px 700px at 20% -10%,#1b2f6e 0%,transparent 60%),
+  radial-gradient(900px 600px at 100% 110%,#13296b 0%,transparent 55%),var(--bg);
+  overflow:hidden;-webkit-font-smoothing:antialiased}
+.app{height:100vh;display:grid;grid-template-rows:64px 1fr 34px 30px}
+/* ===== Barra superior ===== */
+.top{display:flex;align-items:center;gap:18px;padding:0 20px;border-bottom:1px solid var(--line);background:rgba(8,15,40,.55);backdrop-filter:blur(6px)}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;letter-spacing:.2px}
+.brand .mark{width:38px;height:38px;border-radius:12px;background:#fff;display:grid;place-items:center}
+.brand small{display:block;font-weight:500;color:var(--muted);font-size:11px;margin-top:1px}
+.tabs{display:flex;gap:6px;margin-left:10px}
+.tab{display:flex;align-items:center;gap:8px;padding:10px 16px;border-radius:12px;color:var(--muted);font-weight:700;font-size:14px;border:1px solid transparent}
+.tab svg{width:18px;height:18px}
+.tab.active{background:var(--accent);color:var(--accent-ink);box-shadow:0 8px 24px -8px var(--accent)}
+.tab:not(.active):hover{background:rgba(255,255,255,.06);color:var(--text)}
+.top .sp{flex:1}
+.chip{display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:999px;background:rgba(255,255,255,.06);border:1px solid var(--line);font-size:12.5px;color:var(--muted);font-weight:600}
+.chip b{color:var(--text)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 3px rgba(25,195,125,.2)}
+.gear{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;background:rgba(255,255,255,.06);border:1px solid var(--line)}
+.gear svg{width:20px;height:20px;color:var(--muted)}
+/* ===== Corpo ===== */
+.main{display:grid;grid-template-columns:minmax(0,1.32fr) minmax(430px,.88fr);gap:16px;padding:16px 16px 12px;min-height:0}
+.card{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:22px;min-height:0;display:flex;flex-direction:column;box-shadow:0 30px 60px -30px rgba(0,0,0,.6)}
+/* Painel esquerdo — estado logo */
+.stage{flex:1;display:none;flex-direction:column;align-items:center;justify-content:center;gap:22px;text-align:center;padding:28px;position:relative;overflow:hidden}
+.stage::before{content:"";position:absolute;inset:0;background:radial-gradient(520px 360px at 50% 42%,rgba(255,138,31,.16),transparent 70%)}
+.logo-plate{position:relative;width:min(340px,38vh);aspect-ratio:1;border-radius:36px;background:#fff;display:grid;place-items:center;box-shadow:0 40px 80px -20px rgba(0,0,0,.7),0 0 0 10px rgba(255,255,255,.05)}
+.logo-plate svg{width:72%;height:72%}
+.stage h1{position:relative;font-size:34px;letter-spacing:-.5px;font-weight:800}
+.stage p{position:relative;color:var(--muted);font-size:15px;margin-top:-12px}
+.cta{position:relative;display:flex;align-items:center;gap:12px;padding:18px 32px;border-radius:18px;background:var(--accent);color:var(--accent-ink);font-weight:800;font-size:19px;border:0;cursor:pointer;box-shadow:0 18px 40px -14px var(--accent)}
+.cta kbd{background:rgba(0,0,0,.18);border-radius:8px;padding:3px 8px;font:700 13px Inter}
+.hints{position:relative;display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.hint{display:flex;align-items:center;gap:8px;padding:9px 14px;border-radius:12px;background:rgba(255,255,255,.06);border:1px solid var(--line);color:var(--muted);font-size:13px;font-weight:600}
+.hint svg{width:18px;height:18px}
+/* Painel esquerdo — estado produtos */
+.catalog{flex:1;display:none;flex-direction:column;min-height:0;padding:16px;gap:14px}
+.cat-head{display:flex;gap:10px;align-items:center}
+.back{display:flex;align-items:center;gap:8px;padding:11px 14px;border-radius:12px;background:rgba(255,255,255,.07);border:1px solid var(--line);color:var(--text);font-weight:700;font-size:13px;white-space:nowrap}
+.search{flex:1;display:flex;align-items:center;gap:10px;background:rgba(0,0,0,.25);border:1px solid var(--line);padding:0 14px;border-radius:12px;height:44px;color:var(--muted);font-size:14px}
+.search svg{width:18px;height:18px}
+.cats{display:flex;gap:8px;overflow:hidden}
+.cats button{border:1px solid var(--line);background:rgba(255,255,255,.06);color:var(--muted);font:800 13px Inter;letter-spacing:.6px;padding:12px 18px;border-radius:12px;white-space:nowrap;cursor:pointer}
+.cats button span{opacity:.6;font-weight:600;margin-left:6px}
+.cats button.on{background:var(--accent);color:var(--accent-ink);border-color:transparent;box-shadow:0 10px 24px -10px var(--accent)}
+.grid{flex:1;min-height:0;overflow:auto;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;align-content:start;grid-auto-rows:max-content;padding:2px 4px 8px 2px}
+.grid::-webkit-scrollbar{width:8px}.grid::-webkit-scrollbar-thumb{background:rgba(255,255,255,.15);border-radius:8px}
+.tile{flex-shrink:0;background:var(--tile);color:var(--tile-ink);border-radius:var(--radius);overflow:hidden;display:flex;flex-direction:column;position:relative;box-shadow:0 10px 24px -14px rgba(0,0,0,.6);cursor:pointer;transition:transform .12s}
+.tile:hover{transform:translateY(-3px)}
+.tile .img{aspect-ratio:1.3;display:grid;place-items:center}
+.tile .img svg{width:70%;height:70%;filter:drop-shadow(0 8px 8px rgba(0,0,0,.18))}
+.tile .meta{padding:9px 11px 12px;display:flex;flex-direction:column;gap:3px}
+.tile .nm{font-weight:800;font-size:12px;letter-spacing:.2px;text-transform:uppercase;line-height:1.2;min-height:29px}
+.tile .pr{font-weight:900;font-size:16px;color:var(--price)}
+.tile .pr small{font-weight:700;font-size:11px;color:#6b7694}
+.tile .stk{position:absolute;top:8px;left:8px;background:rgba(15,26,58,.82);color:#fff;font-weight:700;font-size:10.5px;padding:3px 8px;border-radius:999px}
+.tile .kg{position:absolute;top:8px;right:8px;background:var(--accent);color:var(--accent-ink);font-weight:800;font-size:10.5px;padding:3px 8px;border-radius:999px;display:flex;gap:4px;align-items:center}
+/* ===== Painel direito ===== */
+.right{padding:16px;gap:12px}
+.row{display:flex;gap:10px;align-items:flex-end}
+.field{flex:1}
+.field label{display:block;font-size:11px;font-weight:800;letter-spacing:.8px;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+.inp{height:48px;border-radius:12px;background:rgba(0,0,0,.28);border:1px solid var(--line);display:flex;align-items:center;padding:0 14px;font-size:17px;font-weight:700;color:var(--text)}
+.inp.focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(255,138,31,.2)}
+.inp .ph{color:#5e70a8;font-weight:600;font-size:15px}
+.sq{width:48px;height:48px;border-radius:12px;background:rgba(255,255,255,.08);border:1px solid var(--line);display:grid;place-items:center;font-weight:900;font-size:18px;color:var(--text)}
+.qty{display:flex;gap:6px;align-items:center}
+.qty .n{min-width:64px;height:48px;border-radius:12px;background:rgba(0,0,0,.28);border:1px solid var(--line);display:grid;place-items:center;font-weight:800;font-size:17px}
+.scale{height:48px;border-radius:12px;display:flex;align-items:center;gap:10px;padding:0 14px;background:rgba(25,195,125,.12);border:1px solid rgba(25,195,125,.4);color:#7ff0bf;font-weight:800;font-size:14px}
+.scale svg{width:20px;height:20px}
+.scale em{font-style:normal;color:#fff;font-size:16px}
+.table{flex:1;min-height:0;border-radius:16px;background:rgba(0,0,0,.22);border:1px solid var(--line);overflow:hidden;display:flex;flex-direction:column}
+.thead,.tr{display:grid;grid-template-columns:minmax(0,1fr) 82px 92px 96px;gap:8px;align-items:center;padding:0 14px}
+.thead{height:38px;font-size:11px;font-weight:800;letter-spacing:.8px;text-transform:uppercase;color:var(--muted);border-bottom:1px solid var(--line)}
+.tr{min-height:54px;border-bottom:1px solid rgba(255,255,255,.05);font-size:14px}
+.tr .p{font-weight:700;line-height:1.25}.tr .p small{display:block;color:var(--muted);font-weight:600;font-size:11.5px}
+.tr .r{text-align:right;font-variant-numeric:tabular-nums}
+.tr.sel{background:linear-gradient(90deg,rgba(255,138,31,.26),rgba(255,138,31,.1));box-shadow:inset 3px 0 0 var(--accent)}
+.thead .r{text-align:right}
+.chips{display:flex;gap:8px}
+.pill{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;height:40px;border-radius:12px;background:rgba(255,255,255,.06);border:1px solid var(--line);color:var(--muted);font-size:12.5px;font-weight:700}
+.pill kbd{font:700 11px Inter;background:rgba(255,255,255,.1);color:var(--text);padding:2px 6px;border-radius:6px}
+.total{border-radius:18px;padding:12px 18px;background:linear-gradient(180deg,#07102c,#0b1738);border:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}
+.total>div>span{font-size:12px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:var(--muted)}
+.total small{display:block;font-size:12px;color:var(--muted);margin-top:4px;font-weight:600;letter-spacing:0;text-transform:none}
+.total b{font-size:46px;font-weight:900;letter-spacing:-1px;color:#fff;font-variant-numeric:tabular-nums}
+.total b i{font-style:normal;font-size:22px;color:var(--muted);margin-right:8px;font-weight:700}
+.actions{display:grid;grid-template-columns:.7fr 1.3fr;gap:10px}
+.btn{height:64px;border-radius:16px;border:0;display:flex;align-items:center;justify-content:center;gap:10px;font:800 17px Inter;color:#fff;cursor:pointer}
+.btn svg{width:24px;height:24px}
+.btn kbd{font:700 12px Inter;background:rgba(0,0,0,.22);padding:3px 8px;border-radius:8px}
+.btn.cancel{background:linear-gradient(180deg,#f05252,#c92a2a);box-shadow:0 14px 28px -14px #ef4444}
+.btn.pay{background:linear-gradient(180deg,#22d38a,#10a468);box-shadow:0 14px 28px -12px #19c37d}
+/* ===== Atalhos e barra de status ===== */
+.fkeys{display:flex;gap:8px;align-items:center;padding:0 16px;border-top:1px solid var(--line);background:rgba(8,15,40,.5);overflow:hidden}
+.fk{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--muted);font-weight:600;white-space:nowrap;padding-right:6px}
+.fk kbd{font:800 11px Inter;color:var(--text);background:rgba(255,255,255,.1);border:1px solid var(--line);padding:2px 7px;border-radius:7px}
+.status{display:flex;align-items:center;gap:22px;padding:0 16px;font-size:12px;color:var(--muted);background:#070e26;border-top:1px solid var(--line);font-weight:600}
+.status b{color:var(--text);font-weight:700}
+.status .sp{flex:1}
+.status .ok{color:#7ff0bf}
+.status .dot{width:7px;height:7px;display:inline-block;margin-right:6px}
+/* ===== Estados ===== */
+body[data-state="never"] .stage{display:flex}
+body[data-state="logo"] .catalog{display:none}
+body[data-state="products"] .stage{display:none}
+body[data-state="products"] .catalog{display:flex}
+
+/* ===== Estado 3: item atual (herói) ===== */
+.hero{flex:1;display:none;flex-direction:column;min-height:0;padding:16px;gap:12px}
+.hero-top{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:13px;font-weight:700}
+.hero-top .tag{background:var(--accent);color:var(--accent-ink);font-weight:800;border-radius:999px;padding:5px 12px;font-size:12px;letter-spacing:.6px;text-transform:uppercase}
+.hero-top .sp{flex:1}
+.hero-top .idle{display:flex;align-items:center;gap:8px;width:230px}
+.hero-top .bar{flex:1;height:5px;border-radius:5px;background:rgba(255,255,255,.1);overflow:hidden}
+.hero-top .bar i{display:block;height:100%;width:62%;background:var(--accent);border-radius:5px}
+.hero-body{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.3fr);gap:14px}
+.photo{border-radius:24px;display:grid;place-items:center;position:relative;box-shadow:0 30px 60px -28px rgba(0,0,0,.7)}
+.photo svg{width:78%;height:78%;filter:drop-shadow(0 18px 18px rgba(0,0,0,.25))}
+.photo .qtybadge{position:absolute;right:16px;bottom:16px;background:var(--accent);color:var(--accent-ink);font-weight:900;font-size:30px;padding:8px 20px;border-radius:16px}
+.tiles{display:grid;grid-template-rows:auto 1fr auto;gap:12px;min-height:0}
+.t{background:rgba(0,0,0,.26);border:1px solid var(--line);border-radius:18px;padding:12px 16px}
+.t label{display:block;font-size:11px;font-weight:800;letter-spacing:.9px;text-transform:uppercase;color:var(--muted);margin-bottom:4px}
+.t .v{font-weight:900;font-variant-numeric:tabular-nums;letter-spacing:-.5px}
+.t.name{border-left:6px solid var(--accent);display:flex;flex-direction:column;justify-content:center}
+.t.name .v{font-size:42px;line-height:1.05;text-transform:uppercase}
+.t.name small{color:var(--muted);font-weight:600;font-size:13px;margin-top:6px}
+.r2{display:grid;grid-template-columns:1fr 1fr;gap:12px;min-height:0}
+.t.price{display:flex;flex-direction:column;justify-content:center}
+.t.price .v{font-size:60px;color:#fff}
+.t.price .v i{font-style:normal;font-size:24px;color:var(--muted);margin-right:6px}
+.stack{display:grid;grid-template-rows:1fr 1fr;gap:12px}
+.t .v.m{font-size:30px}
+.r3{display:grid;grid-template-columns:1fr 1fr 1fr 1.2fr;gap:12px}
+.t.sub{background:linear-gradient(180deg,rgba(255,138,31,.28),rgba(255,138,31,.12));border-color:rgba(255,138,31,.5)}
+.t.sub .v{font-size:32px;color:#fff}
+body[data-state="item"] .stage,body[data-state="item"] .catalog{display:none}
+body[data-state="item"] .hero{display:flex}
+.fkeys{gap:6px}
+.fk{background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:9px;padding:0 9px;height:24px}
+.app{grid-template-columns:minmax(0,1fr)}
+.chip,.brand,.tab{white-space:nowrap}
+.top{gap:12px;padding:0 16px}
+.tab{padding:10px 13px}
+.t .v.m{font-size:26px;white-space:nowrap}
+.t.sub .v{font-size:28px;white-space:nowrap}
+.t{min-width:0}
+.r3{grid-template-columns:.8fr 1fr 1fr 1.25fr}
+
+/* ================= RESPONSIVO ================= */
+.mbar,.paystep,.mitem,.scanbtn,.menubtn,.modechip{display:none}
+.scanbtn{align-items:center;gap:8px;height:44px;padding:0 14px;border-radius:12px;background:var(--accent);color:var(--accent-ink);font-weight:800;font-size:13px;white-space:nowrap}
+.scanbtn svg{width:20px;height:20px}
+/* ---- Tablet (toque primeiro, alvos maiores) ---- */
+@media (max-width:1300px){
+  .fkeys{display:none}
+  .app{grid-template-rows:64px 1fr 30px}
+  .top .chip:not(.keep){display:none}.tabs{margin-left:0}.row{flex-wrap:wrap}.scale{flex:1}
+  .top{gap:8px}.tab{padding:12px 14px;font-size:15px}
+  .main{grid-template-columns:minmax(0,1.15fr) minmax(360px,.85fr);gap:12px;padding:12px}
+  .grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+  .scanbtn{display:flex}
+  .tile .nm{font-size:13px}.tile .pr{font-size:18px}
+  .cats button{padding:14px 18px;font-size:14px}
+  .sq{width:56px;height:56px}.inp{height:56px}.qty .n{height:56px}.pill{height:48px;font-size:13px}
+  .btn{height:72px;font-size:19px}
+  .status>span:nth-child(1),.status>span:nth-child(4),.status>span:nth-child(6),.status>span:nth-child(7),.status>span:nth-child(9){display:none}
+}
+/* ---- Tablet em pé: uma coluna, catálogo em cima e carrinho embaixo ---- */
+@media (max-width:900px) and (orientation:portrait){
+  .main{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1.1fr) minmax(0,1fr)}
+  .grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .tab span{display:none}
+  .tab{padding:12px}
+  .hero-body{grid-template-columns:minmax(0,.8fr) minmax(0,1.4fr)}
+  .t.name .v{font-size:32px}.t.price .v{font-size:46px}
+}
+/* ---- Celular: fluxo em passos (Produtos → Carrinho → Pagar) + total fixo ---- */
+@media (max-width:600px){
+  .row{flex-wrap:nowrap}
+  .app{grid-template-rows:56px 1fr auto}
+  .fkeys,.status,.tabs,.top .chip,.top .gear{display:none}
+  .top{padding:0 12px;gap:10px}
+  .brand .mark{width:34px;height:34px}.brand small{display:none}
+  .modechip{display:flex;align-items:center;gap:6px;margin-left:auto;padding:8px 12px;border-radius:999px;background:var(--accent);color:var(--accent-ink);font-weight:800;font-size:13px}
+  .menubtn{display:grid;place-items:center;width:40px;height:40px;border-radius:12px;background:rgba(255,255,255,.07);border:1px solid var(--line)}
+  .menubtn svg{width:20px;height:20px}
+  .main{display:block;padding:10px;position:relative}
+  .main>.card{height:100%}
+  .main>#left,.main>.right{display:none}
+  body[data-step="produtos"] .main>#left{display:flex}
+  body[data-step="carrinho"] .main>.right{display:flex}
+  body[data-step="pagar"] .main>.paystep{display:flex}
+  /* no celular a aba Produtos sempre mostra o catálogo */
+  body[data-step="produtos"] .stage,body[data-step="produtos"] .hero{display:none!important}
+  body[data-step="produtos"] .catalog{display:flex!important}
+  .catalog{padding:12px;gap:10px}
+  .back{display:none}
+  .cat-head{gap:8px}.search{height:48px;font-size:13px}
+  .scanbtn{display:flex;height:48px;padding:0 12px}.scanbtn b{display:none}
+  .cats{overflow-x:auto}.cats button{padding:12px 14px;font-size:12.5px}
+  .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .tile .img{aspect-ratio:1.25}.tile .nm{font-size:12.5px}.tile .pr{font-size:17px}
+  /* carrinho */
+  .right{padding:12px;gap:10px}
+  .right .row:nth-child(2),.chips,.total,.actions,.thead{display:none}
+  .row .field[style]{display:none}.row>.sq[title]{display:none}
+  .mitem{display:flex;gap:12px;align-items:center;padding:10px;border-radius:18px;background:linear-gradient(90deg,rgba(255,138,31,.25),rgba(255,138,31,.07));border:1px solid rgba(255,138,31,.45)}
+  .mitem .ph{width:78px;height:78px;border-radius:14px;background:#ffedd5;display:grid;place-items:center;flex:none}.mitem .ph svg{width:70%;height:70%}
+  .mitem .in{flex:1;min-width:0}.mitem small{font-size:10.5px;font-weight:800;letter-spacing:.8px;text-transform:uppercase;color:var(--accent)}
+  .mitem b{display:block;font-size:19px;line-height:1.1;text-transform:uppercase;margin:2px 0 4px}
+  .mitem span{font-size:13px;color:var(--muted);font-weight:600}.mitem em{font-style:normal;font-size:22px;font-weight:900;color:#fff;float:right}
+  .tr{grid-template-columns:minmax(0,1fr) 44px 74px;min-height:58px;font-size:14px;padding:0 12px}
+  .tr>div:nth-child(3){display:none}
+  /* pagar */
+  .paystep{flex-direction:column;gap:12px;padding:14px;height:100%}
+  .paystep h3{font-size:12px;letter-spacing:1px;text-transform:uppercase;color:var(--muted)}
+  .paystep .big{font-size:52px;font-weight:900;letter-spacing:-1.5px}.paystep .big i{font-style:normal;font-size:22px;color:var(--muted);margin-right:8px}
+  .pm{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .pm div{height:64px;border-radius:16px;background:rgba(255,255,255,.07);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;gap:8px;font-weight:800;font-size:15px}
+  .pm div.on{background:var(--accent);color:var(--accent-ink);border-color:transparent}
+  .bills{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.bills div{height:48px;border-radius:12px;background:rgba(255,255,255,.06);border:1px solid var(--line);display:grid;place-items:center;font-weight:800;font-size:14px}
+  .troco{border-radius:18px;padding:12px 16px;background:rgba(25,195,125,.12);border:1px solid rgba(25,195,125,.4);display:flex;justify-content:space-between;align-items:center}
+  .troco span{font-size:12px;font-weight:800;letter-spacing:.8px;text-transform:uppercase;color:#7ff0bf}.troco b{font-size:34px;font-weight:900;color:#fff}
+  /* barra fixa de baixo */
+  .mbar{display:block;background:#070e26;border-top:1px solid var(--line)}
+  .mtotal{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;gap:12px}
+  .mtotal small{display:block;font-size:11px;font-weight:800;letter-spacing:.8px;text-transform:uppercase;color:var(--muted)}
+  .mtotal b{font-size:30px;font-weight:900;letter-spacing:-1px}.mtotal b i{font-style:normal;font-size:15px;color:var(--muted);margin-right:5px}
+  .mtotal .go{height:48px;padding:0 18px;border-radius:14px;background:linear-gradient(180deg,#22d38a,#10a468);color:#fff;font-weight:800;font-size:15px;display:flex;align-items:center;gap:8px}
+  .mnav{display:grid;grid-template-columns:repeat(3,1fr);padding:4px 8px 10px}
+  .mnav div{display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px 0;border-radius:12px;color:var(--muted);font-size:11.5px;font-weight:700}
+  .mnav div svg{width:22px;height:22px}.mnav div.on{color:var(--accent);background:rgba(255,138,31,.12)}
+  .mnav .cnt{position:absolute;margin:-4px 0 0 18px;background:var(--accent);color:var(--accent-ink);border-radius:999px;font-size:10px;font-weight:900;padding:1px 6px}
+}
+
+/* ===== Apresentação (idle) em tela cheia ===== */
+.idlescreen{display:none;position:fixed;inset:0;z-index:50;flex-direction:column;align-items:center;justify-content:center;gap:22px;text-align:center;
+  background:radial-gradient(900px 600px at 50% 38%,rgba(255,138,31,.20),transparent 70%),radial-gradient(1200px 800px at 15% -10%,#1b2f6e,transparent 60%),radial-gradient(1000px 700px at 100% 110%,#13296b,transparent 55%),var(--bg)}
+body[data-state="logo"] .idlescreen,body[data-state="logo-search"] .idlescreen{display:flex}
+.idlescreen .logo-plate{width:min(380px,34vh);box-shadow:0 50px 100px -24px rgba(0,0,0,.75),0 0 0 14px rgba(255,255,255,.05)}
+.idlescreen h1{font-size:clamp(34px,6vh,60px);font-weight:900;letter-spacing:-1px}
+.idlescreen .tag{color:var(--muted);font-size:clamp(14px,2.2vh,20px);margin-top:-12px;font-weight:600}
+.isearch{position:relative;width:min(680px,90vw)}
+.isearch .box{height:64px;border-radius:18px;background:rgba(0,0,0,.32);border:1.5px solid var(--accent);box-shadow:0 0 0 5px rgba(255,138,31,.16);display:flex;align-items:center;gap:12px;padding:0 20px;font-size:20px;font-weight:700;text-align:left}
+.isearch .box svg{width:24px;height:24px;color:var(--muted);flex:none}
+.isearch .box .ph{color:#6a7cb4;font-weight:600}
+.isearch .box .typed{color:#fff}.isearch .box .caret{width:2px;height:26px;background:var(--accent);margin-left:-8px;animation:bl 1s steps(1) infinite}
+@keyframes bl{50%{opacity:0}}
+.isearch .sug{display:none;position:absolute;left:0;right:0;top:72px;border-radius:18px;background:#0c1740;border:1px solid var(--line);box-shadow:0 30px 60px -20px rgba(0,0,0,.8);overflow:hidden;text-align:left;z-index:3}
+body[data-state="logo-search"] .isearch .sug{display:block}
+.sug .it{display:flex;align-items:center;gap:14px;padding:10px 16px;border-bottom:1px solid rgba(255,255,255,.06)}
+.sug .it.hl{background:linear-gradient(90deg,rgba(255,138,31,.28),rgba(255,138,31,.08));box-shadow:inset 4px 0 0 var(--accent)}
+.sug .th{width:50px;height:50px;border-radius:12px;display:grid;place-items:center;flex:none}.sug .th svg{width:78%;height:78%}
+.sug .nm{flex:1;font-weight:800;font-size:16px;text-transform:uppercase}.sug .nm small{display:block;color:var(--muted);font-size:12px;font-weight:600;text-transform:none}
+.sug .pp{font-weight:900;font-size:19px;color:#7ff0bf}.sug kbd{font:700 11px Inter;background:rgba(255,255,255,.1);padding:2px 7px;border-radius:6px;color:var(--muted);margin-left:8px}
+.sug .ft{padding:9px 16px;font-size:12px;color:var(--muted);font-weight:600}
+.ibtns{display:flex;gap:14px}
+.ibtns .cta{font-size:19px;padding:18px 30px}
+.ibtns .cta.sec{background:rgba(255,255,255,.08);color:var(--text);border:1px solid var(--line);box-shadow:none}
+.ibtns .cta.sec kbd{background:rgba(255,255,255,.12)}
+.idlefoot{position:absolute;left:0;right:0;bottom:0;height:46px;display:flex;align-items:center;gap:26px;padding:0 24px;background:rgba(7,14,38,.8);border-top:1px solid var(--line);font-size:13px;color:var(--muted);font-weight:600}
+.idlefoot b{color:var(--text)}.idlefoot .sp{flex:1}
+.idlenote{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:2px}
+@media (max-width:600px){.idlescreen{gap:16px;padding:0 18px}.ibtns{flex-direction:column;width:100%}.ibtns .cta{justify-content:center}.idlefoot span:nth-child(n+3){display:none}.isearch .box{height:56px;font-size:16px}}
+</style>
+</head>
+<body data-state="logo">
+
+<!-- ===== Apresentação (idle): tela cheia com logo e cores da loja ===== -->
+<div class="idlescreen" id="idle">
+  <div class="logo-plate"><svg viewBox="0 0 64 64"><path d="M32 3 57 13.5v19C57 47 46.5 57.5 32 61 17.5 57.5 7 47 7 32.500v-19z" fill="#0f1a3a"/><path d="M32 9 51 17v15c0 11-8 19-19 22-11-3-19-11-19-22V17z" fill="none" stroke="#ff8a1f" stroke-width="2.4"/><text x="32" y="40" text-anchor="middle" font-family="Inter" font-weight="900" font-size="21" fill="#fff">AZ</text><path d="M23 14l4 4 5-6 5 6 4-4-2 8H25z" fill="#ff8a1f"/></svg></div>
+  <h1>Adega do Zé</h1>
+  <div class="tag">Bebidas geladas · Lanches · Frios</div>
+  <div class="isearch">
+    <div class="box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><span class="typed" id="typed"></span><span class="caret" id="caret" style="display:none"></span><span class="ph" id="ph">Digite o nome do produto ou bipe um código para começar…</span></div>
+    <div class="sug">
+      <div class="it hl"><div class="th" style="background:#ffedd5" id="s1"></div><div class="nm">Fanta Laranja lata 350 ml<small>Refrigerantes · 31 em estoque · cód. 7894900027013</small></div><div class="pp">R$ 6,50</div><kbd>Enter</kbd></div>
+      <div class="it"><div class="th" style="background:#ede9fe" id="s2"></div><div class="nm">Fanta Uva lata 350 ml<small>Refrigerantes · 18 em estoque</small></div><div class="pp">R$ 6,50</div></div>
+      <div class="it"><div class="th" style="background:#ffedd5" id="s3"></div><div class="nm">Fanta Laranja 2 L<small>Refrigerantes · 9 em estoque</small></div><div class="pp">R$ 11,90</div></div>
+      <div class="ft">↑ ↓ para escolher · Enter adiciona e abre a venda · Esc limpa</div>
+    </div>
+  </div>
+  <div class="ibtns"><button class="cta" id="newsale"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Nova venda <kbd>F2</kbd></button><button class="cta sec" id="open2"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>Ver produtos <kbd>F9</kbd></button></div>
+  <div class="idlenote"><div class="hint"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 5v14M8 5v14M12 5v14M16 5v14M20 5v14"/></svg>Leitor pronto: é só bipar que a venda abre sozinha</div></div>
+  <div class="idlefoot"><span><span class="dot" style="display:inline-block;margin-right:6px"></span><b>Servidor online</b></span><span>Caixa: <b>CAIXA 01</b></span><span>Operador: <b>Maria Souza</b></span><span>Turno <b>08:00–14:00</b></span><span class="sp"></span><span><b>08/12/2026 · 08:47</b></span></div>
+</div>
+<div class="app">
+
+  <!-- ===== Barra superior: marca + modos do PDV ===== -->
+  <header class="top">
+    <div class="brand">
+      <div class="mark"><svg viewBox="0 0 64 64" width="30" height="30"><path d="M32 4 56 14v18c0 14-10 24-24 28C18 56 8 46 8 32V14z" fill="#0f1a3a"/><text x="32" y="40" text-anchor="middle" font-family="Inter" font-weight="900" font-size="22" fill="#ff8a1f">AZ</text></svg></div>
+      <div>Adega do Zé<small>Frente de Caixa</small></div>
+    </div>
+    <nav class="tabs">
+      <div class="tab active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6h15l-1.5 9h-12z"/><path d="M6 6 5 3H2"/><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/></svg>Venda</div>
+      <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="8" width="18" height="3" rx="1"/><path d="M6 11v9M18 11v9"/></svg>Mesa</div>
+      <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h3"/></svg>Comanda</div>
+      <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16l-1 13H5z"/><path d="M9 7a3 3 0 0 1 6 0"/></svg>Pedido</div>
+      <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="17" r="3"/><circle cx="18" cy="17" r="3"/><path d="M6 17h5l3-8h3M9 9h4"/></svg>Delivery</div>
+      <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/></svg>Caixa</div>
+    </nav>
+    <div class="sp"></div>
+    <div class="chip keep"><span class="dot"></span>Turno <b>08:00–14:00</b></div>
+    <div class="chip">Vendedor <b>Maria Souza</b></div><div class="chip">Cliente <b>Consumidor final</b> · <span style="color:var(--accent)">Alterar</span></div><div class="chip"><b>08/12/2026 · 08:47</b></div>
+    <div class="modechip">Venda ▾</div><div class="menubtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></div><div class="gear"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></div>
+  </header>
+
+  <main class="main">
+    <!-- ===== Painel esquerdo ===== -->
+    <section class="card" id="left">
+      <!-- Estado 1: logo da loja em tamanho grande -->
+      <div class="stage">
+        <div class="logo-plate"><svg viewBox="0 0 64 64"><path d="M32 3 57 13.5v19C57 47 46.5 57.5 32 61 17.5 57.5 7 47 7 32.500v-19z" fill="#0f1a3a"/><path d="M32 9 51 17v15c0 11-8 19-19 22-11-3-19-11-19-22V17z" fill="none" stroke="#ff8a1f" stroke-width="2.4"/><text x="32" y="40" text-anchor="middle" font-family="Inter" font-weight="900" font-size="21" fill="#fff">AZ</text><path d="M23 14l4 4 5-6 5 6 4-4-2 8H25z" fill="#ff8a1f"/></svg></div>
+        <h1>Adega do Zé</h1>
+        <p>Bipe o código de barras, digite o código ou toque em “Ver produtos”.</p>
+        <button class="cta" id="open"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>Ver produtos <kbd>F9</kbd></button>
+        <div class="hints">
+          <div class="hint"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 5v14M8 5v14M12 5v14M16 5v14M20 5v14"/></svg>Leitor de código de barras pronto</div>
+          <div class="hint"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8h14l-2 12H7z"/><path d="M9 8a3 3 0 0 1 6 0"/></svg>Balança conectada · etiqueta EAN-13 ativa</div>
+        </div>
+      </div>
+
+      <!-- Estado 2: "Ver produtos" aberto -->
+      <div class="catalog">
+        <div class="cat-head">
+          <div class="back"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>Início <span style="opacity:.6;font-weight:600">Esc</span></div>
+          <div class="scanbtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M7 12h10"/></svg><b>Escanear</b></div><div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>Buscar produto por nome ou código…</div>
+        </div>
+        <div class="cats" id="cats"></div>
+        <div class="grid" id="grid"></div>
+      </div>
+
+      <!-- Estado 3: item atual (aparece ao bipar/adicionar; volta ao logo após alguns segundos parado) -->
+      <div class="hero">
+        <div class="hero-top"><span class="tag">Item atual</span><span>Lido pelo leitor · há 1 s</span><span class="sp"></span>
+          <div class="idle"><span>Volta ao início em 6 s</span><div class="bar"><i></i></div></div></div>
+        <div class="hero-body">
+          <div class="photo" style="background:#ffedd5"><div id="heroImg" style="display:contents"></div><div class="qtybadge">× 2</div></div>
+          <div class="tiles">
+            <div class="t name"><label>Produto</label><div class="v">Fanta Laranja lata 350 ml</div><small>Refrigerantes · 31 em estoque</small></div>
+            <div class="r2">
+              <div class="t price"><label>Preço unitário</label><div class="v"><i>R$</i>6,50</div></div>
+              <div class="stack">
+                <div class="t"><label>Unidade · Quantidade</label><div class="v m">UN · 2</div></div>
+                <div class="t"><label>Referência / código de barras</label><div class="v m" style="font-size:22px;letter-spacing:1px">7894900027013</div></div>
+              </div>
+            </div>
+            <div class="r3">
+              <div class="t"><label>Desc. %</label><div class="v m">0,00</div></div>
+              <div class="t"><label>Valor desconto</label><div class="v m">R$ 0,00</div></div>
+              <div class="t"><label>Qtde × unit.</label><div class="v m">2 × 6,50</div></div>
+              <div class="t sub"><label>Subtotal do item</label><div class="v">R$ 13,00</div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== Painel direito ===== -->
+    <section class="card right">
+      <div class="row">
+        <div class="field"><label>Referência + Enter</label><div class="inp focus"><span class="ph">Bipe ou digite o código…</span></div></div>
+        <div class="sq" title="Buscar">…</div>
+        <div class="field" style="flex:none"><label>Qtde</label><div class="qty"><div class="sq">−</div><div class="n">1</div><div class="sq">+</div></div></div>
+      </div>
+      <div class="row">
+        <div class="scale"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v3M5 21h14l-2-12H7z"/><path d="M9 14l3-2"/></svg>Balança <span style="opacity:.7;font-weight:600">estável</span> <em>0,300 kg</em></div>
+        <div class="pill" style="flex:none;padding:0 14px">Usar peso <kbd>Ctrl+B</kbd></div>
+        <div class="pill" style="flex:none;padding:0 14px">Digitar peso</div>
+      </div>
+
+      <div class="mitem"><div class="ph" id="mimg"></div><div class="in"><small>Item atual</small><b id="mname"></b><span id="mqty"></span><em id="msub"></em></div></div>
+      <div class="table">
+        <div class="thead"><div>Produto</div><div class="r">Qtde</div><div class="r">Unitário</div><div class="r">Total</div></div>
+        <div id="cart"></div>
+      </div>
+
+      <div class="chips">
+        <div class="pill">CPF na nota</div>
+        <div class="pill">Editar item / desconto <kbd>F3</kbd></div>
+        <div class="pill">Cupom <kbd>F7</kbd></div>
+        <div class="pill">Devolução / troca <kbd>F6</kbd></div>
+      </div>
+
+      <div class="total"><div><span>Valor total</span><small id="tsub"></small></div><b><i>R$</i><span id="ttot"></span></b></div>
+
+      <div class="actions">
+        <button class="btn cancel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>Cancelar <kbd>Esc</kbd></button>
+        <button class="btn pay"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"/></svg>Receber e finalizar <kbd>F5</kbd></button>
+      </div>
+    </section>
+
+    <section class="card paystep">
+      <h3>Total a pagar</h3><div class="big"><i>R$</i><span id="ptot"></span></div>
+      <h3>Forma de pagamento</h3>
+      <div class="pm"><div class="on">Dinheiro</div><div>PIX</div><div>Débito</div><div>Crédito</div></div>
+      <h3>Valor recebido</h3>
+      <div class="bills"><div>R$ 60</div><div>R$ 70</div><div class="" style="background:var(--accent);color:var(--accent-ink)">R$ 100</div><div>Outro</div></div>
+      <div class="troco"><span>Troco</span><b id="ptroco"></b></div>
+      <div style="margin-top:auto;display:grid;gap:8px"><div style="height:56px;border-radius:16px;background:linear-gradient(180deg,#22d38a,#10a468);display:grid;place-items:center;font-weight:800;font-size:17px">Confirmar recebimento</div></div>
+    </section>
+  </main>
+
+  <!-- ===== Atalhos ===== -->
+  <div class="fkeys">
+    <div class="fk"><kbd>F1</kbd>Ajuda</div><div class="fk"><kbd>F2</kbd>Novo pedido</div><div class="fk"><kbd>F3</kbd>Editar item</div><div class="fk"><kbd>F4</kbd>Salvar pedido</div><div class="fk"><kbd>F5</kbd>Fechamento</div><div class="fk"><kbd>F6</kbd>Devolução</div><div class="fk"><kbd>F7</kbd>Cupom</div><div class="fk"><kbd>F8</kbd>Imprimir</div><div class="fk"><kbd>F9</kbd>Produtos</div><div class="fk"><kbd>F10</kbd>Serviço</div><div class="fk"><kbd>F11</kbd>Excluir item</div><div class="fk"><kbd>F12</kbd>Menu do caixa</div>
+  </div>
+
+  <!-- ===== Barra de status ===== -->
+  <footer class="status">
+    <span>v 1.0.0</span>
+    <span><span class="dot" style="background:var(--ok)"></span><b class="ok">Servidor online</b></span>
+    <span>Caixa: <b>CAIXA 01</b></span>
+    <span>PDV: <b>Balcão 1 · tablet-loja</b></span>
+    <span>Usuário: <b>Maria Souza (Caixa)</b></span>
+    <span>Impressora: <b class="ok">Epson TM-T20 · pronta</b></span>
+    <span>Balança: <b class="ok">Toledo Prix · COM3</b></span>
+    <span class="sp"></span>
+    <span>Fila offline: <b>0</b></span>
+    <span><b class="ok">Backup na nuvem · há 2 min</b></span>
+  </footer>
+
+  <div class="mbar">
+    <div class="mtotal"><div><small id="mlabel">Total · 4 itens</small><b><i>R$</i><span id="mtot"></span></b></div><div class="go" id="mgo">Ir para pagamento ›</div></div>
+    <div class="mnav">
+      <div id="n1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>Produtos</div>
+      <div id="n2"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6h15l-1.5 9h-12z"/><path d="M6 6 5 3H2"/><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/></svg>Carrinho<span class="cnt">4</span></div>
+      <div id="n3"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/></svg>Pagar</div>
+    </div>
+  </div>
+</div>
+
+<script>
+const brl=n=>n.toFixed(2).replace('.',',');
+/* tint = fundo suave da foto; os desenhos abaixo substituem as fotos reais do produto neste mockup */
+const ico={
+ beer:c=>`<svg viewBox="0 0 100 100"><rect x="42" y="6" width="16" height="30" rx="5" fill="${c}"/><path d="M36 36h28l4 14v40a6 6 0 0 1-6 6H38a6 6 0 0 1-6-6V50z" fill="${c}"/><rect x="34" y="52" width="32" height="28" rx="3" fill="#fff" opacity=".92"/><circle cx="50" cy="66" r="7" fill="#e11d2e"/></svg>`,
+ can:c=>`<svg viewBox="0 0 100 100"><rect x="30" y="12" width="40" height="78" rx="9" fill="${c}"/><rect x="30" y="12" width="40" height="9" rx="4" fill="#d9dde6"/><rect x="30" y="81" width="40" height="9" rx="4" fill="#d9dde6"/><path d="M30 44q20 14 40 0v16q-20 14-40 0z" fill="#fff" opacity=".9"/></svg>`,
+ water:c=>`<svg viewBox="0 0 100 100"><rect x="42" y="6" width="16" height="10" rx="3" fill="#2563eb"/><path d="M40 16h20l8 18v54a6 6 0 0 1-6 6H38a6 6 0 0 1-6-6V34z" fill="${c}" opacity=".85"/><rect x="33" y="48" width="34" height="26" fill="#fff" opacity=".9"/><path d="M50 53c5 6 6 8 6 11a6 6 0 0 1-12 0c0-3 1-5 6-11z" fill="#2563eb"/></svg>`,
+ wine:c=>`<svg viewBox="0 0 100 100"><rect x="44" y="4" width="12" height="36" rx="3" fill="${c}"/><path d="M40 40h20l5 12v38a5 5 0 0 1-5 5H40a5 5 0 0 1-5-5V52z" fill="${c}"/><rect x="36" y="58" width="28" height="22" rx="2" fill="#f5e6c8"/><rect x="42" y="64" width="16" height="3" fill="#7a1d2b"/><rect x="42" y="70" width="16" height="3" fill="#7a1d2b" opacity=".6"/></svg>`,
+ juice:c=>`<svg viewBox="0 0 100 100"><path d="M24 24h52l-6 64a6 6 0 0 1-6 5H36a6 6 0 0 1-6-5z" fill="#fff" opacity=".9"/><path d="M27 42h46l-4 46a6 6 0 0 1-6 5H37a6 6 0 0 1-6-5z" fill="${c}"/><circle cx="72" cy="22" r="14" fill="${c}"/><circle cx="72" cy="22" r="9" fill="#fff" opacity=".35"/><rect x="58" y="6" width="3" height="30" rx="1.5" fill="#16a34a" transform="rotate(25 60 20)"/></svg>`,
+ coffee:c=>`<svg viewBox="0 0 100 100"><path d="M18 36h54v26a22 22 0 0 1-22 22h-10a22 22 0 0 1-22-22z" fill="#fff"/><path d="M72 42h8a10 10 0 0 1 0 20h-8" fill="none" stroke="#fff" stroke-width="7"/><ellipse cx="45" cy="38" rx="25" ry="6" fill="${c}"/><path d="M34 12c-4 6 4 8 0 14M48 10c-4 6 4 8 0 14M62 12c-4 6 4 8 0 14" stroke="#9ca3af" stroke-width="3" fill="none" stroke-linecap="round"/></svg>`,
+ burger:c=>`<svg viewBox="0 0 100 100"><path d="M14 44a36 28 0 0 1 72 0z" fill="${c}"/><circle cx="34" cy="32" r="2" fill="#fde68a"/><circle cx="50" cy="26" r="2" fill="#fde68a"/><circle cx="64" cy="33" r="2" fill="#fde68a"/><path d="M12 48q8-6 14 0t14 0 14 0 14 0 14 0v6H12z" fill="#16a34a"/><rect x="14" y="54" width="72" height="9" rx="4" fill="#7c2d12"/><path d="M14 63h72l-6 8H20z" fill="#facc15"/><path d="M14 72h72a0 0 0 0 1 0 0 12 12 0 0 1-12 12H26A12 12 0 0 1 14 72z" fill="${c}"/></svg>`,
+ hotdog:c=>`<svg viewBox="0 0 100 100"><rect x="10" y="38" width="80" height="26" rx="13" fill="${c}" transform="rotate(-20 50 50)"/><rect x="6" y="44" width="88" height="14" rx="7" fill="#b91c1c" transform="rotate(-20 50 50)"/><path d="M14 56q10 6 20 0t20 0 20 0 14-4" stroke="#facc15" stroke-width="4" fill="none" stroke-linecap="round" transform="rotate(-20 50 50)"/></svg>`,
+ fries:c=>`<svg viewBox="0 0 100 100"><g fill="#facc15"><rect x="26" y="14" width="9" height="46" rx="3" transform="rotate(-8 30 40)"/><rect x="38" y="8" width="9" height="50" rx="3"/><rect x="50" y="12" width="9" height="48" rx="3"/><rect x="62" y="16" width="9" height="44" rx="3" transform="rotate(8 66 40)"/></g><path d="M20 52h60l-6 40H26z" fill="${c}"/><rect x="34" y="66" width="32" height="14" rx="3" fill="#fde68a"/></svg>`,
+ pizza:c=>`<svg viewBox="0 0 100 100"><path d="M50 92 10 22q40-22 80 0z" fill="#f59e0b"/><path d="M50 82 17 26q33-17 66 0z" fill="${c}"/><circle cx="38" cy="38" r="6" fill="#b91c1c"/><circle cx="58" cy="34" r="6" fill="#b91c1c"/><circle cx="49" cy="56" r="6" fill="#b91c1c"/><circle cx="66" cy="48" r="3" fill="#16a34a"/></svg>`,
+ plate:c=>`<svg viewBox="0 0 100 100"><circle cx="50" cy="52" r="42" fill="#fff"/><circle cx="50" cy="52" r="32" fill="#e5e7eb"/><path d="M28 48a14 14 0 0 1 26-6 16 16 0 0 1 4 20H34a12 12 0 0 1-6-14z" fill="${c}"/><circle cx="62" cy="44" r="11" fill="#fde68a"/><path d="M52 66q10-8 20 0v4H52z" fill="#16a34a"/></svg>`,
+ cake:c=>`<svg viewBox="0 0 100 100"><path d="M10 64 80 28v44L10 84z" fill="${c}"/><path d="M10 64 80 28l4 6L14 72z" fill="#fff"/><path d="M80 28v44l10-6V24z" fill="#7c2d12"/><path d="M10 84V64l70 8v0z" fill="#92400e"/><circle cx="70" cy="22" r="6" fill="#dc2626"/></svg>`,
+ ice:c=>`<svg viewBox="0 0 100 100"><path d="M32 54h36L50 94z" fill="#d6a05c"/><circle cx="50" cy="40" r="20" fill="${c}"/><circle cx="38" cy="30" r="13" fill="#fff" opacity=".9"/><circle cx="62" cy="30" r="13" fill="#f9a8d4"/><circle cx="50" cy="12" r="5" fill="#dc2626"/></svg>`,
+ brig:c=>`<svg viewBox="0 0 100 100"><g fill="${c}"><circle cx="32" cy="58" r="17"/><circle cx="68" cy="58" r="17"/><circle cx="50" cy="34" r="17"/></g><g fill="#3f1d0b" opacity=".55"><circle cx="26" cy="52" r="2"/><circle cx="36" cy="64" r="2"/><circle cx="62" cy="52" r="2"/><circle cx="74" cy="64" r="2"/><circle cx="44" cy="30" r="2"/><circle cx="56" cy="40" r="2"/></g></svg>`,
+ cheese:c=>`<svg viewBox="0 0 100 100"><path d="M8 66 70 22 92 40v34H8z" fill="${c}"/><path d="M8 66 70 22 92 40 30 78z" fill="#fde68a"/><circle cx="44" cy="68" r="5" fill="#f59e0b" opacity=".6"/><circle cx="68" cy="62" r="6" fill="#f59e0b" opacity=".6"/><circle cx="82" cy="54" r="3.5" fill="#f59e0b" opacity=".6"/></svg>`,
+ ham:c=>`<svg viewBox="0 0 100 100"><ellipse cx="44" cy="58" rx="34" ry="26" fill="${c}"/><ellipse cx="50" cy="48" rx="34" ry="26" fill="#f9a8b4"/><path d="M26 42q16 8 32 0M24 54q20 10 40 0" stroke="#fff" stroke-width="3" opacity=".5" fill="none" stroke-linecap="round"/></svg>`
+};
+const cats=['Todos','Bebidas','Lanches','Restaurante','Sobremesas','Frios'];
+/* [nome, preço, categoria, ícone, cor, fundo, estoque, porKg] */
+const P=[
+ ['Heineken 330 ml',8.50,'Bebidas','beer','#15803d','#dcfce7',48],
+ ['Coca-Cola lata',6.00,'Bebidas','can','#dc2626','#fee2e2',72],
+ ['Água com gás 500 ml',4.00,'Bebidas','water','#93c5fd','#dbeafe',36],
+ ['Suco de laranja',9.00,'Bebidas','juice','#fb923c','#ffedd5',20],
+ ['Vinho tinto 750 ml',54.90,'Bebidas','wine','#5b1424','#fce7f3',12],
+ ['Café expresso',5.50,'Bebidas','coffee','#78350f','#fef3c7',99],
+ ['X-Burger artesanal',24.90,'Lanches','burger','#d97706','#fef3c7',18],
+ ['Hot dog completo',16.00,'Lanches','hotdog','#f59e0b','#fee2e2',25],
+ ['Batata frita',18.00,'Lanches','fries','#dc2626','#fef9c3',30],
+ ['Pizza fatia',12.00,'Lanches','pizza','#ef4444','#ffedd5',16],
+ ['Prato feito',28.00,'Restaurante','plate','#b45309','#e0f2fe',14],
+ ['Executivo de frango',32.00,'Restaurante','plate','#ca8a04','#ecfccb',10],
+ ['Bolo de chocolate',11.00,'Sobremesas','cake','#7c2d12','#fce7f3',9],
+ ['Sorvete 2 bolas',10.00,'Sobremesas','ice','#fbcfe8','#ede9fe',40],
+ ['Brigadeiro',3.50,'Sobremesas','brig','#451a03','#fff7ed',60],
+ ['Queijo prato fatiado',49.90,'Frios','cheese','#facc15','#fef9c3',null,true],
+ ['Presunto fatiado',39.90,'Frios','ham','#fda4af','#ffe4e6',null,true]
+];
+let cur='Todos';
+function render(){
+  document.getElementById('cats').innerHTML=cats.map(c=>{
+    const n=c==='Todos'?P.length:P.filter(p=>p[2]===c).length;
+    return `<button class="${c===cur?'on':''}" data-c="${c}">${c.toUpperCase()}<span>${n}</span></button>`}).join('');
+  document.getElementById('grid').innerHTML=P.filter(p=>cur==='Todos'||p[2]===cur).map(p=>`
+    <div class="tile"><div class="img" style="background:${p[5]}">${ico[p[3]](p[4])}</div>
+      ${p[7]?'<div class="kg">kg</div>':`<div class="stk">${p[6]} un</div>`}
+      <div class="meta"><div class="nm">${p[0]}</div><div class="pr">R$ ${brl(p[1])}${p[7]?' <small>/kg</small>':''}</div></div></div>`).join('');
+  document.querySelectorAll('#cats button').forEach(b=>b.onclick=()=>{cur=b.dataset.c;render()});
+}
+render();
+const base=[['Heineken long neck 330 ml','Cód. 7891149103','2','8,50','17,00'],['Água com gás 500 ml','Cód. 7894900011','1','4,00','4,00'],['X-Burger artesanal','Sem cebola','1','24,90','24,90']];
+const q=new URLSearchParams(location.search).get('state');
+const state=['products','item','logo-search'].includes(q)?q:'logo';
+let rows,total,sub;
+if(state==='item'){rows=[...base,['Fanta Laranja lata 350 ml','Cód. 7894900027013','2','6,50','13,00']];total='58,90';sub='4 itens · 6 un';}
+else{rows=[...base,['Queijo prato fatiado','Peso da balança · R$ 49,90/kg','0,300 kg','49,90','14,97']];total='60,87';sub='4 itens · 3 un + 0,300 kg';}
+document.getElementById('cart').innerHTML=rows.map((r,i)=>`<div class="tr ${i===rows.length-1?'sel':''}"><div class="p">${r[0]}<small>${r[1]}</small></div><div class="r">${r[2]}</div><div class="r">${r[3]}</div><div class="r">${r[4]}</div></div>`).join('');
+document.getElementById('ttot').textContent=total;document.getElementById('tsub').textContent=sub;
+document.getElementById('heroImg').innerHTML=ico.can('#f97316');
+document.body.dataset.state=state;
+document.getElementById('s1').innerHTML=ico.can('#f97316');document.getElementById('s2').innerHTML=ico.can('#7c3aed');document.getElementById('s3').innerHTML=ico.water('#fb923c');
+if(state==='logo-search'){document.getElementById('typed').textContent='fan';document.getElementById('caret').style.display='block';document.getElementById('ph').style.display='none'}
+document.getElementById('newsale').onclick=()=>document.body.dataset.state='item';
+document.getElementById('open2').onclick=()=>document.body.dataset.state='products';
+
+const step=new URLSearchParams(location.search).get('step')||'produtos';
+document.body.dataset.step=step;
+document.getElementById('mtot').textContent=total;document.getElementById('ptot').textContent=total;
+document.getElementById('ptroco').textContent='R$ 41,10';
+document.getElementById('mimg').innerHTML=ico.can('#f97316');
+document.getElementById('mname').textContent='Fanta Laranja lata 350 ml';
+document.getElementById('mqty').textContent='2 × R$ 6,50';document.getElementById('msub').textContent='R$ 13,00';
+document.getElementById('n'+({produtos:1,carrinho:2,pagar:3}[step])).classList.add('on');
+if(step==='pagar'){document.getElementById('mgo').textContent='Confirmar ›'}
+
+document.getElementById('open').onclick=()=>document.body.dataset.state='products';
+document.querySelector('.back').onclick=()=>document.body.dataset.state='logo';
+addEventListener('keydown',e=>{if(e.key==='F2'){e.preventDefault();document.body.dataset.state='item'}if(e.key==='F9'){e.preventDefault();document.body.dataset.state='products'}if(e.key==='Escape')document.body.dataset.state='logo'});
+</script>
+</body>
+</html>

@@ -1,0 +1,60 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PDV — Protetor de tela (mockup)</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden;font-family:Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased;color:#fff}
+.ss{position:fixed;inset:0}
+/* logo */
+.logo{background:radial-gradient(1100px 700px at 30% 20%,#1e3a8a 0%,transparent 60%),radial-gradient(900px 700px at 85% 90%,#7c2d12 0%,transparent 55%),#070d24;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px}
+.logo .halo{position:absolute;width:760px;height:760px;border-radius:50%;background:radial-gradient(circle,rgba(255,138,31,.22),transparent 62%);filter:blur(10px)}
+.plate{position:relative;width:min(340px,38vh);aspect-ratio:1;border-radius:22%;background:#fff;display:grid;place-items:center;box-shadow:0 60px 120px -30px rgba(0,0,0,.8),0 0 0 18px rgba(255,255,255,.05),0 0 0 36px rgba(255,255,255,.025);transform:translateY(-6px) rotate(-1.5deg)}
+.plate svg{width:72%;height:72%}
+.name{position:relative;font-size:clamp(44px,8vh,84px);font-weight:900;letter-spacing:-2px;background:linear-gradient(180deg,#fff,#c7d2fe);-webkit-background-clip:text;color:transparent}
+.tag{position:relative;font-size:clamp(16px,2.6vh,24px);color:#a5b4fc;font-weight:600;margin-top:-16px;letter-spacing:.3px}
+.hint{position:absolute;bottom:44px;left:0;right:0;text-align:center;font-size:17px;color:rgba(255,255,255,.55);font-weight:600;letter-spacing:.4px}
+.hint b{color:#ffb672}
+.clock{position:absolute;top:36px;right:48px;text-align:right;color:rgba(255,255,255,.75)}
+.clock b{display:block;font-size:44px;font-weight:800;letter-spacing:-1px;color:#fff}
+.clock span{font-size:15px;font-weight:600}
+.spark{position:absolute;border-radius:50%;background:#ffb672;opacity:.5}
+/* promo */
+.promo{background:linear-gradient(115deg,#ff8a1f 0%,#f43f5e 48%,#6d28d9 100%);display:flex;align-items:center;padding:0 7vw;gap:5vw}
+.promo:after{content:"";position:absolute;inset:0;background:radial-gradient(800px 500px at 70% 30%,rgba(255,255,255,.18),transparent 60%);pointer-events:none}
+.prod{position:relative;width:min(34vw,520px);aspect-ratio:3/4;border-radius:40px;background:linear-gradient(160deg,#fff 0%,#ffe4c7 100%);box-shadow:0 60px 100px -30px rgba(0,0,0,.55);display:grid;place-items:center;font-size:min(16vw,230px);transform:rotate(-4deg)}
+.prod .tag2{position:absolute;top:-24px;right:-24px;background:#0a1330;color:#fff;font-weight:900;border-radius:999px;padding:16px 26px;font-size:26px;transform:rotate(8deg);box-shadow:0 20px 40px -10px #0008}
+.copy{position:relative;z-index:1}
+.copy small{display:inline-block;background:rgba(255,255,255,.2);border:1px solid rgba(255,255,255,.35);padding:10px 18px;border-radius:999px;font-weight:800;font-size:18px;letter-spacing:1px;text-transform:uppercase}
+.copy h2{font-size:clamp(70px,11vw,170px);font-weight:900;line-height:.88;letter-spacing:-5px;margin-top:22px;text-shadow:0 10px 40px rgba(0,0,0,.25)}
+.copy p{font-size:clamp(22px,2.4vw,36px);font-weight:700;margin-top:24px;opacity:.95}
+.copy .price{display:inline-flex;align-items:baseline;gap:8px;margin-top:28px;background:#0a1330;border-radius:28px;padding:10px 34px 14px;transform:rotate(-2deg);box-shadow:0 30px 60px -20px #0009}
+.copy .price span{font-size:30px;font-weight:800;color:#ffb672}.copy .price b{font-size:clamp(60px,7vw,110px);font-weight:900;letter-spacing:-3px}
+.corner{position:absolute;top:34px;right:40px;width:104px;height:104px;border-radius:26px;background:#fff;display:grid;place-items:center;box-shadow:0 20px 40px -12px #0007;z-index:2}
+.corner svg{width:74%;height:74%}
+.dots{position:absolute;bottom:46px;left:7vw;display:flex;gap:10px;z-index:2}
+.dots i{width:12px;height:12px;border-radius:99px;background:rgba(255,255,255,.45)}.dots i.on{width:44px;background:#fff}
+.sound{position:absolute;bottom:38px;right:40px;z-index:2;display:flex;align-items:center;gap:10px;background:rgba(10,19,48,.55);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.25);padding:10px 16px;border-radius:999px;font-weight:700;font-size:15px}
+.progress{position:absolute;left:0;bottom:0;height:5px;width:38%;background:#fff;z-index:2;opacity:.8}
+.hidden{display:none}
+</style></head><body>
+<div class="ss logo" id="v-logo">
+  <div class="halo"></div>
+  <i class="spark" style="width:8px;height:8px;left:18%;top:26%"></i><i class="spark" style="width:5px;height:5px;left:78%;top:20%"></i><i class="spark" style="width:6px;height:6px;left:70%;top:72%"></i><i class="spark" style="width:4px;height:4px;left:24%;top:78%"></i>
+  <div class="clock"><b>08:42</b><span>terça, 8 de dezembro</span></div>
+  <div class="plate"><svg viewBox="0 0 64 64"><path d="M32 3 57 13.5v19C57 47 46.5 57.5 32 61 17.5 57.5 7 47 7 32.5v-19z" fill="#0f1a3a"/><path d="M32 9 51 17v15c0 11-8 19-19 22-11-3-19-11-19-22V17z" fill="none" stroke="#ff8a1f" stroke-width="2.4"/><text x="32" y="40" text-anchor="middle" font-family="Inter" font-weight="900" font-size="21" fill="#fff">AZ</text><path d="M23 14l4 4 5-6 5 6 4-4-2 8H25z" fill="#ff8a1f"/></svg></div>
+  <div class="name">Adega do Zé</div>
+  <div class="tag">Bebidas geladas · Lanches · Frios</div>
+  <div class="hint">Toque, mova o mouse ou <b>bipe um produto</b> para começar</div>
+</div>
+<div class="ss promo hidden" id="v-promo">
+  <div class="prod">🍺<div class="tag2">-20%</div></div>
+  <div class="copy"><small>Só hoje · Leve 6</small><h2>CERVEJA<br>GELADA</h2><p>Lata 350 ml, trincando de gelada</p><div class="price"><span>R$</span><b>4,99</b></div></div>
+  <div class="corner"><svg viewBox="0 0 64 64"><path d="M32 3 57 13.5v19C57 47 46.5 57.5 32 61 17.5 57.5 7 47 7 32.5v-19z" fill="#0f1a3a"/><text x="32" y="40" text-anchor="middle" font-family="Inter" font-weight="900" font-size="21" fill="#ff8a1f">AZ</text></svg></div>
+  <div class="dots"><i class="on"></i><i></i><i></i></div>
+  <div class="sound">🔇 Mudo</div>
+  <div class="progress"></div>
+</div>
+<script>
+const v=(new URLSearchParams(location.hash.slice(1))).get('v')||'logo';
+document.getElementById('v-logo').classList.toggle('hidden',v!=='logo');
+document.getElementById('v-promo').classList.toggle('hidden',v!=='promo');
+</script></body></html>
