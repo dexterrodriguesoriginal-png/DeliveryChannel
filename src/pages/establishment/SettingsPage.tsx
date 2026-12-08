@@ -12,6 +12,7 @@ import { Button } from '../../components/ui/Button';
 import { TenantSettings } from '../../types';
 import { Settings, Save, Check, Clock, AlertCircle, ShieldAlert } from 'lucide-react';
 import { useToast } from '../../context/ToastContext';
+import { PdvRegistersSection } from '../../components/establishment/pdv/PdvRegistersSection';
 import { FulfillmentSettingsCard } from '../../components/establishment/FulfillmentSettingsCard';
 import { validateFulfillmentSettingsUpdate } from '../../lib/pricing/fulfillmentPricing';
 
@@ -241,6 +242,8 @@ export const SettingsPage: React.FC = () => {
         </p>
       </div>
 
+      {/* PDV v2 — E4/E5: caixas, aparelhos pareados e caixas abertos (só com pdv_v2 ligado). */}
+      <PdvRegistersSection tenantId={activeTenant.id} role={activeRole} />
       <DispatchSettings key={activeTenant.id} />
       {!canEdit && (
         <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl flex items-center gap-2.5 text-xs text-amber-800">
