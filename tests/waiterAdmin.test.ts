@@ -5,6 +5,7 @@ const TENANT = '10000000-0000-0000-0000-000000000001';
 const OWNER = '10000000-0000-0000-0000-000000000002';
 const WAITER = '10000000-0000-0000-0000-000000000003';
 const MEMBER = '10000000-0000-0000-0000-000000000004';
+const TICKET = '10000000-0000-0000-0000-0000000000aa';
 const env = { url: 'https://supabase.test', anon: 'anon-key', service: 'service-key' };
 const createInput = { action: 'create', tenantId: TENANT, name: 'João Silva', phone: '(11) 99999-0000', username: 'joao', password: 'senha123', contactEmail: 'contato@example.com' };
 
@@ -29,12 +30,14 @@ beforeEach(() => {
       createUser: vi.fn().mockResolvedValue({ data: { user: { id: WAITER } }, error: null }),
       deleteUser: vi.fn().mockResolvedValue({ error: null }), updateUserById: vi.fn().mockResolvedValue({ error: null }),
     } },
-    rpc: vi.fn().mockImplementation((fn: string) => Promise.resolve({ data: fn === 'waiter_username_state' ? { state: 'FREE' } : true, error: null })),
+    rpc: vi.fn().mockImplementation((fn: string) => Promise.resolve({ data: fn === 'waiter_username_state' ? { state: 'FREE' } : fn === 'auth_provision_ticket_issue' ? TICKET : true, error: null })),
     from: vi.fn().mockImplementation((table: string) => {
       const query = { select: vi.fn(), eq: vi.fn(), maybeSingle: vi.fn().mockResolvedValue({ data: table === 'tenants' ? { slug: 'loja-a' } : { id: MEMBER }, error: null }) };
       query.select.mockReturnValue(query); query.eq.mockReturnValue(query); queries[table] = query; return query;
     }),
   };
+  // A loja é lida com a sessão do chamador (mesmo mock de tabela do admin).
+  caller.from = (...args: any[]) => admin.from(...args);
   factory = vi.fn().mockImplementation((_url: string, key: string) => key === env.anon ? caller : admin);
   handler = createWaiterAdminHandler(factory, env);
 });
@@ -68,12 +71,26 @@ describe('waiter-admin authenticated boundary', () => {
     expect(admin.auth.admin.createUser).not.toHaveBeenCalled();
   });
 
+  it('issues the provision ticket (store + kind + exact email) before creating the login; no ticket, no login', async () => {
+    await post(createInput);
+    expect(admin.rpc).toHaveBeenCalledWith('auth_provision_ticket_issue', {
+      p_tenant: TENANT, p_kind: 'WAITER', p_email: 'joao.loja-a@garcom.deliverychannel.local', p_actor: OWNER,
+    });
+    const order = admin.rpc.mock.invocationCallOrder[admin.rpc.mock.calls.findIndex((c: any[]) => c[0] === 'auth_provision_ticket_issue')];
+    expect(order).toBeLessThan(admin.auth.admin.createUser.mock.invocationCallOrder[0]);
+    admin.auth.admin.createUser.mockClear();
+    admin.rpc.mockImplementation((fn: string) => Promise.resolve(fn === 'auth_provision_ticket_issue'
+      ? { data: null, error: { code: '42501', message: 'FORBIDDEN: sem permissão' } } : { data: { state: 'FREE' }, error: null }));
+    expect((await post(createInput)).status).toBe(403);
+    expect(admin.auth.admin.createUser).not.toHaveBeenCalled();
+  });
+
   it('creates the scoped login with trusted app metadata and provisions the same store', async () => {
     const response = await post(createInput);
     expect(await response.json()).toEqual({ ok: true, userId: WAITER, username: 'joao' });
     expect(admin.auth.admin.createUser).toHaveBeenCalledWith({
       email: 'joao.loja-a@garcom.deliverychannel.local', password: 'senha123', email_confirm: true,
-      user_metadata: { name: 'João Silva', waiter: true }, app_metadata: { waiter_tenant_id: TENANT },
+      user_metadata: { name: 'João Silva', waiter: true, provision_ticket: TICKET }, app_metadata: { waiter_tenant_id: TENANT },
     });
     expect(admin.rpc).toHaveBeenCalledWith('waiter_provision', expect.objectContaining({ p_tenant: TENANT, p_user: WAITER, p_created_by: OWNER, p_contact_email: 'contato@example.com' }));
     expect(admin.auth.admin.deleteUser).not.toHaveBeenCalled();
@@ -114,7 +131,7 @@ describe('waiter-admin authenticated boundary', () => {
   });
 
   it('rolls back only its newly created account when provisioning loses a username race', async () => {
-    admin.rpc.mockImplementation((fn: string) => Promise.resolve(fn === 'waiter_provision'
+    admin.rpc.mockImplementation((fn: string) => Promise.resolve(fn === 'auth_provision_ticket_issue' ? { data: TICKET, error: null } : fn === 'waiter_provision'
       ? { error: { code: 'P0412', message: 'internal constraint detail' } } : { data: { state: 'FREE' }, error: null }));
     const response = await post(createInput);
     expect(response.status).toBe(409);
@@ -209,7 +226,7 @@ describe('waiter-admin authenticated boundary', () => {
     { status: 422, message: 'A user with this email address has already been registered' },
   ])('reuses a trusted orphan identity and provisions a previous membership (%j)', async (duplicate) => {
     admin.auth.admin.createUser.mockResolvedValueOnce({ data: { user: null }, error: duplicate });
-    admin.rpc.mockImplementation((fn: string) => Promise.resolve({ data: fn === 'waiter_username_state' ? { state: 'FREE' } : fn === 'waiter_reusable_identity' ? WAITER : null, error: null }));
+    admin.rpc.mockImplementation((fn: string) => Promise.resolve(fn === 'auth_provision_ticket_issue' ? { data: TICKET, error: null } : { data: fn === 'waiter_username_state' ? { state: 'FREE' } : fn === 'waiter_reusable_identity' ? WAITER : null, error: null }));
     const response = await post({ ...createInput, photoDataUrl: 'data:image/png;base64,aGVsbG8=' });
     expect(await response.json()).toMatchObject({ ok: true, userId: WAITER });
     expect(admin.rpc).toHaveBeenCalledWith('waiter_reusable_identity', { p_tenant: TENANT, p_username: 'joao' });
@@ -222,7 +239,7 @@ describe('waiter-admin authenticated boundary', () => {
 
   it('does not reset or delete an identity the scoped resolver rejects', async () => {
     admin.auth.admin.createUser.mockResolvedValueOnce({ data: {}, error: { code: 'email_exists' } });
-    admin.rpc.mockImplementation((fn: string) => Promise.resolve({ data: fn === 'waiter_username_state' ? { state: 'FREE' } : null, error: null }));
+    admin.rpc.mockImplementation((fn: string) => Promise.resolve(fn === 'auth_provision_ticket_issue' ? { data: TICKET, error: null } : { data: fn === 'waiter_username_state' ? { state: 'FREE' } : null, error: null }));
     expect((await post(createInput)).status).toBe(409);
     expect(admin.auth.admin.updateUserById).not.toHaveBeenCalled();
     expect(admin.auth.admin.deleteUser).not.toHaveBeenCalled();
@@ -230,7 +247,7 @@ describe('waiter-admin authenticated boundary', () => {
 
   it('keeps a reused identity when membership provisioning fails', async () => {
     admin.auth.admin.createUser.mockResolvedValueOnce({ data: {}, error: { code: 'email_exists' } });
-    admin.rpc.mockImplementation((fn: string) => Promise.resolve(fn === 'waiter_provision'
+    admin.rpc.mockImplementation((fn: string) => Promise.resolve(fn === 'auth_provision_ticket_issue' ? { data: TICKET, error: null } : fn === 'waiter_provision'
       ? { error: { code: '23505', message: 'duplicate user phone=11999990000 contato@example.com' } }
       : { data: fn === 'waiter_username_state' ? { state: 'FREE' } : WAITER, error: null }));
     const response = await post({ ...createInput, photoDataUrl: 'data:image/png;base64,aGVsbG8=' });
@@ -273,7 +290,7 @@ describe('waiter-admin authenticated boundary', () => {
   });
 
   it('logs a failed rollback separately and preserves the original diagnostic stage', async () => {
-    admin.rpc.mockImplementation((fn: string) => Promise.resolve(fn === 'waiter_provision'
+    admin.rpc.mockImplementation((fn: string) => Promise.resolve(fn === 'auth_provision_ticket_issue' ? { data: TICKET, error: null } : fn === 'waiter_provision'
       ? { error: { code: '23505', message: 'private SQL detail' } } : { data: { state: 'FREE' }, error: null }));
     admin.auth.admin.deleteUser.mockResolvedValueOnce({ error: { code: 'unexpected_failure', status: 500, message: 'secret rollback error' } });
     const response = await post(createInput);
