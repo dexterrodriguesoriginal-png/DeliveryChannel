@@ -10,6 +10,7 @@ const h = vi.hoisted(() => ({
   tools: { waiter: true, kitchen: true },
   settings: { listTools: vi.fn(), listPermissions: vi.fn(), setPermission: vi.fn() },
   members: [] as any[], directory: [] as any[] | null,
+  modules: [] as any[],
   toast: vi.fn(),
   team: { listTeamMembers: vi.fn(), listPendingInvites: vi.fn(), createInvite: vi.fn(), removeTeamMember: vi.fn(), revokeInvite: vi.fn(), resendInvite: vi.fn() },
   waiter: { directory: vi.fn(), createWaiter: vi.fn(), deleteWaiter: vi.fn(), setActive: vi.fn(), reactivateWaiter: vi.fn() },
@@ -19,7 +20,8 @@ vi.mock('../../../context/ToastContext', () => ({ useToast: () => ({ showToast: 
 vi.mock('../../../repositories/storeTeamRepository', () => ({ storeTeamRepository: h.settings }));
 vi.mock('../../../repositories/teamRepository', () => ({ teamRepository: h.team }));
 vi.mock('../../../repositories/waiterV2Repository', () => ({ waiterV2Repository: h.waiter, WaiterAdminError: class extends Error {} }));
-vi.mock('../../../repositories/staffRepository', () => ({ staffRepository: { list: vi.fn().mockResolvedValue(null) } }));
+vi.mock('../../../repositories/staffRepository', () => ({ staffRepository: { list: vi.fn().mockResolvedValue([]) } }));
+vi.mock('../../../repositories/tenantModuleRepository', () => ({ tenantModuleRepository: { getForTenant: vi.fn(async () => ({ available: true, modules: h.modules, businessType: null })) } }));
 vi.mock('../../../components/establishment/WaiterPhonePairingCard', () => ({ WaiterPhonePairingCard: () => null }));
 vi.mock('../../../components/establishment/WaiterAccessBlock', () => ({ WaiterAccessBlock: () => null }));
 vi.mock('../../../components/establishment/waiter/TableMoveApprovalSetting', () => ({ TableMoveApprovalSetting: () => null }));
@@ -33,7 +35,7 @@ const member = (id: string, name: string, username: string | null) => ({
 beforeEach(() => {
   Object.values(h.team).forEach(fn => fn.mockReset()); Object.values(h.waiter).forEach(fn => fn.mockReset()); h.toast.mockReset();
   h.tenant = { id: 'tenant-a', name: 'Loja A', slug: 'loja-a' };
-  h.role = 'OWNER'; h.tools = { waiter: true, kitchen: true };
+  h.role = 'OWNER'; h.tools = { waiter: true, kitchen: true }; h.modules = [];
   h.settings.listTools.mockImplementation(async () => h.tools);
   h.settings.listPermissions.mockResolvedValue([]);
   h.settings.setPermission.mockReset();
@@ -334,3 +336,17 @@ describe('Entrega 1.1: diretório, abas e convites', () => {
   });
 });
 
+describe('PDV v2: painel Funcionários segue o interruptor pdv_v2', () => {
+  it('não aparece com o interruptor desligado, mesmo com a migração', async () => {
+    h.modules = [{ key: 'pos', enabled: true, config: {} }];
+    render(<TeamPage />);
+    await screen.findByText('Equipe & Permissões da Loja');
+    await new Promise(r => setTimeout(r, 50));
+    expect(screen.queryByTestId('staff-panel')).toBeNull();
+  });
+  it('aparece com pos ligado e pdv_v2 = true', async () => {
+    h.modules = [{ key: 'pos', enabled: true, config: { pdv_v2: true } }];
+    render(<TeamPage />);
+    expect(await screen.findByTestId('staff-panel')).toBeTruthy();
+  });
+});
