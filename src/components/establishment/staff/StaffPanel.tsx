@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  BadgeCheck, CalendarClock, Clock3, Eye, EyeOff, KeyRound, LockKeyhole, MoreHorizontal, Pencil, Phone, Power, Search,
+  BadgeCheck, CalendarClock, ChefHat, Package, Receipt, Clock3, Eye, EyeOff, KeyRound, LockKeyhole, MoreHorizontal, Pencil, Phone, Power, Search,
   ShieldCheck, Sparkles, UserPlus, UsersRound, Wand2, X,
 } from 'lucide-react';
 import { Modal } from '../../ui/Modal';
@@ -30,6 +30,11 @@ type Filter = 'ALL' | StaffRole | 'SUSPENDED';
 type Dialog =
   | { kind: 'create' } | { kind: 'edit'; member: StaffMember } | { kind: 'password'; member: StaffMember }
   | { kind: 'pin'; member: StaffMember } | { kind: 'suspend'; member: StaffMember } | null;
+
+const ROLE_ICON: Record<StaffRole, React.ReactNode> = {
+  CASHIER: <Receipt className="h-4 w-4" />, MANAGER: <ShieldCheck className="h-4 w-4" />, OPERATOR: <Package className="h-4 w-4" />,
+  KITCHEN: <ChefHat className="h-4 w-4" />, WAITER: <UsersRound className="h-4 w-4" />,
+};
 
 const randomInt = (max: number) => {
   const a = new Uint32Array(1);
@@ -349,7 +354,7 @@ const PasswordInput: React.FC<{ id: string; value: string; onChange(v: string): 
     <div className="flex gap-2">
       <div className="relative flex-1">
         <input id={id} type={show ? 'text' : 'password'} value={value} onChange={e => onChange(e.target.value)} autoComplete="new-password"
-          className={`${fieldCls} pr-10 font-mono tracking-wide`} placeholder="mínimo 8 caracteres" />
+          className={`${fieldCls} pr-10 ${value ? 'font-mono tracking-wide' : ''}`} placeholder="mínimo 8 caracteres" />
         <button type="button" onClick={() => setShow(v => !v)} aria-label={show ? 'Ocultar senha' : 'Mostrar senha'}
           className="absolute right-2 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-lg text-gray-400 hover:text-gray-700">
           {show ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -418,7 +423,7 @@ const StaffFormDialog: React.FC<{
               return (
                 <label key={r} className={`flex cursor-pointer items-start gap-3 rounded-2xl border p-3 transition ${on ? 'border-emerald-500 bg-emerald-50/60 ring-4 ring-emerald-500/10' : 'border-gray-200 hover:border-gray-300 hover:bg-gray-50'}`}>
                   <input type="radio" name="staff-role" value={r} checked={on} onChange={() => setV({ ...v, role: r })} className="sr-only" />
-                  <span className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br text-xs font-bold text-white ${meta.avatar}`}>{meta.label[0]}</span>
+                  <span className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br text-white shadow-sm ${meta.avatar}`}>{ROLE_ICON[r]}</span>
                   <span>
                     <span className="block text-sm font-semibold text-gray-900">{meta.label}</span>
                     <span className="block text-xs text-gray-500">{meta.hint}</span>
@@ -488,8 +493,8 @@ const PinDialog: React.FC<{ member: StaffMember; onClose(): void; onSubmit(pin: 
         <div className="relative mx-auto w-fit">
           <div aria-hidden className="flex gap-2.5">
             {Array.from({ length: 6 }).map((_, i) => (
-              <span key={i} className={`flex h-12 w-10 items-center justify-center rounded-2xl border-2 text-xl transition ${i < pin.length ? 'border-emerald-500 bg-emerald-50 text-emerald-700' : i < 4 ? 'border-gray-200' : 'border-dashed border-gray-200'}`}>
-                {i < pin.length ? '•' : ''}
+              <span key={i} className={`flex h-14 w-11 items-center justify-center rounded-2xl border-2 transition ${i < pin.length ? 'border-emerald-500 bg-emerald-50 text-emerald-700' : i < 4 ? 'border-gray-200' : 'border-dashed border-gray-200'}`}>
+                {i < pin.length ? <span className="h-3 w-3 rounded-full bg-emerald-600" /> : null}
               </span>
             ))}
           </div>
