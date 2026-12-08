@@ -63,7 +63,10 @@ export function createStaffAdminHandler(createClient: (...args: any[]) => any, e
 
       const actorId = String(who.user.id);
       const admin = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
-      const { data: tenant } = await admin.from('tenants').select('slug').eq('id', tenantId).maybeSingle();
+      // A loja é lida com a sessão do dono/gerente (já autorizado acima): não depende de grants
+      // de tabela do service_role, que variam entre ambientes. Fallback para o cliente admin.
+      let { data: tenant } = await caller.from('tenants').select('slug').eq('id', tenantId).maybeSingle();
+      if (!tenant?.slug) ({ data: tenant } = await admin.from('tenants').select('slug').eq('id', tenantId).maybeSingle());
       if (!tenant?.slug) return fail(404, 'NOT_FOUND', 'Loja não encontrada.');
       const userId = String(body?.userId ?? '');
 
