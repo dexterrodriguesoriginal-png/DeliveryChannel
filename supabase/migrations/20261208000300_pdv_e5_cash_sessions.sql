@@ -220,7 +220,8 @@ BEGIN
 END $$;
 
 -- Sessão aberta do operador logado nesta loja (pelo aparelho) e, se o caixa do aparelho estiver ocupado por
--- outra pessoa, só o nome dela. Nunca devolve números de outros caixas.
+-- outra pessoa, só o nome dela. Aparelho sem caixa fixo recebe a lista de caixas ativos (ocupado sim/não).
+-- Nunca devolve valores de outros caixas.
 CREATE FUNCTION public.pdv_my_cash_session(p_device_token text) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = '' AS $$
 DECLARE d public.pdv_devices; v_uid uuid := auth.uid(); v_id uuid; v_busy uuid;
@@ -240,7 +241,12 @@ BEGIN
   RETURN jsonb_build_object(
     'session', CASE WHEN v_id IS NULL THEN NULL ELSE public._pdv_cash_session_json(v_id) END,
     'can_open', public._store_user_permission(v_uid, d.tenant_id, 'manage_cashier'),
-    'register_busy_by', CASE WHEN v_busy IS NULL THEN NULL ELSE public._pdv_operator_name(d.tenant_id, v_busy) END);
+    'register_busy_by', CASE WHEN v_busy IS NULL THEN NULL ELSE public._pdv_operator_name(d.tenant_id, v_busy) END,
+    -- Aparelho sem caixa fixo: caixas ativos para escolher (só número, nome e se está ocupado).
+    'registers', CASE WHEN d.register_id IS NOT NULL THEN NULL ELSE COALESCE((SELECT jsonb_agg(jsonb_build_object(
+        'id', r.id, 'number', r.number, 'name', r.name,
+        'busy', EXISTS (SELECT 1 FROM public.pdv_cash_sessions s WHERE s.register_id = r.id AND s.status = 'OPEN')) ORDER BY r.number)
+      FROM public.pdv_registers r WHERE r.tenant_id = d.tenant_id AND r.active), '[]'::jsonb) END);
 END $$;
 
 -- Painel (dono/gerente): sessões da loja.

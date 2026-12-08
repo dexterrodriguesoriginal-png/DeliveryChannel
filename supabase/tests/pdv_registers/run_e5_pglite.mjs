@@ -63,6 +63,9 @@ await expectErr('índice único parcial barra 2ª sessão aberta do mesmo operad
 await expectErr('índice único parcial barra 2ª sessão aberta no mesmo caixa mesmo por fora da RPC', () =>
   q(`INSERT INTO public.pdv_cash_sessions(tenant_id, register_id, operator_id, opening_float) VALUES ($1,$2,$3,0)`, [T, R1, CASHIER2]), /duplicate key|unique/);
 // Aparelho sem caixa fixo: escolhe o caixa.
+m = await mine(CASHIER2, PFREE.device_token);
+ok('aparelho sem caixa fixo recebe os caixas ativos com ocupado sim/não (sem valores)', JSON.stringify(m.registers?.map(r => [r.number, r.busy])) === JSON.stringify([[1, true], [2, false], [3, false]]) && !JSON.stringify(m).includes('150'));
+ok('aparelho com caixa fixo não recebe lista de caixas', (await mine(CASHIER, P1.device_token)).registers === null);
 await expectErr('aparelho sem caixa fixo exige escolher o caixa', () => open(CASHIER2, PFREE.device_token, 0), /REGISTER_REQUIRED/);
 await expectErr('aparelho sem caixa fixo não abre caixa já ocupado', () => open(CASHIER2, PFREE.device_token, 0, R1), /REGISTER_BUSY/);
 const S2 = await open(CASHIER2, PFREE.device_token, 0, R2);
