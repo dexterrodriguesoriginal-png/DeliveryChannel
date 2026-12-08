@@ -70,6 +70,9 @@ async function savePdvProduct(
       throw new Error('Este código de barras já está cadastrado nesta loja. Confira o código principal e os adicionais.');
     }
   }
+  if (error?.code === '23514' && /products_pdv_weight_check|products_pdv_plu_check/.test(error.message)) {
+    throw new Error('Produto vendido por peso precisa de unidade quilograma ou grama, e o PLU só vale para produto por peso.');
+  }
   if (error?.code === '23514' && error.message.includes('products_pdv_unit_check')) {
     throw new Error('Para cadastrar um código principal ou vender por peso, selecione unidade, quilograma ou grama.');
   }
@@ -176,7 +179,8 @@ export const productRepository = {
           description: data.description ? data.description.trim() : '',
           price: data.price,
           promotional_price: data.promotionalPrice && data.promotionalPrice > 0 ? data.promotionalPrice : null,
-          cost_price: data.cost ?? null,
+          // Custo zero só vale com os campos do PDV; no cadastro antigo continua sendo "sem custo" (média de estoque).
+          cost_price: data.extraBarcodes !== undefined ? (data.cost ?? null) : (data.cost && data.cost > 0 ? data.cost : null),
           sku: data.sku && data.sku.trim() ? data.sku.trim() : null,
           image_url: data.imageUrl || 'https://images.unsplash.com/photo-1510812431401-41d2bd2722f3?w=600&auto=format&fit=crop&q=80',
           is_active: data.isActive !== undefined ? data.isActive : true,
@@ -227,7 +231,9 @@ export const productRepository = {
           dbUpdates.promotional_price = updates.promotionalPrice > 0 ? updates.promotionalPrice : null;
         }
         if (updates.cost !== undefined) {
-          dbUpdates.cost_price = updates.cost;
+          dbUpdates.cost_price = updates.extraBarcodes !== undefined
+            ? updates.cost
+            : (updates.cost && updates.cost > 0 ? updates.cost : null);
         }
         if (updates.sku !== undefined) {
           dbUpdates.sku = updates.sku.trim() ? updates.sku.trim() : null;

@@ -198,7 +198,9 @@ export const ProductsPage: React.FC<{ onNavigate?: (tab: string) => void }> = ({
         categoryId: formData.categoryId || '',
         price: parseFloat(formData.price) || 0,
         promotionalPrice: formData.promotionalPrice ? parseFloat(formData.promotionalPrice) : undefined,
-        cost: formData.cost ? Number(formData.cost) : null,
+        cost: showPdvFields
+          ? (formData.cost ? Number(formData.cost) : null)
+          : (formData.cost ? parseFloat(formData.cost) : undefined),
         sku: formData.sku ? formData.sku.trim() : undefined,
         unit: formData.unit,
         ...(showPdvFields && {
@@ -701,7 +703,7 @@ export const ProductsPage: React.FC<{ onNavigate?: (tab: string) => void }> = ({
                 onChange={e => setFormData({ ...formData, unit: e.target.value })}
                 className="w-full px-3 py-2 text-xs border border-gray-300 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none bg-white text-gray-700"
               >
-                <option value="un">Unidade (un)</option>
+                {!(showPdvFields && formData.soldByWeight) && <option value="un">Unidade (un)</option>}
                 <option value="kg">Quilograma (kg)</option>
                 <option value="g">Grama (g)</option>
                 {!showPdvFields && <>
@@ -777,7 +779,7 @@ export const ProductsPage: React.FC<{ onNavigate?: (tab: string) => void }> = ({
                       className="peer sr-only"
                     />
                     <span aria-hidden="true" className="relative h-6 w-11 shrink-0 rounded-full bg-gray-300 after:absolute after:left-0.5 after:top-0.5 after:h-5 after:w-5 after:rounded-full after:bg-white after:transition-transform peer-checked:bg-emerald-600 peer-checked:after:translate-x-5 peer-focus-visible:ring-2 peer-focus-visible:ring-emerald-500 peer-focus-visible:ring-offset-2" />
-                    Vendido por peso (kg)
+                    Vendido por peso
                   </label>
                   {formData.soldByWeight && (
                     <Input
