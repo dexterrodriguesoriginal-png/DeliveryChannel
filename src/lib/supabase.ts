@@ -9,6 +9,9 @@ const supabasePublishableKey =
   env.VITE_SUPABASE_ANON_KEY || 
   '';
 
+/** Chave publicável (anon). Usada por clientes dedicados com sessão própria (ex.: aparelho do PDV v2). */
+export const supabasePublicKey = supabasePublishableKey;
+
 export const isSupabaseConfigured = Boolean(
   supabaseUrl && 
   supabasePublishableKey && 
