@@ -63,7 +63,10 @@ export function createStaffAdminHandler(createClient: (...args: any[]) => any, e
 
       const actorId = String(who.user.id);
       const admin = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
-      const { data: tenant } = await admin.from('tenants').select('slug').eq('id', tenantId).maybeSingle();
+      // A loja é lida com a sessão do dono/gerente (já autorizado acima): não depende de grants
+      // de tabela do service_role, que variam entre ambientes. Fallback para o cliente admin.
+      let { data: tenant } = await caller.from('tenants').select('slug').eq('id', tenantId).maybeSingle();
+      if (!tenant?.slug) ({ data: tenant } = await admin.from('tenants').select('slug').eq('id', tenantId).maybeSingle());
       if (!tenant?.slug) return fail(404, 'NOT_FOUND', 'Loja não encontrada.');
       const userId = String(body?.userId ?? '');
 
@@ -87,9 +90,16 @@ export function createStaffAdminHandler(createClient: (...args: any[]) => any, e
 
         const email = staffSyntheticEmail(username, tenant.slug);
         stage = 'auth_create';
+        // Tíquete de uso único (2 min) preso a loja + tipo + e-mail: o Auth insere o usuário antes de gravar o
+        // app_metadata, então o gatilho de termos reconhece a conta criada pelo dono por este tíquete.
+        const { data: ticket, error: ticketError } = await admin.rpc('auth_provision_ticket_issue', {
+          p_tenant: tenantId, p_kind: 'STAFF', p_email: email, p_actor: actorId,
+        });
+        if (ticketError) return serverError(ticketError, action, stage);
+        if (typeof ticket !== 'string' || !validId(ticket)) return serverError(new Error('PROVISION_TICKET_MISSING'), action, stage);
         const created = await admin.auth.admin.createUser({
           email, password: String(body.password), email_confirm: true,
-          user_metadata: { name, staff: true }, app_metadata: { staff_tenant_id: tenantId },
+          user_metadata: { name, staff: true, provision_ticket: ticket }, app_metadata: { staff_tenant_id: tenantId },
         });
         let newId = created.data?.user?.id as string | undefined;
         let newlyCreated = !created.error && !!newId;
@@ -185,6 +195,7 @@ function serverError(error: any, action: string, stage: Stage): Response {
   const message = String(error?.message || '');
   if (['PGRST202', '42883'].includes(code)) return fail(503, 'STAFF_SETUP_REQUIRED', 'O cadastro de funcionários precisa de uma atualização no servidor. Solicite ao suporte.', { stage });
   if (code === 'P0412' || code === '23505' || isDuplicateIdentity(error)) return fail(409, 'USERNAME_TAKEN', 'O usuário já existe nesta loja. Escolha outro nome de usuário.', { stage });
+  if (code === '54000' || /RATE_LIMITED/.test(message)) return fail(429, 'RATE_LIMITED', 'Muitos cadastros em andamento. Tente novamente em instantes.', { stage });
   if (code === '42501' || /FORBIDDEN/.test(message)) return fail(403, 'FORBIDDEN', 'Você não tem permissão para esta alteração.', { stage });
   if (code === 'P0002' || /STAFF_NOT_FOUND/.test(message)) return fail(404, 'NOT_FOUND', 'Funcionário não encontrado nesta loja.', { stage });
   if (stage === 'auth_create' && (/weak_password/.test(code) || /password.*(?:weak|short|least|length)/i.test(message))) return fail(400, 'INVALID_INPUT', 'A senha não atende aos requisitos de segurança. Escolha uma senha mais forte.', { stage });

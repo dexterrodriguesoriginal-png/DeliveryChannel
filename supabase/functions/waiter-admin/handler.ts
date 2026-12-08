@@ -102,7 +102,10 @@ export function createWaiterAdminHandler(createClient: (...args: any[]) => any, 
       if (canManageTeam !== true) return fail(403, 'FORBIDDEN', 'Você não tem permissão para gerenciar a equipe desta loja.');
 
       const admin = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
-      const { data: tenant } = await admin.from('tenants').select('slug').eq('id', tenantId).maybeSingle();
+      // A loja é lida com a sessão do dono/gerente (já autorizado acima): não depende de grants
+      // de tabela do service_role, que variam entre ambientes. Fallback para o cliente admin.
+      let { data: tenant } = await caller.from('tenants').select('slug').eq('id', tenantId).maybeSingle();
+      if (!tenant?.slug) ({ data: tenant } = await admin.from('tenants').select('slug').eq('id', tenantId).maybeSingle());
       if (!tenant?.slug) return fail(404, 'NOT_FOUND', 'Loja não encontrada.');
       const userId = String(body?.userId ?? '');
 
@@ -132,9 +135,16 @@ export function createWaiterAdminHandler(createClient: (...args: any[]) => any, 
         }
         const email = waiterSyntheticEmail(username, tenant.slug);
         stage = 'auth_create';
+        // Tíquete de uso único (2 min) preso a loja + tipo + e-mail: o Auth insere o usuário antes de gravar o
+        // app_metadata, então o gatilho de termos reconhece a conta criada pelo dono por este tíquete.
+        const { data: ticket, error: ticketError } = await admin.rpc('auth_provision_ticket_issue', {
+          p_tenant: tenantId, p_kind: 'WAITER', p_email: email, p_actor: String(who.user.id),
+        });
+        if (ticketError) return serverError(ticketError, action, stage);
+        if (typeof ticket !== 'string' || !validId(ticket)) return serverError(new Error('PROVISION_TICKET_MISSING'), action, stage);
         const created = await admin.auth.admin.createUser({
           email, password: String(body.password), email_confirm: true,
-          user_metadata: { name, waiter: true }, app_metadata: { waiter_tenant_id: tenantId },
+          user_metadata: { name, waiter: true, provision_ticket: ticket }, app_metadata: { waiter_tenant_id: tenantId },
         });
         let newId = created.data?.user?.id as string | undefined;
         let newlyCreated = !created.error && !!newId;
@@ -270,7 +280,8 @@ function serverError(error: any, action: string, stage: Stage): Response {
   }
   if (code === 'P0412' || code === '23505' || isDuplicateIdentity(error)) return fail(409, 'USERNAME_TAKEN', 'O usuário já existe nesta loja. Escolha outro nome de usuário.', extra);
   if (/TOOL_DISABLED/.test(message)) return fail(403, 'TOOL_DISABLED', 'A ferramenta Garçom está desativada. Peça ao dono da loja para ativá-la em Ferramentas.', extra);
-  if (code === '42501') return fail(403, 'FORBIDDEN', 'Você não tem permissão para gerenciar garçons nesta loja.', extra);
+  if (code === '54000' || /RATE_LIMITED/.test(message)) return fail(429, 'RATE_LIMITED', 'Muitos cadastros em andamento. Tente novamente em instantes.', extra);
+  if (code === '42501' || /FORBIDDEN/.test(message)) return fail(403, 'FORBIDDEN', 'Você não tem permissão para gerenciar garçons nesta loja.', extra);
   if (message === 'PHOTO_TOO_LARGE') return fail(400, 'PHOTO_TOO_LARGE', 'A foto deve ter até 256 KB. Escolha uma imagem menor.', extra);
   if (message === 'PHOTO_INVALID') return fail(400, 'PHOTO_INVALID', 'Foto inválida. Use uma imagem JPG, PNG ou WebP.', extra);
   if (message === 'PHOTO_BUCKET_MISSING') return fail(503, 'PHOTO_BUCKET_MISSING', 'O armazenamento de fotos precisa ser configurado. Solicite ao suporte ou cadastre sem foto.', extra);

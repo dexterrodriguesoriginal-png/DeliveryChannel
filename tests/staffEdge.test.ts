@@ -6,6 +6,7 @@ const TENANT = '20000000-0000-0000-0000-000000000001';
 const OWNER = '20000000-0000-0000-0000-000000000002';
 const STAFF = '20000000-0000-0000-0000-000000000003';
 const OLD = '20000000-0000-0000-0000-000000000004';
+const TICKET = '20000000-0000-0000-0000-0000000000aa';
 const env = { url: 'https://supabase.test', anon: 'anon-key', service: 'service-key' };
 const createInput = { action: 'create', tenantId: TENANT, name: 'Ana Caixa', phone: '(11) 98888-7777', username: 'Ana', role: 'CASHIER', password: 'senha1234', shiftLabel: 'Manhã' };
 
@@ -17,7 +18,7 @@ const post = (body: Record<string, unknown>, token = 'caller-jwt') => handler(ne
 
 beforeEach(() => {
   vi.spyOn(console, 'error').mockImplementation(() => {});
-  rpcData = { staff_username_state: { state: 'FREE' }, staff_reusable_identity: null };
+  rpcData = { staff_username_state: { state: 'FREE' }, staff_reusable_identity: null, auth_provision_ticket_issue: TICKET };
   caller = { auth: { getUser: vi.fn().mockResolvedValue({ data: { user: { id: OWNER } }, error: null }) }, rpc: vi.fn().mockResolvedValue({ data: true, error: null }) };
   admin = {
     auth: { admin: {
@@ -30,6 +31,8 @@ beforeEach(() => {
       query.select.mockReturnValue(query); query.eq.mockReturnValue(query); return query;
     }),
   };
+  // A loja é lida com a sessão do chamador (mesmo mock de tabela do admin).
+  caller.from = (...args: any[]) => admin.from(...args);
   factory = vi.fn().mockImplementation((_url: string, key: string) => key === env.anon ? caller : admin);
   handler = createStaffAdminHandler(factory, env);
 });
@@ -60,11 +63,27 @@ describe('staff-admin', () => {
     expect(await res.json()).toEqual({ ok: true, userId: STAFF, username: 'ana' });
     expect(admin.auth.admin.createUser).toHaveBeenCalledWith({
       email: 'ana.loja-a@staff.deliverychannel.local', password: 'senha1234', email_confirm: true,
-      user_metadata: { name: 'Ana Caixa', staff: true }, app_metadata: { staff_tenant_id: TENANT },
+      user_metadata: { name: 'Ana Caixa', staff: true, provision_ticket: TICKET }, app_metadata: { staff_tenant_id: TENANT },
     });
     expect(admin.rpc).toHaveBeenCalledWith('staff_provision', expect.objectContaining({
       p_tenant: TENANT, p_user: STAFF, p_role: 'CASHIER', p_phone: '11988887777', p_shift_label: 'Manhã', p_created_by: OWNER,
     }));
+  });
+
+  it('emite o tíquete de provisão (loja + tipo + e-mail exato) antes de criar a conta; sem tíquete não cria', async () => {
+    await post(createInput);
+    expect(admin.rpc).toHaveBeenCalledWith('auth_provision_ticket_issue', {
+      p_tenant: TENANT, p_kind: 'STAFF', p_email: 'ana.loja-a@staff.deliverychannel.local', p_actor: OWNER,
+    });
+    const order = admin.rpc.mock.invocationCallOrder[admin.rpc.mock.calls.findIndex((c: any[]) => c[0] === 'auth_provision_ticket_issue')];
+    expect(order).toBeLessThan(admin.auth.admin.createUser.mock.invocationCallOrder[0]);
+    admin.auth.admin.createUser.mockClear();
+    rpcData.auth_provision_ticket_issue = null;
+    expect((await post(createInput)).status).toBe(500);
+    admin.rpc.mockImplementationOnce(() => Promise.resolve({ data: { state: 'FREE' }, error: null }))
+      .mockImplementationOnce(() => Promise.resolve({ data: null, error: { code: '54000', message: 'RATE_LIMITED: muitos' } }));
+    expect((await post(createInput)).status).toBe(429);
+    expect(admin.auth.admin.createUser).not.toHaveBeenCalled();
   });
 
   it('valida entrada: função de garçom não é criada aqui; senha curta; telefone ruim', async () => {
