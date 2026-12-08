@@ -25,6 +25,14 @@ await db.exec(`
 `);
 await db.exec(sql.slice(sql.indexOf('CREATE POLICY "products_staff_select"')).split('-- ----')[0]);
 await db.exec('ALTER TABLE public.products ADD COLUMN stock_is_resale boolean NOT NULL DEFAULT false, ADD COLUMN is_demo boolean NOT NULL DEFAULT false');
+// Base real do estoque (fase 1): colunas, UNIQUE (tenant_id, id) e o gatilho UPDATE OF unit que bloqueia ALTER TYPE (visto no staging).
+await db.exec(`ALTER TABLE public.products
+  ADD COLUMN stock_unit varchar(2) NOT NULL DEFAULT 'un' CHECK (stock_unit IN ('un', 'kg', 'g', 'l', 'ml')),
+  ADD COLUMN min_stock numeric(14,3) NOT NULL DEFAULT 5 CHECK (min_stock >= 0),
+  ADD CONSTRAINT products_tenant_id_id_stock_key UNIQUE (tenant_id, id)`);
+await db.exec(extractFn('supabase/migrations/20261020003100_stock_phase1.sql', 'CREATE OR REPLACE FUNCTION public._stock_product_defaults()', '$$;'));
+await db.exec(`CREATE TRIGGER stock_product_defaults BEFORE INSERT OR UPDATE OF unit, min_stock_alert ON public.products
+  FOR EACH ROW EXECUTE FUNCTION public._stock_product_defaults()`);
 await db.exec(read(permissions).split('\n').filter(line => /^CREATE POLICY entrega1_.* ON public\.products /.test(line)).join('\n'));
 
 const snapshot = async () => (await q(`

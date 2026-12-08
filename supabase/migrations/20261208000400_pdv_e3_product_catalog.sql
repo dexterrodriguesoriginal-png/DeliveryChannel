@@ -1,13 +1,27 @@
 BEGIN;
 SET LOCAL lock_timeout = '5s';
 
--- unit and categories.image_url already exist in the original catalog.
+-- The composite FKs below need UNIQUE (tenant_id, id) on products; stock phase 1 already created it.
+-- Reuse it instead of building a duplicate index, and fail closed if an environment does not have it.
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint
+        WHERE conrelid = 'public.products'::regclass AND contype = 'u'
+          AND conkey = ARRAY[
+              (SELECT attnum FROM pg_attribute WHERE attrelid = 'public.products'::regclass AND attname = 'tenant_id'),
+              (SELECT attnum FROM pg_attribute WHERE attrelid = 'public.products'::regclass AND attname = 'id')]
+    ) THEN
+        RAISE EXCEPTION 'PRECONDITION_FAILED: products precisa de UNIQUE (tenant_id, id) (stock phase 1).';
+    END IF;
+END $$;
+
+-- unit (varchar(16)) and categories.image_url already exist in the original catalog. The column type is left
+-- alone on purpose: the live stock_product_defaults trigger (UPDATE OF unit) forbids ALTER COLUMN ... TYPE.
 ALTER TABLE public.products
-    ALTER COLUMN unit TYPE text,
     ADD COLUMN sold_by_weight boolean NOT NULL DEFAULT false,
     ADD COLUMN scale_plu text CHECK (scale_plu ~ '^[0-9]{4,6}$'),
     ADD COLUMN barcode text CHECK (barcode <> '' AND barcode = btrim(barcode)),
-    ADD CONSTRAINT products_tenant_id_id_key UNIQUE (tenant_id, id),
     ADD CONSTRAINT products_pdv_unit_check CHECK (
         unit IN ('un', 'kg', 'g') OR (NOT sold_by_weight AND scale_plu IS NULL AND barcode IS NULL)
     ),
