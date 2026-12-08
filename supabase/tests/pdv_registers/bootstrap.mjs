@@ -17,7 +17,7 @@ export const root = path.resolve(here, '../../..');
 export const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
 export const strip = (sql) => sql.replace(/NOTIFY pgrst[^;]*;/g, '');
 
-function extractFn(file, startMarker, endMarker = '$$;') {
+export function extractFn(file, startMarker, endMarker = '$$;') {
   const src = read(file);
   const i = src.indexOf(startMarker);
   if (i < 0) throw new Error(`marker ${startMarker} em ${file}`);
