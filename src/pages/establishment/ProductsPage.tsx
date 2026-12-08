@@ -726,7 +726,6 @@ export const ProductsPage: React.FC<{ onNavigate?: (tab: string) => void }> = ({
                     placeholder="Digite ou escaneie o código principal"
                     value={formData.barcode}
                     onChange={e => setFormData({ ...formData, barcode: e.target.value })}
-                    className="h-10 rounded-xl px-3 text-base sm:text-sm"
                     onKeyDown={e => { if (e.key === 'Enter') e.preventDefault(); }}
                   />
                   {formData.extraBarcodes.map((code, index) => (
@@ -735,8 +734,7 @@ export const ProductsPage: React.FC<{ onNavigate?: (tab: string) => void }> = ({
                         label={`Código de barras adicional ${index + 1}`}
                         value={code}
                         onChange={e => updateExtraBarcode(index, e.target.value)}
-                        className="h-10 rounded-xl px-3 text-base sm:text-sm"
-                        onKeyDown={e => { if (e.key === 'Enter') e.preventDefault(); }}
+                            onKeyDown={e => { if (e.key === 'Enter') e.preventDefault(); }}
                       />
                       <Button
                         type="button"
@@ -745,7 +743,8 @@ export const ProductsPage: React.FC<{ onNavigate?: (tab: string) => void }> = ({
                         onClick={() => setFormData(prev => ({
                           ...prev, extraBarcodes: prev.extraBarcodes.filter((_, i) => i !== index),
                         }))}
-                        className="h-10 shrink-0 px-3"
+                        size="sm"
+                        className="h-6 min-h-6 shrink-0 px-2"
                       >
                         <X className="h-4 w-4" />
                       </Button>
@@ -756,14 +755,14 @@ export const ProductsPage: React.FC<{ onNavigate?: (tab: string) => void }> = ({
                     variant="outline"
                     leftIcon={<Plus className="h-4 w-4" />}
                     onClick={() => setFormData(prev => ({ ...prev, extraBarcodes: [...prev.extraBarcodes, ''] }))}
-                    className="min-h-10"
+                    size="sm"
                   >
                     Adicionar código
                   </Button>
                 </div>
 
                 <div className="mt-4 grid gap-3 border-t border-emerald-100 pt-3 sm:grid-cols-2">
-                  <label className="flex min-h-10 cursor-pointer items-center gap-3 text-sm font-medium text-gray-800">
+                  <label className="flex min-h-9 cursor-pointer items-center gap-3 text-xs font-semibold text-gray-800">
                     <input
                       type="checkbox"
                       role="switch"
@@ -790,8 +789,7 @@ export const ProductsPage: React.FC<{ onNavigate?: (tab: string) => void }> = ({
                       placeholder="4 a 6 dígitos"
                       value={formData.scalePlu}
                       onChange={e => setFormData({ ...formData, scalePlu: e.target.value })}
-                      className="h-10 rounded-xl px-3 text-base sm:text-sm"
-                    />
+                      />
                   )}
                 </div>
               </fieldset>
