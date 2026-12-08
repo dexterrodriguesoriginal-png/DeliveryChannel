@@ -9,12 +9,14 @@ import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
 import { Badge } from '../../components/ui/Badge';
 import { Modal } from '../../components/ui/Modal';
+import { usePdvV2 } from '../../pdv/usePdvV2';
 import { Category, Product } from '../../types';
 import { Plus, Edit3, Trash2, ArrowUp, ArrowDown, FolderPlus, Layers, Loader2, AlertCircle, Sparkles } from 'lucide-react';
 import { useToast } from '../../context/ToastContext';
 
 export const CategoriesPage: React.FC = () => {
   const { activeTenant, securityContext } = useAuth();
+  const pdvV2 = usePdvV2(activeTenant?.id);
   const { showToast } = useToast();
 
   const [categories, setCategories] = useState<Category[]>([]);
@@ -29,6 +31,7 @@ export const CategoriesPage: React.FC = () => {
     name: '',
     description: '',
     imageUrl: '',
+    color: '',
     isActive: true,
     station: null as Category['station'],
   });
@@ -64,6 +67,7 @@ export const CategoriesPage: React.FC = () => {
       name: '',
       description: '',
       imageUrl: '',
+      color: '',
       isActive: true,
       station: null,
     });
@@ -76,6 +80,7 @@ export const CategoriesPage: React.FC = () => {
       name: c.name,
       description: c.description || '',
       imageUrl: c.imageUrl || '',
+      color: c.color || '',
       isActive: c.isActive,
       station: c.station || null,
     });
@@ -100,7 +105,8 @@ export const CategoriesPage: React.FC = () => {
           isDemo: false,
           name: formData.name,
           description: formData.description || undefined,
-          imageUrl: formData.imageUrl || undefined,
+          imageUrl: formData.imageUrl,
+          ...(pdvV2 && { color: formData.color || null }),
           isActive: formData.isActive,
           station: formData.station,
         });
@@ -114,7 +120,8 @@ export const CategoriesPage: React.FC = () => {
         const created = await categoryRepository.create(securityContext, activeTenant.id, {
           name: formData.name,
           description: formData.description || undefined,
-          imageUrl: formData.imageUrl || undefined,
+          imageUrl: formData.imageUrl,
+          ...(pdvV2 && { color: formData.color || null }),
           isActive: formData.isActive,
           station: formData.station,
           order: categories.length + 1,
@@ -410,6 +417,27 @@ export const CategoriesPage: React.FC = () => {
               onChange={e => setFormData({ ...formData, description: e.target.value })}
             />
           </div>
+
+          {pdvV2 && (
+            <div className="flex flex-wrap items-center gap-3 rounded-xl border border-gray-200 bg-gray-50 p-3">
+              <label htmlFor="category-color" className="text-sm font-medium text-gray-800">Cor da categoria</label>
+              <input
+                id="category-color"
+                type="color"
+                value={formData.color || '#059669'}
+                onChange={e => setFormData({ ...formData, color: e.target.value })}
+                disabled={isSaving}
+                className="h-10 w-14 cursor-pointer rounded-lg border border-gray-200 bg-white p-1"
+              />
+              {formData.color ? (
+                <Button type="button" variant="outline" disabled={isSaving}
+                  onClick={() => setFormData({ ...formData, color: '' })}>Remover cor</Button>
+              ) : (
+                <Button type="button" variant="outline" disabled={isSaving}
+                  onClick={() => setFormData({ ...formData, color: '#059669' })}>Usar esta cor</Button>
+              )}
+            </div>
+          )}
 
           <ImageUploader
             label="Imagem da Categoria (Opcional)"

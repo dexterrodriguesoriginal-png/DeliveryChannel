@@ -20,7 +20,7 @@ function mapRowToProduct(row: any): Product {
     description: row.description || '',
     price: Number(row.price),
     promotionalPrice: row.promotional_price ? Number(row.promotional_price) : undefined,
-    cost: row.cost_price ? Number(row.cost_price) : undefined,
+    cost: row.cost_price == null ? undefined : Number(row.cost_price),
     sku: row.sku || undefined,
     imageUrl: row.image_url || 'https://images.unsplash.com/photo-1510812431401-41d2bd2722f3?w=600&auto=format&fit=crop&q=80',
     isAvailable: stockQty > 0 && active,
@@ -29,6 +29,10 @@ function mapRowToProduct(row: any): Product {
     stockQuantity: stockQty,
     minStock: row.min_stock_alert ? Number(row.min_stock_alert) : undefined,
     unit: row.unit || 'un',
+    soldByWeight: row.sold_by_weight,
+    scalePlu: row.scale_plu,
+    barcode: row.barcode,
+    extraBarcodes: row.product_barcodes?.map(({ code }: { code: string }) => code).sort(),
     stockUnit: row.stock_unit || undefined,
     safetyStock: row.safety_stock === undefined ? undefined : Number(row.safety_stock),
     trackLots: Boolean(row.track_lots),
@@ -39,16 +43,50 @@ function mapRowToProduct(row: any): Product {
   };
 }
 
+async function savePdvProduct(
+  tenantId: string,
+  productId: string | null,
+  fields: Record<string, unknown>,
+  product: Partial<Product>,
+): Promise<Product> {
+  const extraCodes = product.extraBarcodes ?? [];
+  const { data, error } = await supabase.rpc('pdv_save_catalog_product', {
+    p_tenant_id: tenantId,
+    p_product_id: productId,
+    p_fields: {
+      ...fields,
+      sold_by_weight: product.soldByWeight,
+      scale_plu: product.scalePlu,
+      barcode: product.barcode,
+    },
+    p_extra_codes: extraCodes,
+  }).single();
+
+  if (error?.code === '23505') {
+    if (error.message.includes('products_tenant_scale_plu_key')) {
+      throw new Error('Este PLU da balança já está cadastrado nesta loja. Informe outro PLU.');
+    }
+    if (/pdv_product_barcode_keys_pkey|product_barcodes_tenant_id_code_key/.test(error.message)) {
+      throw new Error('Este código de barras já está cadastrado nesta loja. Confira o código principal e os adicionais.');
+    }
+  }
+  if (error?.code === '23514' && error.message.includes('products_pdv_unit_check')) {
+    throw new Error('Para cadastrar um código principal ou vender por peso, selecione unidade, quilograma ou grama.');
+  }
+  if (error) throw toBackendError(error, 'Falha ao salvar o produto.');
+  return mapRowToProduct({ ...(data as object), product_barcodes: extraCodes.map(code => ({ code })) });
+}
+
 export const productRepository = {
   /**
    * Obtém lista de produtos reais do estabelecimento a partir do Supabase.
    */
-  async getProducts(context: SecurityContext, tenantId: string): Promise<Product[]> {
+  async getProducts(context: SecurityContext, tenantId: string, includeBarcodes = false): Promise<Product[]> {
     if (isSupabaseConfigured && isValidUuid(tenantId)) {
       try {
-        const { data, error } = await supabase
-          .from('products')
-          .select('*')
+        const products = supabase.from('products');
+        const selection = includeBarcodes ? products.select('*, product_barcodes(code)') : products.select('*');
+        const { data, error } = await selection
           .eq('tenant_id', tenantId)
           .order('name');
 
@@ -131,28 +169,27 @@ export const productRepository = {
       try {
         const validatedCategoryId = await this.validateCategoryBelongsToTenant(tenantId, data.categoryId);
 
-        const { data: inserted, error } = await supabase
-          .from('products')
-          .insert({
-            tenant_id: tenantId,
-            category_id: validatedCategoryId,
-            name: data.name.trim(),
-            description: data.description ? data.description.trim() : '',
-            price: data.price,
-            promotional_price: data.promotionalPrice && data.promotionalPrice > 0 ? data.promotionalPrice : null,
-            cost_price: data.cost && data.cost > 0 ? data.cost : null,
-            sku: data.sku && data.sku.trim() ? data.sku.trim() : null,
-            image_url: data.imageUrl || 'https://images.unsplash.com/photo-1510812431401-41d2bd2722f3?w=600&auto=format&fit=crop&q=80',
-            is_active: data.isActive !== undefined ? data.isActive : true,
-            is_featured: Boolean(data.isFeatured),
-            stock_quantity: data.stockQuantity ?? 0,
-            min_stock_alert: data.minStock ?? 5,
-            unit: data.unit || 'un',
-            stock_is_resale: Boolean(data.stockIsResale),
-            is_demo: data.isDemo ?? false,
-          })
-          .select()
-          .single();
+        const fields = {
+          tenant_id: tenantId,
+          category_id: validatedCategoryId,
+          name: data.name.trim(),
+          description: data.description ? data.description.trim() : '',
+          price: data.price,
+          promotional_price: data.promotionalPrice && data.promotionalPrice > 0 ? data.promotionalPrice : null,
+          cost_price: data.cost ?? null,
+          sku: data.sku && data.sku.trim() ? data.sku.trim() : null,
+          image_url: data.imageUrl || 'https://images.unsplash.com/photo-1510812431401-41d2bd2722f3?w=600&auto=format&fit=crop&q=80',
+          is_active: data.isActive !== undefined ? data.isActive : true,
+          is_featured: Boolean(data.isFeatured),
+          stock_quantity: data.stockQuantity ?? 0,
+          min_stock_alert: data.minStock ?? 5,
+          unit: data.unit || 'un',
+          stock_is_resale: Boolean(data.stockIsResale),
+          is_demo: data.isDemo ?? false,
+        };
+        if (data.extraBarcodes !== undefined) return savePdvProduct(tenantId, null, fields, data);
+
+        const { data: inserted, error } = await supabase.from('products').insert(fields).select().single();
 
         if (error) {
           console.warn('[productRepository] Erro ao cadastrar produto no Supabase, usando dataStore:', error.message);
@@ -190,7 +227,7 @@ export const productRepository = {
           dbUpdates.promotional_price = updates.promotionalPrice > 0 ? updates.promotionalPrice : null;
         }
         if (updates.cost !== undefined) {
-          dbUpdates.cost_price = updates.cost > 0 ? updates.cost : null;
+          dbUpdates.cost_price = updates.cost;
         }
         if (updates.sku !== undefined) {
           dbUpdates.sku = updates.sku.trim() ? updates.sku.trim() : null;
@@ -213,6 +250,8 @@ export const productRepository = {
         if (updates.minStock !== undefined) dbUpdates.min_stock_alert = updates.minStock;
         if (updates.unit !== undefined) dbUpdates.unit = updates.unit;
         if (updates.stockIsResale !== undefined) dbUpdates.stock_is_resale = updates.stockIsResale;
+
+        if (updates.extraBarcodes !== undefined) return savePdvProduct(tenantId, productId, dbUpdates, updates);
 
         const { data: updated, error } = await supabase
           .from('products')

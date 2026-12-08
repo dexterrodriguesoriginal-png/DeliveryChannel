@@ -9,6 +9,7 @@ import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
 import { Badge } from '../../components/ui/Badge';
 import { Modal } from '../../components/ui/Modal';
+import { usePdvV2 } from '../../pdv/usePdvV2';
 import { Product, Category } from '../../types';
 import { 
   Plus, 
@@ -37,6 +38,7 @@ import { ProductUpsellPinsEditor } from '../../components/establishment/ProductU
 
 export const ProductsPage: React.FC<{ onNavigate?: (tab: string) => void }> = ({ onNavigate }) => {
   const { activeTenant, securityContext } = useAuth();
+  const pdvV2 = usePdvV2(activeTenant?.id);
   const { isModuleEnabled } = useModules();
   const { showToast } = useToast();
 
@@ -53,6 +55,7 @@ export const ProductsPage: React.FC<{ onNavigate?: (tab: string) => void }> = ({
   // Modal State
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [editPdvFields, setEditPdvFields] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [upsellProduct, setUpsellProduct] = useState<Product | null>(null);
 
@@ -66,6 +69,10 @@ export const ProductsPage: React.FC<{ onNavigate?: (tab: string) => void }> = ({
     cost: '',
     sku: '',
     unit: 'un',
+    soldByWeight: false,
+    scalePlu: '',
+    barcode: '',
+    extraBarcodes: [] as string[],
     imageUrl: '',
     stockQuantity: '50',
     minStock: '10',
@@ -81,7 +88,7 @@ export const ProductsPage: React.FC<{ onNavigate?: (tab: string) => void }> = ({
     setError(null);
     try {
       const [fetchedProds, fetchedCats] = await Promise.all([
-        productRepository.getProducts(securityContext, activeTenant.id),
+        productRepository.getProducts(securityContext, activeTenant.id, pdvV2),
         categoryRepository.getCategories(securityContext, activeTenant.id),
       ]);
       setProducts(fetchedProds);
@@ -92,7 +99,7 @@ export const ProductsPage: React.FC<{ onNavigate?: (tab: string) => void }> = ({
     } finally {
       setIsLoading(false);
     }
-  }, [activeTenant?.id, securityContext]);
+  }, [activeTenant?.id, securityContext, pdvV2]);
 
   useEffect(() => {
     loadData();
@@ -103,6 +110,7 @@ export const ProductsPage: React.FC<{ onNavigate?: (tab: string) => void }> = ({
 
   // Open Create Modal
   const handleOpenCreate = () => {
+    setEditPdvFields(pdvV2);
     setEditingProduct(null);
     setFormData({
       name: '',
@@ -113,6 +121,10 @@ export const ProductsPage: React.FC<{ onNavigate?: (tab: string) => void }> = ({
       cost: '',
       sku: '',
       unit: 'un',
+      soldByWeight: false,
+      scalePlu: '',
+      barcode: '',
+      extraBarcodes: [],
       imageUrl: '',
       stockQuantity: '50',
       minStock: '10',
@@ -126,6 +138,7 @@ export const ProductsPage: React.FC<{ onNavigate?: (tab: string) => void }> = ({
 
   // Open Edit Modal
   const handleOpenEdit = (p: Product) => {
+    setEditPdvFields(pdvV2 && p.extraBarcodes !== undefined);
     setEditingProduct(p);
     setFormData({
       name: p.name,
@@ -133,9 +146,13 @@ export const ProductsPage: React.FC<{ onNavigate?: (tab: string) => void }> = ({
       categoryId: p.categoryId,
       price: p.price.toString(),
       promotionalPrice: p.promotionalPrice ? p.promotionalPrice.toString() : '',
-      cost: p.cost ? p.cost.toString() : '',
+      cost: p.cost?.toString() ?? '',
       sku: p.sku || '',
       unit: p.unit || 'un',
+      soldByWeight: p.soldByWeight ?? false,
+      scalePlu: p.scalePlu ?? '',
+      barcode: p.barcode ?? '',
+      extraBarcodes: p.extraBarcodes ?? [],
       imageUrl: p.imageUrl,
       stockQuantity: p.stockQuantity.toString(),
       minStock: p.minStock ? p.minStock.toString() : '10',
@@ -145,6 +162,11 @@ export const ProductsPage: React.FC<{ onNavigate?: (tab: string) => void }> = ({
       stockIsResale: Boolean(p.stockIsResale),
     });
     setIsModalOpen(true);
+  };
+
+  const showPdvFields = pdvV2 && editPdvFields;
+  const updateExtraBarcode = (index: number, code: string) => {
+    setFormData(prev => ({ ...prev, extraBarcodes: prev.extraBarcodes.map((value, i) => i === index ? code : value) }));
   };
 
   // Save Product (Create or Update)
@@ -159,6 +181,14 @@ export const ProductsPage: React.FC<{ onNavigate?: (tab: string) => void }> = ({
       return;
     }
 
+    const barcode = formData.barcode.trim();
+    const extraBarcodes = formData.extraBarcodes.map(code => code.trim()).filter(Boolean);
+    const codes = barcode ? [barcode, ...extraBarcodes] : extraBarcodes;
+    if (showPdvFields && new Set(codes).size !== codes.length) {
+      showToast({ type: 'error', title: 'Código repetido', message: 'Informe um código de barras diferente em cada campo.' });
+      return;
+    }
+
     setIsSaving(true);
     try {
       const stockQty = parseFloat(formData.stockQuantity) || 0;
@@ -168,9 +198,15 @@ export const ProductsPage: React.FC<{ onNavigate?: (tab: string) => void }> = ({
         categoryId: formData.categoryId || '',
         price: parseFloat(formData.price) || 0,
         promotionalPrice: formData.promotionalPrice ? parseFloat(formData.promotionalPrice) : undefined,
-        cost: formData.cost ? parseFloat(formData.cost) : undefined,
+        cost: formData.cost ? Number(formData.cost) : null,
         sku: formData.sku ? formData.sku.trim() : undefined,
         unit: formData.unit,
+        ...(showPdvFields && {
+          barcode: barcode || null,
+          extraBarcodes,
+          soldByWeight: formData.soldByWeight,
+          scalePlu: (formData.soldByWeight && formData.scalePlu.trim()) || null,
+        }),
         imageUrl: formData.imageUrl || '',
         stockQuantity: stockQty,
         minStock: parseInt(formData.minStock, 10) || 10,
@@ -645,8 +681,9 @@ export const ProductsPage: React.FC<{ onNavigate?: (tab: string) => void }> = ({
 
             <div>
               <Input
-                label="Custo do Produto (R$)"
+                label="Custo (R$)"
                 type="number"
+                min="0"
                 step="0.01"
                 placeholder="Para cálculo de margem"
                 value={formData.cost}
@@ -655,10 +692,11 @@ export const ProductsPage: React.FC<{ onNavigate?: (tab: string) => void }> = ({
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-gray-700 mb-1">
-                Unidade de Medida
+              <label htmlFor="product-unit" className="block text-xs font-semibold text-gray-700 mb-1">
+                Unidade
               </label>
               <select
+                id="product-unit"
                 value={formData.unit}
                 onChange={e => setFormData({ ...formData, unit: e.target.value })}
                 className="w-full px-3 py-2 text-xs border border-gray-300 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none bg-white text-gray-700"
@@ -666,11 +704,96 @@ export const ProductsPage: React.FC<{ onNavigate?: (tab: string) => void }> = ({
                 <option value="un">Unidade (un)</option>
                 <option value="kg">Quilograma (kg)</option>
                 <option value="g">Grama (g)</option>
-                <option value="l">Litro (l)</option>
-                <option value="ml">Mililitro (ml)</option>
-                <option value="pack">Fardo / Pack</option>
+                {!showPdvFields && <>
+                  <option value="l">Litro (l)</option>
+                  <option value="ml">Mililitro (ml)</option>
+                  <option value="pack">Fardo / Pack</option>
+                </>}
+                {!['un', 'kg', 'g', ...(!showPdvFields ? ['l', 'ml', 'pack'] : [])].includes(formData.unit) && (
+                  <option value={formData.unit}>{formData.unit} (unidade atual)</option>
+                )}
               </select>
             </div>
+
+            {showPdvFields && (
+              <fieldset className="min-w-0 rounded-2xl border border-emerald-100 bg-emerald-50/40 p-4 sm:col-span-2">
+                <legend className="px-2 text-sm font-semibold text-emerald-950">Identificação no caixa</legend>
+                <div className="space-y-3">
+                  <Input
+                    label="Código de barras"
+                    placeholder="Digite ou escaneie o código principal"
+                    value={formData.barcode}
+                    onChange={e => setFormData({ ...formData, barcode: e.target.value })}
+                    className="h-10 rounded-xl px-3 text-base sm:text-sm"
+                    onKeyDown={e => { if (e.key === 'Enter') e.preventDefault(); }}
+                  />
+                  {formData.extraBarcodes.map((code, index) => (
+                    <div key={index} className="flex items-end gap-2">
+                      <Input
+                        label={`Código de barras adicional ${index + 1}`}
+                        value={code}
+                        onChange={e => updateExtraBarcode(index, e.target.value)}
+                        className="h-10 rounded-xl px-3 text-base sm:text-sm"
+                        onKeyDown={e => { if (e.key === 'Enter') e.preventDefault(); }}
+                      />
+                      <Button
+                        type="button"
+                        variant="outline"
+                        aria-label={`Remover código adicional ${index + 1}`}
+                        onClick={() => setFormData(prev => ({
+                          ...prev, extraBarcodes: prev.extraBarcodes.filter((_, i) => i !== index),
+                        }))}
+                        className="h-10 shrink-0 px-3"
+                      >
+                        <X className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  ))}
+                  <Button
+                    type="button"
+                    variant="outline"
+                    leftIcon={<Plus className="h-4 w-4" />}
+                    onClick={() => setFormData(prev => ({ ...prev, extraBarcodes: [...prev.extraBarcodes, ''] }))}
+                    className="min-h-10"
+                  >
+                    Adicionar código
+                  </Button>
+                </div>
+
+                <div className="mt-4 grid gap-3 border-t border-emerald-100 pt-3 sm:grid-cols-2">
+                  <label className="flex min-h-10 cursor-pointer items-center gap-3 text-sm font-medium text-gray-800">
+                    <input
+                      type="checkbox"
+                      role="switch"
+                      checked={formData.soldByWeight}
+                      onChange={e => {
+                        const enabled = e.target.checked;
+                        setFormData(prev => ({
+                          ...prev,
+                          soldByWeight: enabled,
+                          unit: enabled && !['kg', 'g'].includes(prev.unit) ? 'kg' : prev.unit,
+                        }));
+                      }}
+                      className="peer sr-only"
+                    />
+                    <span aria-hidden="true" className="relative h-6 w-11 shrink-0 rounded-full bg-gray-300 after:absolute after:left-0.5 after:top-0.5 after:h-5 after:w-5 after:rounded-full after:bg-white after:transition-transform peer-checked:bg-emerald-600 peer-checked:after:translate-x-5 peer-focus-visible:ring-2 peer-focus-visible:ring-emerald-500 peer-focus-visible:ring-offset-2" />
+                    Vendido por peso (kg)
+                  </label>
+                  {formData.soldByWeight && (
+                    <Input
+                      label="PLU da balança"
+                      inputMode="numeric"
+                      pattern="[0-9]{4,6}"
+                      maxLength={6}
+                      placeholder="4 a 6 dígitos"
+                      value={formData.scalePlu}
+                      onChange={e => setFormData({ ...formData, scalePlu: e.target.value })}
+                      className="h-10 rounded-xl px-3 text-base sm:text-sm"
+                    />
+                  )}
+                </div>
+              </fieldset>
+            )}
 
             <div>
               <Input

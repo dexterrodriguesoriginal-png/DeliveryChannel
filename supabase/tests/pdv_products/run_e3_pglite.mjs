@@ -2,6 +2,7 @@ import { createDb, extractFn, IDS, read, strip } from '../pdv_registers/bootstra
 
 const catalog = '20261208000400_pdv_e3_product_catalog';
 const costs = '20261208000500_pdv_e3_product_cost_history';
+const save = '20261208000600_pdv_e3_save_product';
 const initial = 'supabase/migrations/20260922000001_initial_schema.sql';
 const permissions = 'supabase/migrations/20261103000100_entrega1.sql';
 const { db, ok, q, as, expectErr, done } = await createDb();
@@ -22,6 +23,7 @@ await db.exec(`
   GRANT SELECT, INSERT, UPDATE, DELETE ON public.products TO authenticated;
 `);
 await db.exec(sql.slice(sql.indexOf('CREATE POLICY "products_staff_select"')).split('-- ----')[0]);
+await db.exec('ALTER TABLE public.products ADD COLUMN stock_is_resale boolean NOT NULL DEFAULT false, ADD COLUMN is_demo boolean NOT NULL DEFAULT false');
 await db.exec(read(permissions).split('\n').filter(line => /^CREATE POLICY entrega1_.* ON public\.products /.test(line)).join('\n'));
 
 const snapshot = async () => (await q(`
@@ -51,7 +53,7 @@ const a = await insert(T, 2, 'garrafa');
 const b = await insert(O, null);
 const category = (await q("INSERT INTO categories (tenant_id, name, image_url) VALUES ($1, 'Bebidas', '/bebidas.png') RETURNING id", [T])).rows[0].id;
 
-for (const name of [catalog, costs]) await db.exec(strip(read(`supabase/migrations/${name}.sql`)));
+for (const name of [catalog, costs, save]) await db.exec(strip(read(`supabase/migrations/${name}.sql`)));
 const own = (fn) => as('authenticated', OWNER, fn);
 const other = (fn) => as('authenticated', OTHER_OWNER, fn);
 const extra = (tenant, product, code) => q('INSERT INTO product_barcodes(tenant_id, product_id, code) VALUES ($1, $2, $3)', [tenant, product, code]);
@@ -102,7 +104,27 @@ await own(() => main(d, '00456'));
 await own(() => extra(T, d, '00123'));
 ok('exclusão libera código principal e extra', true);
 
-for (const name of [costs, catalog]) await db.exec(strip(read(`supabase/rollback/${name}_down.sql`)));
+const saveProduct = (id, fields, codes) => q(
+  'SELECT (public.pdv_save_catalog_product($1, $2, $3::jsonb, $4::text[])).id',
+  [T, id, JSON.stringify(fields), codes],
+).then(r => r.rows[0]?.id);
+const fields = {
+  name: 'Queijo', image_url: '', price: 20, cost_price: 7, stock_quantity: 0,
+  unit: 'kg', sold_by_weight: true, is_active: true, is_featured: false,
+  stock_is_resale: false, scale_plu: '0023', barcode: '00555',
+};
+const saved = await own(() => saveProduct(null, fields, ['00666']));
+ok('formulário salva produto, código adicional e custo inicial', Boolean(saved) && (await history(saved))[0]?.cost === '7.0000');
+await own(() => saveProduct(saved, { barcode: '00666' }, ['00555']));
+ok('formulário troca código principal e adicional na mesma operação',
+  (await q('SELECT barcode FROM products WHERE id = $1', [saved])).rows[0]?.barcode === '00666');
+await expectErr('formulário rejeita código já usado', () => own(() => saveProduct(saved, { cost_price: 99 }, ['00123'])), /duplicate key/);
+const afterFailedSave = await q('SELECT code FROM product_barcodes WHERE product_id = $1', [saved]);
+ok('falha no código preserva códigos e histórico de custos', afterFailedSave.rows[0]?.code === '00555' && (await history(saved)).length === 1);
+await expectErr('outra loja não usa a gravação do formulário', () => other(() => saveProduct(saved, {}, [])), /FORBIDDEN/);
+await expectErr('anon não executa a gravação do formulário', () => as('anon', null, () => saveProduct(saved, {}, [])), /permission denied/);
+
+for (const name of [save, costs, catalog]) await db.exec(strip(read(`supabase/rollback/${name}_down.sql`)));
 ok('rollback restaura esquema, permissões e políticas', JSON.stringify(await snapshot()) === JSON.stringify(before));
 ok('rollback preserva imagem preexistente', (await q('SELECT image_url FROM categories WHERE id = $1', [category])).rows[0]?.image_url === '/bebidas.png');
 await db.close();
