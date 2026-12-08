@@ -7,6 +7,8 @@
 -- Aparelho pareado recebe um token aleatório (64 hex) mostrado UMA vez; o banco guarda só o SHA-256.
 -- Código de pareamento: 8 caracteres, 10 minutos, uso único, guardado só como SHA-256.
 -- Gestão (criar caixa, gerar código, revogar) só para OWNER/MANAGER ativos da loja.
+-- Tudo (menos revogar) exige o interruptor da loja: módulo `pos` ligado com config.pdv_v2 = true (E0).
+-- O pareamento anônimo devolve erros em jsonb (sem RAISE) para o contador de tentativas por IP persistir.
 -- Nenhuma função apaga caixas ou aparelhos: caixa é desativado, aparelho é revogado.
 BEGIN;
 
@@ -14,7 +16,8 @@ DO $pre$
 DECLARE v_name text;
 BEGIN
   IF to_regclass('public.tenants') IS NULL OR to_regclass('public.tenant_users') IS NULL
-   OR to_regclass('public.staff_profiles') IS NULL
+   OR to_regclass('public.staff_profiles') IS NULL OR to_regclass('public.tenant_modules') IS NULL
+   OR to_regclass('public.tenant_themes') IS NULL
    OR to_regprocedure('public._sha256_hex(text)') IS NULL
    OR to_regprocedure('public._rate_limit_hit(text,text,uuid,integer,integer)') IS NULL
    OR to_regprocedure('extensions.gen_random_bytes(integer)') IS NULL THEN
@@ -24,7 +27,7 @@ BEGIN
     IF to_regclass(v_name) IS NOT NULL THEN RAISE EXCEPTION 'PDV E4 PRE: % já existe; nada foi alterado', v_name; END IF;
   END LOOP;
   IF EXISTS (SELECT 1 FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace AND p.proname IN (
-      '_pdv_is_manager','_pdv_require_manager','_pdv_new_code','_pdv_token_hash','_pdv_client_ip_hash','_pdv_device_by_token',
+      '_pdv_v2_enabled','_pdv_is_manager','_pdv_require_manager','_pdv_new_code','_pdv_token_hash','_pdv_client_ip_hash','_pdv_device_by_token',
       'pdv_list_registers','pdv_save_register','pdv_list_devices','pdv_create_pairing_code','pdv_revoke_device',
       'pdv_set_device_register','pdv_redeem_pairing_code','pdv_device_context')) THEN
     RAISE EXCEPTION 'PDV E4 PRE: já existe função com nome do PDV E4; nada foi alterado (não sobrescrevemos funções vivas)';
@@ -100,6 +103,14 @@ COMMENT ON TABLE public.pdv_pairing_codes IS 'PDV v2: códigos de pareamento (8 
 -- ---------------------------------------------------------------------------
 -- 2. Funções internas
 -- ---------------------------------------------------------------------------
+-- Interruptor do PDV v2 da loja (E0): módulo `pos` ligado e config.pdv_v2 = true (booleano de verdade).
+CREATE FUNCTION public._pdv_v2_enabled(p_tenant uuid) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
+  SELECT EXISTS (SELECT 1 FROM public.tenant_modules m JOIN public.tenants t ON t.id = m.tenant_id
+    WHERE m.tenant_id = p_tenant AND m.module_key = 'pos' AND m.enabled AND t.status = 'ACTIVE'
+      AND COALESCE(m.config, '{}'::jsonb) -> 'pdv_v2' = 'true'::jsonb);
+$$;
+
 CREATE FUNCTION public._pdv_is_manager(p_tenant uuid) RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
   SELECT auth.uid() IS NOT NULL AND EXISTS (
@@ -113,6 +124,9 @@ LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = '' AS $$
 BEGIN
   IF NOT public._pdv_is_manager(p_tenant) THEN
     RAISE EXCEPTION 'FORBIDDEN: somente o dono ou o gerente gerencia caixas e aparelhos.' USING ERRCODE = '42501';
+  END IF;
+  IF NOT public._pdv_v2_enabled(p_tenant) THEN
+    RAISE EXCEPTION 'PDV_V2_DISABLED: o PDV novo não está ligado nesta loja.' USING ERRCODE = '55000';
   END IF;
 END $$;
 
@@ -273,6 +287,7 @@ BEGIN
   IF v_tenant IS NULL OR NOT public._pdv_is_manager(v_tenant) THEN
     RAISE EXCEPTION 'FORBIDDEN: aparelho não encontrado ou sem permissão.' USING ERRCODE = '42501';
   END IF;
+  PERFORM public._pdv_require_manager(v_tenant);
   IF p_register IS NOT NULL AND NOT EXISTS (SELECT 1 FROM public.pdv_registers WHERE id = p_register AND tenant_id = v_tenant AND active) THEN
     RAISE EXCEPTION 'NOT_FOUND: caixa não encontrado ou desativado.' USING ERRCODE = 'P0002';
   END IF;
@@ -289,16 +304,16 @@ DECLARE
   v_code text := upper(regexp_replace(COALESCE(p_code, ''), '[^A-Za-z0-9]', '', 'g'));
   v_c public.pdv_pairing_codes; v_token text; v_dev uuid; v_t record;
 BEGIN
+  -- Sem RAISE daqui em diante nos caminhos de erro: o RAISE desfaria o contador de tentativas.
   IF NOT public._rate_limit_hit('pdv_redeem', public._pdv_client_ip_hash(), NULL, 10, 600) THEN
-    RAISE EXCEPTION 'RATE_LIMITED: muitas tentativas; aguarde alguns minutos.' USING ERRCODE = 'P0429';
+    RETURN jsonb_build_object('ok', false, 'code', 'RATE_LIMITED', 'message', 'Muitas tentativas. Aguarde alguns minutos e tente de novo.');
   END IF;
   IF length(v_code) <> 8 THEN
-    RAISE EXCEPTION 'PAIRING_CODE_INVALID: código inválido ou expirado. Gere um novo no painel.' USING ERRCODE = '22023';
+    RETURN jsonb_build_object('ok', false, 'code', 'PAIRING_CODE_INVALID', 'message', 'Código inválido ou expirado. Gere um novo no painel.');
   END IF;
   SELECT * INTO v_c FROM public.pdv_pairing_codes WHERE code_hash = public._sha256_hex('pdv-code:' || v_code) FOR UPDATE;
-  IF NOT FOUND OR v_c.used_at IS NOT NULL OR v_c.expires_at <= now()
-     OR NOT EXISTS (SELECT 1 FROM public.tenants t WHERE t.id = v_c.tenant_id AND t.status = 'ACTIVE') THEN
-    RAISE EXCEPTION 'PAIRING_CODE_INVALID: código inválido ou expirado. Gere um novo no painel.' USING ERRCODE = '22023';
+  IF NOT FOUND OR v_c.used_at IS NOT NULL OR v_c.expires_at <= now() OR NOT public._pdv_v2_enabled(v_c.tenant_id) THEN
+    RETURN jsonb_build_object('ok', false, 'code', 'PAIRING_CODE_INVALID', 'message', 'Código inválido ou expirado. Gere um novo no painel.');
   END IF;
   v_token := encode(extensions.gen_random_bytes(32), 'hex');
   INSERT INTO public.pdv_devices(tenant_id, register_id, kind, name, token_hash, user_agent, created_by, last_seen_at)
@@ -310,7 +325,7 @@ BEGIN
   RETURNING id INTO v_dev;
   UPDATE public.pdv_pairing_codes SET used_at = now(), used_by_device = v_dev WHERE id = v_c.id;
   SELECT id, name, slug INTO v_t FROM public.tenants WHERE id = v_c.tenant_id;
-  RETURN jsonb_build_object('device_token', v_token, 'device_id', v_dev, 'kind', v_c.kind,
+  RETURN jsonb_build_object('ok', true, 'device_token', v_token, 'device_id', v_dev, 'kind', v_c.kind,
                             'tenant_id', v_t.id, 'store_name', v_t.name, 'slug', v_t.slug);
 END $$;
 
@@ -322,8 +337,12 @@ BEGIN
   IF d.id IS NULL THEN
     RAISE EXCEPTION 'DEVICE_NOT_PAIRED: aparelho não pareado ou desconectado pela loja.' USING ERRCODE = '42501';
   END IF;
+  IF NOT public._pdv_v2_enabled(d.tenant_id) THEN
+    RAISE EXCEPTION 'PDV_V2_DISABLED: o PDV novo não está ligado nesta loja.' USING ERRCODE = '55000';
+  END IF;
   UPDATE public.pdv_devices SET last_seen_at = now() WHERE id = d.id AND (last_seen_at IS NULL OR last_seen_at < now() - interval '60 seconds');
-  SELECT id, name, slug, logo_url INTO v_t FROM public.tenants WHERE id = d.tenant_id;
+  SELECT t.id, t.name, t.slug, th.logo_url INTO v_t
+  FROM public.tenants t LEFT JOIN public.tenant_themes th ON th.tenant_id = t.id WHERE t.id = d.tenant_id;
   SELECT id, number, name, scale_enabled, scale_protocol, scale_baud, customer_display_enabled INTO v_r
   FROM public.pdv_registers WHERE id = d.register_id AND active;
   RETURN jsonb_build_object('device_id', d.id, 'kind', d.kind, 'device_name', d.name,
@@ -339,7 +358,7 @@ END $$;
 DO $grants$
 DECLARE f text;
 BEGIN
-  FOREACH f IN ARRAY ARRAY['public._pdv_is_manager(uuid)', 'public._pdv_require_manager(uuid)', 'public._pdv_new_code()',
+  FOREACH f IN ARRAY ARRAY['public._pdv_v2_enabled(uuid)', 'public._pdv_is_manager(uuid)', 'public._pdv_require_manager(uuid)', 'public._pdv_new_code()',
     'public._pdv_token_hash(text)', 'public._pdv_client_ip_hash()', 'public._pdv_device_by_token(text)',
     'public.pdv_list_registers(uuid)', 'public.pdv_save_register(uuid,uuid,integer,text,boolean,boolean,text,integer,boolean)',
     'public.pdv_list_devices(uuid)', 'public.pdv_create_pairing_code(uuid,text,uuid,text)', 'public.pdv_revoke_device(uuid)',

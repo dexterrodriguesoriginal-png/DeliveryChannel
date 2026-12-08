@@ -22,6 +22,7 @@ DROP FUNCTION IF EXISTS public._pdv_token_hash(text);
 DROP FUNCTION IF EXISTS public._pdv_new_code();
 DROP FUNCTION IF EXISTS public._pdv_require_manager(uuid);
 DROP FUNCTION IF EXISTS public._pdv_is_manager(uuid);
+DROP FUNCTION IF EXISTS public._pdv_v2_enabled(uuid);
 DROP TABLE IF EXISTS public.pdv_pairing_codes;
 DROP TABLE IF EXISTS public.pdv_devices;
 DROP TABLE IF EXISTS public.pdv_registers;
