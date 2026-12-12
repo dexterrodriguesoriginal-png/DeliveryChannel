@@ -1,0 +1,30 @@
+[
+  [true, {}],
+  [
+    true,
+    {
+      "layout": { "grid_columns": 6, "shell": "STAGE" },
+      "brand": { "logo": "https://loja.com/logo.png" },
+      "screensaver": {
+        "logo": { "motion": "NONE" },
+        "timeout_seconds": 0,
+        "video": { "slide_id": "aaaa1111-2222-3333-4444-555555555555" }
+      }
+    }
+  ],
+  [true, { "colors": { "background": "#000000" }, "screensaver": { "volume": 100 } }],
+  [false, { "extra": true }],
+  [false, { "screensaver": { "images": { "other": 1 } } }],
+  [false, { "layout": { "catalog": "INVALID" } }],
+  [false, { "layout": { "grid_columns": 3.5 } }],
+  [false, { "colors": { "text": "#fff" } }],
+  [false, { "colors": { "text": "#111111" } }],
+  [false, { "colors": { "primary": "#050e20" } }],
+  [false, { "screensaver": { "volume": 101 } }],
+  [false, { "screensaver": { "after_sale_seconds": 6 } }],
+  [false, { "screensaver": { "video": { "slide_id": "x" } } }],
+  [false, { "brand": { "logo": "http://loja.com" } }],
+  [false, { "brand": { "name": "1234567890123456789012345678901234567890123456789012345678901" } }],
+  [false, { "layout": null }],
+  [false, { "shape": { "borders": "false" } }]
+]
