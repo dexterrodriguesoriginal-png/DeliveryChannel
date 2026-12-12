@@ -124,3 +124,11 @@ it('exige escolha entre SKUs repetidos e prioriza o código de barras', () => {
   expect(indexCatalog([other, product])('abc').ambiguous).toBe(true);
   expect(indexCatalog([other, product])('789').exact).toBe(product);
 });
+it('respeita o limite de linhas da E6 e ainda permite mesclar', () => {
+  const cart = Array.from({ length: 100 }, (_, i) => String(i)).reduce(
+    (current, id) => add(current, { ...product, id }, 1, 'venda'),
+    emptyCart,
+  );
+  expect(() => add(cart, product, 1, 'venda')).toThrow(/100 linhas/);
+  expect(add(cart, { ...product, id: '0' }, 1, 'venda').lines[0].qty).toBe(2);
+});

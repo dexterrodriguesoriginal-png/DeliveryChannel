@@ -469,7 +469,7 @@ export function SaleScreen({ ctx, session, operator, online, cart, setCart, onLo
           Sair (trocar operador)
         </button>
       </div>
-      {panel && (
+      {panel && online && (
         <dialog ref={dialog} className="sale-dialog" aria-label={panel} onCancel={close}>
           <form onSubmit={confirm}>
             <h2>{panel}</h2>

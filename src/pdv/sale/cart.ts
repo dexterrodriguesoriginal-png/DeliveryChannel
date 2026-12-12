@@ -36,5 +36,6 @@ export function add(
   const existing = cart.lines.find((l) => l.key === key);
   const next = { ...cart, selected: key, idempotencyKey: cart.idempotencyKey ?? newKey };
   if (existing) return edit(next, key, String(Math.round((existing.qty + qty) * 1000) / 1000));
+  if (cart.lines.length >= 100) throw new Error('O pedido aceita até 100 linhas.');
   return { ...next, lines: [...cart.lines, { key, product, qty, options }] };
 }
