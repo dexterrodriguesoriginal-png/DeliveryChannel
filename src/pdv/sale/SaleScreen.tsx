@@ -1,0 +1,528 @@
+import type { SelectedProductOption } from '../../types';
+import { ProductOptionsSelector } from '../../components/client/customer/ProductOptionsSelector';
+import { validateOptionSelection } from '../../lib/addons';
+import { useCoupon } from './useCoupon';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { ScanBarcode, ShoppingBasket, RefreshCw, Store, Package, ReceiptText } from 'lucide-react';
+import type { CashSession, Operator, DeviceContext } from '../device/pdvDeviceApi';
+import { formatBRL } from '../pdvErrors';
+import { loadCatalog, type Product } from './pdvCatalogApi';
+import { add, edit, remove, subtotal, lineCents, unitCents, emptyCart, type Cart } from './cart';
+import { newSaleKey } from './saleInput';
+import { quantity, displayQty } from './quantity';
+import { indexCatalog } from './search';
+import './sale.css';
+
+const labels = {
+  F2: 'Nova venda',
+  F3: 'Quantidade',
+  F4: 'Salvar',
+  F5: 'Fechamento',
+  F6: 'Devolução',
+  F7: 'Cupom',
+  F8: 'Imprimir',
+  F9: 'Ver produtos',
+  F10: 'Avulso',
+  F11: 'Excluir item',
+};
+type Key = keyof typeof labels;
+type Panel = 'Adicionais' | 'Quantidade' | 'Excluir item' | 'Nova venda' | 'Sair' | 'Cupom' | 'Peso';
+type Props = {
+  ctx: DeviceContext;
+  session: CashSession;
+  operator: Operator;
+  online: boolean;
+  cart: Cart;
+  setCart: (cart: Cart) => void;
+  onLogout: () => void;
+};
+const money = (cents: number) => formatBRL(cents / 100);
+const payment = 'Pagamento chega na próxima etapa';
+
+function Clock() {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  return <time>{now.toLocaleString('pt-BR')}</time>;
+}
+
+export function SaleScreen({ ctx, session, operator, online, cart, setCart, onLogout }: Props) {
+  const [products, setProducts] = useState<Product[]>([]);
+  const [reload, setReload] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [failure, setFailure] = useState('');
+  const [query, setQuery] = useState('');
+  const [cursor, setCursor] = useState(-1);
+  const [category, setCategory] = useState('');
+  const [grid, setGrid] = useState(false);
+  const [panel, setPanel] = useState<Panel | null>(null);
+  const [value, setValue] = useState('');
+  const [choices, setChoices] = useState<SelectedProductOption[]>([]);
+  const [pendingQty, setPendingQty] = useState(1);
+  const [pending, setPending] = useState<Product>();
+  const [notice, setNotice] = useState('');
+  const input = useRef<HTMLInputElement>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const selected = cart.lines.find((l) => l.key === cart.selected);
+  const index = useMemo(() => indexCatalog(products), [products]);
+  const { term, prefix, matches, exact, ambiguous } = index(query, grid ? category : '');
+  const results = grid ? matches : term ? matches.slice(0, 8) : [];
+  const coupon = useCoupon(ctx.tenantId, cart, online);
+  const total = subtotal(cart) - coupon.discount;
+  useEffect(() => {
+    let live = true;
+    setLoading(true);
+    setFailure('');
+    setProducts([]);
+    loadCatalog(ctx.tenantId)
+      .then((data) => {
+        if (live) setProducts(data);
+      })
+      .catch((e) => {
+        if (live)
+          setFailure(
+            e instanceof Error && e.message.startsWith('Sessão do operador')
+              ? e.message
+              : 'Não foi possível carregar os produtos.',
+          );
+      })
+      .finally(() => {
+        if (live) setLoading(false);
+      });
+    return () => {
+      live = false;
+    };
+  }, [ctx.tenantId, reload]);
+  useEffect(() => {
+    if (panel) {
+      dialog.current?.showModal();
+      dialog.current?.querySelector('input')?.select();
+    } else if (online) input.current?.focus();
+  }, [panel, online, loading]);
+  useEffect(() => {
+    document.querySelector('.sale-line[aria-pressed=true]')?.scrollIntoView?.({ block: 'nearest' });
+  }, [cart.lines, cart.selected]);
+  function search(text: string) {
+    setQuery(text);
+    setCursor(-1);
+    setNotice('');
+  }
+  function close() {
+    setPanel(null);
+    setNotice('');
+    setValue('');
+    setPending(undefined);
+    input.current?.focus();
+  }
+  function reset() {
+    setCart(emptyCart);
+    search('');
+    setGrid(false);
+    close();
+  }
+  function insert(product: Product, qty: number) {
+    if (product.groups.length && panel !== 'Adicionais') {
+      setPending(product);
+      setPendingQty(qty);
+      setChoices([]);
+      setNotice('');
+      setPanel('Adicionais');
+      return;
+    }
+    setCart(
+      add(cart, product, qty, cart.idempotencyKey ?? newSaleKey(), product.groups.length ? choices : []),
+    );
+    search('');
+    close();
+  }
+  function choose(product: Product) {
+    try {
+      if (product.soldByWeight && prefix === undefined) {
+        setPending(product);
+        setPanel('Peso');
+        setValue('');
+        setNotice('');
+        return;
+      }
+      insert(product, quantity(prefix ?? '1', product.soldByWeight));
+    } catch (e) {
+      setNotice((e as Error).message);
+      input.current?.focus();
+    }
+  }
+  function submit() {
+    if (ambiguous && cursor < 0) return setNotice('Mais de um produto com este SKU. Escolha na lista.');
+    const product = cursor >= 0 ? results[cursor] : (exact ?? results[0]);
+    if (!term && cursor < 0) return;
+    if (!product) {
+      setNotice(
+        loading ? 'Aguarde o catálogo e pressione Enter.' : 'Produto não encontrado. Confira a referência.',
+      );
+      return;
+    }
+    choose(product);
+  }
+  function confirm(e: React.FormEvent) {
+    e.preventDefault();
+    try {
+      if (panel === 'Cupom') {
+        const couponCode = value.toUpperCase().replace(/\s+/g, '');
+        if (!couponCode) return setNotice('Digite o código do cupom.');
+        setCart({ ...cart, couponCode, lines: [...cart.lines] });
+      }
+      if (panel === 'Sair') return onLogout();
+      if (panel === 'Nova venda') return reset();
+      if (panel === 'Adicionais' && pending) {
+        if (!validateOptionSelection(pending.groups, choices).valid) return;
+        return insert(pending, pendingQty);
+      }
+      if (panel === 'Peso' && pending) return insert(pending, quantity(value, true));
+      if (panel === 'Quantidade' && selected) setCart(edit(cart, selected.key, value));
+      if (panel === 'Excluir item' && selected) setCart(remove(cart, selected.key));
+      close();
+    } catch (error) {
+      setNotice((error as Error).message);
+    }
+  }
+  function action(key: Key) {
+    setNotice('');
+    input.current?.focus();
+    switch (key) {
+      case 'F2':
+        return selected ? setPanel('Nova venda') : reset();
+      case 'F3':
+        if (selected) setValue(displayQty(selected.qty, selected.product.soldByWeight));
+        return selected ? setPanel('Quantidade') : setNotice('Selecione um item do pedido.');
+      case 'F5':
+        return setNotice(payment);
+      case 'F7':
+        return selected ? setPanel('Cupom') : setNotice('Adicione um produto antes de aplicar um cupom.');
+      case 'F9':
+        search('');
+        setCategory('');
+        return setGrid(!grid);
+      case 'F11':
+        return selected ? setPanel('Excluir item') : setNotice('Selecione um item do pedido.');
+    }
+  }
+  useEffect(() => {
+    if (!online) return;
+    function keydown(e: KeyboardEvent) {
+      if (e.altKey || e.ctrlKey || e.metaKey || e.isComposing) return;
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        if (!panel) {
+          setGrid(false);
+          search('');
+        }
+        close();
+        return;
+      }
+      if (panel) return;
+      if (Object.hasOwn(labels, e.key)) {
+        e.preventDefault();
+        if (!e.repeat) action(e.key as Key);
+        return;
+      }
+      if (e.target instanceof HTMLSelectElement && !/^[0-9]$/.test(e.key)) return;
+      if (e.target !== input.current) {
+        if (e.key.length === 1 && e.key !== ' ') {
+          e.preventDefault();
+          input.current?.focus();
+          search(query + e.key);
+        }
+        return;
+      }
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        submit();
+      }
+      if (results.length && ['ArrowDown', 'ArrowUp'].includes(e.key)) {
+        e.preventDefault();
+        const next =
+          e.key === 'ArrowDown'
+            ? (cursor + 1) % results.length
+            : cursor <= 0
+              ? results.length - 1
+              : cursor - 1;
+        setCursor(next);
+        document.getElementById('suggestion-' + next)?.scrollIntoView?.({ block: 'nearest' });
+      }
+    }
+    window.addEventListener('keydown', keydown);
+    return () => window.removeEventListener('keydown', keydown);
+  });
+  function shortcut(key: Key) {
+    const disabled = ['F4', 'F5', 'F6', 'F8', 'F10'].includes(key);
+    const button = (
+      <button
+        key={key}
+        type="button"
+        className={key === 'F9' ? 'accent' : 'tile'}
+        title={key === 'F5' ? payment : disabled ? 'Em breve' : undefined}
+        disabled={disabled}
+        onClick={() => action(key)}
+      >
+        <kbd>{key}</kbd>
+        {key === 'F9' && grid ? 'Voltar' : labels[key]}
+      </button>
+    );
+    return key === 'F5' ? (
+      <span key={key} className="payment-soon" title={payment} onClick={() => action('F5')}>
+        {button}
+      </span>
+    ) : (
+      button
+    );
+  }
+  return (
+    <section className="sale" data-testid="pdv-ready">
+      <aside className="sale-find">
+        {!grid && !term && (
+          <div className="sale-logo">
+            {ctx.logoUrl ? <img src={ctx.logoUrl} alt="" /> : <Store size={68} />}
+            <h1>{ctx.storeName}</h1>
+          </div>
+        )}
+        <div className="flex gap-2">
+          <label className="reference">
+            <ScanBarcode />
+            <input
+              ref={input}
+              aria-label="Referência + Enter"
+              placeholder="Referência + Enter"
+              autoComplete="off"
+              value={query}
+              onChange={(e) => search(e.target.value)}
+            />
+          </label>
+          <button
+            className="tile"
+            aria-label="Atualizar catálogo"
+            disabled={loading}
+            onClick={() => {
+              setReload(reload + 1);
+              setCategory('');
+              search('');
+            }}
+          >
+            <RefreshCw size={18} />
+          </button>
+        </div>
+        {!term && !grid && <small>Código de barras, SKU ou nome · Exemplo: 3*123</small>}
+        <div className="flex gap-2">
+          {shortcut('F2')}
+          {shortcut('F9')}
+        </div>
+        {!panel && notice && <p role="status">{notice}</p>}
+        {loading ? (
+          <div
+            aria-label="Carregando produtos"
+            className="h-12 rounded-xl bg-white/10 motion-safe:animate-pulse"
+          />
+        ) : failure ? (
+          <div role="alert">
+            {failure}{' '}
+            <button className="tile" onClick={() => setReload(reload + 1)}>
+              Tentar de novo
+            </button>
+          </div>
+        ) : (
+          <>
+            {grid && (
+              <div className="sale-tabs">
+                {['', ...new Set(products.map((p) => p.category))].map((c) => (
+                  <button
+                    className="tile"
+                    key={c}
+                    aria-pressed={category === c}
+                    onClick={() => {
+                      setCategory(c);
+                      search('');
+                      input.current?.focus();
+                    }}
+                  >
+                    {c || 'Todos'}
+                  </button>
+                ))}
+              </div>
+            )}
+            {(term || grid) && (
+              <div className={grid ? 'sale-grid' : 'sale-list'}>
+                {results.map((p, i) => (
+                  <button
+                    id={'suggestion-' + i}
+                    key={p.id}
+                    className="tile"
+                    aria-pressed={cursor === i}
+                    onClick={() => choose(p)}
+                  >
+                    {grid && (p.photo ? <img loading="lazy" src={p.photo} alt="" /> : <Package size={36} />)}
+                    <span>
+                      {p.name}
+                      <small>{p.sku || p.codes[0]}</small>
+                    </span>
+                    <strong>
+                      {money(p.priceCents)}/{p.unit}
+                    </strong>
+                  </button>
+                ))}
+                {!results.length && !notice && 'Nenhum produto encontrado.'}
+              </div>
+            )}
+          </>
+        )}
+      </aside>
+      <article className="sale-order">
+        <header>
+          <ReceiptText size={21} /> Pedido{' '}
+          <small>
+            {cart.lines.length} {cart.lines.length === 1 ? 'item' : 'itens'}
+          </small>
+        </header>
+        <div className="sale-lines">
+          {!selected && (
+            <div className="sale-empty">
+              <ShoppingBasket size={48} />
+              <b>Pedido vazio</b>Bipe um produto ou digite para buscar
+            </div>
+          )}
+          {cart.lines.map((l, i) => (
+            <button
+              key={l.key}
+              className="sale-line"
+              aria-pressed={selected === l}
+              onClick={() => {
+                setCart({ ...cart, selected: l.key });
+                input.current?.focus();
+              }}
+            >
+              <small>{String(i + 1).padStart(2, '0')}</small>
+              <span>
+                {l.product.name}
+                {l.options.map((o) => (
+                  <small key={o.groupId + o.optionId}>
+                    + {o.qty} ×{' '}
+                    {
+                      l.product.groups
+                        .find((g) => g.id === o.groupId)
+                        ?.options.find((opt) => opt.id === o.optionId)?.name
+                    }
+                  </small>
+                ))}
+                <small>
+                  {displayQty(l.qty, l.product.soldByWeight)} {l.product.unit} × {money(unitCents(l))}
+                </small>
+              </span>
+              <strong>{money(lineCents(l))}</strong>
+            </button>
+          ))}
+        </div>
+        <footer>
+          {cart.couponCode && (
+            <div className="flex items-center justify-between gap-2">
+              <small aria-live="polite">
+                {cart.couponCode} · {coupon.message} {coupon.discount > 0 && '− ' + money(coupon.discount)}
+              </small>
+              <button
+                className="tile"
+                onClick={() => {
+                  setCart({ ...cart, couponCode: undefined });
+                  close();
+                }}
+              >
+                Remover cupom
+              </button>
+            </div>
+          )}
+          <small>Total do pedido · prévia</small>
+          <strong
+            key={total}
+            className="sale-total"
+            style={{ fontSize: 'min(4.6rem,' + 160 / money(total).length + 'cqi)' }}
+          >
+            {money(total)}
+          </strong>
+        </footer>
+      </article>
+      <nav className="sale-tabs">
+        {(Object.keys(labels) as Key[]).filter((k) => k !== 'F2' && k !== 'F9').map(shortcut)}
+        <button className="tile" disabled title="Chega com a aprovação do gerente">
+          Desconto
+        </button>
+      </nav>
+      <div className="sale-status">
+        <b>● {online ? 'Online' : 'Sem conexão'}</b>
+        <span>Caixa {session.register.number} aberto</span>
+        <span>{operator.name}</span>
+        <span>PDV v2 · {ctx.deviceName}</span>
+        <Clock />
+        <button
+          className="tile"
+          onClick={() => {
+            setNotice('');
+            setPanel('Sair');
+          }}
+        >
+          Sair (trocar operador)
+        </button>
+      </div>
+      {panel && online && (
+        <dialog ref={dialog} className="sale-dialog" aria-label={panel} onCancel={close}>
+          <form onSubmit={confirm}>
+            <h2>{panel}</h2>
+            {panel === 'Adicionais' && pending && (
+              <>
+                <b>{pending.name}</b>
+                <ProductOptionsSelector
+                  groups={pending.groups}
+                  selections={choices}
+                  onChange={(next) => {
+                    setNotice('');
+                    setChoices(
+                      next.map((o) => {
+                        if (pending.groups.find((g) => g.id === o.groupId)?.type !== 'FLAVOR_SPLIT') return o;
+                        const count = next
+                          .filter((n) => n.groupId === o.groupId)
+                          .reduce((sum, n) => sum + n.qty, 0);
+                        return { ...o, fraction: 1 / count };
+                      }),
+                    );
+                  }}
+                />
+              </>
+            )}
+            {panel === 'Sair' && 'Descartar a venda e sair? O caixa continuará aberto.'}
+            {panel === 'Nova venda' && 'Descartar os itens deste pedido?'}
+            {panel === 'Excluir item' && 'Excluir ' + selected?.product.name + ' do pedido?'}
+            {(panel === 'Quantidade' || panel === 'Peso' || panel === 'Cupom') && (
+              <label>
+                {panel === 'Cupom' ? 'Código do cupom' : (pending ?? selected?.product)?.name}
+                <input
+                  aria-label={panel}
+                  inputMode={panel === 'Cupom' ? 'text' : 'decimal'}
+                  value={value}
+                  onChange={(e) => {
+                    setValue(e.target.value);
+                    setNotice('');
+                  }}
+                />
+              </label>
+            )}
+            {notice && <p role="alert">{notice}</p>}
+            <div className="flex gap-2">
+              <button type="button" className="tile" onClick={close}>
+                Cancelar
+              </button>
+              <button type="submit" className="accent">
+                {panel === 'Sair' ? 'Deixar aberto e sair' : 'Confirmar'}
+              </button>
+            </div>
+          </form>
+        </dialog>
+      )}
+    </section>
+  );
+}

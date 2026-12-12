@@ -66,12 +66,15 @@ function serializeItem(item: PdvCatalogItem | PdvCustomItem) {
   }
   if (item.kind === 'CUSTOM') return item;
   const { kind, soldByWeight, ...line } = item;
-  return line;
+  if (!line.options) return line;
+  return { ...line, options: line.options.map(({ groupId, optionId, qty, fraction }) => ({
+    group_id: groupId, option_id: optionId, qty, fraction: fraction ?? null,
+  })) };
 }
 
-export async function createPdvSale(input: PdvSaleInput): Promise<PdvSaleSummary> {
+export async function createPdvSale(input: PdvSaleInput, client = supabase): Promise<PdvSaleSummary> {
   try {
-    const { data, error } = await supabase.rpc('pos_sale_v3', {
+    const { data, error } = await client.rpc('pos_sale_v3', {
       p_device_token: input.deviceToken,
       p_items: input.items.map(serializeItem),
       p_payments: input.payments,
