@@ -1,3 +1,6 @@
+import { Screensaver } from '../screensaver/Screensaver';
+import { useSaver } from '../screensaver/useSaver';
+import { useScreensaverMedia } from '../screensaver/useScreensaverMedia';
 import { usePdvDesign } from '../design/usePdvDesign';
 import { designToCssVars } from '../design/cssVars';
 import { SaleScreen } from '../sale/SaleScreen';
@@ -26,7 +29,12 @@ export function PdvShell({ api = defaultApi }: { api?: PdvDeviceApi }) {
     ? JSON.stringify([phase.ctx.tenantId, phase.operator.userId, phase.session.id]) : '';
   const ready = phase.kind === 'ready';
   const cart = draft?.owner === owner ? draft.cart : emptyCart;
-  const design = usePdvDesign(ready ? phase.ctx.tenantId : '', cart.lines.length === 0);
+  const [covered, setCovered] = useState(false);
+  const empty = cart.lines.length === 0;
+  const tenant = ready ? phase.ctx.tenantId : '';
+  const design = usePdvDesign(tenant, empty && !covered);
+  const saver = useSaver(owner, design.screensaver, empty, online, setCovered);
+  const media = useScreensaverMedia(tenant);
   const tokens = ready ? designToCssVars(design) : undefined;
   useEffect(() => {
     if (phase.kind === 'login' || phase.kind === 'pair' || phase.kind === 'open' ||
@@ -195,6 +203,7 @@ export function PdvShell({ api = defaultApi }: { api?: PdvDeviceApi }) {
             onOpened={session => dispatch({ type: 'opened', session })}
             onLogout={logout} />}
           {phase.kind === 'ready' && <SaleScreen ctx={phase.ctx} session={phase.session} operator={phase.operator} online={online}
+            covered={covered} delivery={saver.delivery} onSaleEnded={saver.onSaleEnded}
             cart={cart} design={design} setCart={cart => setDraft({ owner, cart })}
             onLogout={logout} />}
           {phase.kind === 'display' && (
@@ -205,6 +214,8 @@ export function PdvShell({ api = defaultApi }: { api?: PdvDeviceApi }) {
           )}
         </div>
       </div>
+      {ready && covered && empty && <Screensaver design={design} items={media}
+        name={phase.ctx.storeName} logo={phase.ctx.logoUrl} />}
     </main>
   );
 }

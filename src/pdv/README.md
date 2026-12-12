@@ -27,3 +27,10 @@ F5 informa que o pagamento virá depois. Consulte [contratos, atalhos e testes d
 A pasta `design/` resolve o modelo Clássico e os ajustes publicados. O shell só consulta a aparência na fase de venda e espera o carrinho ficar vazio antes de trocar a versão. O painel usa as operações administrativas de `pdvDesignApi.ts`. O operador só recebe o publicado.
 
 Consulte [o contrato da E9](../../docs/pdv/codex/E9_design_engine.md) para validação, cache, permissões, testes e reversão.
+
+## E10 · Protetor de tela
+
+Na fase `ready`, o protetor usa a aparência publicada e a mídia pública da loja.
+Com o carrinho vazio, entra após a inatividade configurada ou 5 s depois de “Nova venda”.
+“Nunca” desliga a inatividade. “Desligado” desliga também o pós-venda.
+Consulte [teclas, som, cache e RPCs da E10](../../docs/pdv/codex/E10_screensaver.md).

@@ -30,18 +30,19 @@ it('serve manifesto genérico e da loja sem cache persistente', async () => {
 it('worker ignora APIs, dados de venda, outras origens e tela do cliente', async () => {
   const { readFile } = await import('node:fs/promises');
   const { runInNewContext } = await import('node:vm');
-  const handlers = new Map();
+  const handlers = new Map<string, Function[]>();
   const self = {
     location: { origin: 'https://example.org' },
-    addEventListener: (name: string, fn: Function) => handlers.set(name, fn),
+    addEventListener: (name: string, fn: Function) => handlers.set(name, [...(handlers.get(name) ?? []), fn]),
   };
   runInNewContext(await readFile('public/pdv-sw.js', 'utf8'), {
     self, URL, caches: { open: async () => null }, fetch: async () => new Response('ok'),
   });
   const handles = (path: string, method = 'GET') => {
     let intercepted = false;
-    handlers.get('fetch')({
-      request: { method, mode: 'navigate', url: new URL(path, self.location.origin).href },
+    for (const fn of handlers.get('fetch') ?? []) fn({
+      request: { method, mode: 'navigate', destination: 'document', headers: new Headers(),
+        url: new URL(path, self.location.origin).href },
       respondWith: () => { intercepted = true; },
     });
     return intercepted;
