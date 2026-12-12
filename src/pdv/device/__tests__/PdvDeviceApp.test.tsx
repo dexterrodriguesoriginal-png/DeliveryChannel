@@ -120,6 +120,7 @@ describe('PdvDeviceApp (/pdv)', () => {
     expect(await screen.findByTestId('pdv-ready')).toBeTruthy();
     api.currentOperator.mockResolvedValue(null);
     fireEvent.click(screen.getByRole('button', { name: /Sair/ }));
+    fireEvent.click(screen.getByText("Deixar aberto e sair"));
     await waitFor(() => expect(api.logout).toHaveBeenCalled());
     expect(api.openSession).not.toHaveBeenCalled();
     expect(await screen.findByLabelText('Usuário')).toBeTruthy();

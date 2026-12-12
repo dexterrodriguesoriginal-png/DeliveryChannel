@@ -82,6 +82,34 @@ export function PdvShell({ api = defaultApi }: { api?: PdvDeviceApi }) {
     return () => window.removeEventListener('storage', changed);
   }, [resolve]);
 
+  // Revogação e mudança de permissão também alcançam o caixa já aberto.
+  useEffect(() => {
+    if (!active || !identity || !paired.current) return;
+    const token = paired.current.token;
+    let disposed = false;
+    let checking = false;
+    const validate = async () => {
+      if (checking || document.hidden) return;
+      checking = true;
+      try {
+        await api.context(token);
+        const allowed = await api.canSell(identity.tenantId);
+        if (!disposed && !allowed) setPhase({ kind: 'denied' });
+      } catch (error) {
+        if (!disposed && !failure(error)) lock();
+      } finally { checking = false; }
+    };
+    const interval = setInterval(validate, 60000);
+    document.addEventListener('visibilitychange', validate);
+    window.addEventListener('online', validate);
+    return () => {
+      disposed = true;
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange', validate);
+      window.removeEventListener('online', validate);
+    };
+  }, [active, api, failure, identity, lock, setPhase]);
+
   const logout = async () => {
     ++generation.current;
     setPhase({ kind: 'loading' });
@@ -107,6 +135,8 @@ export function PdvShell({ api = defaultApi }: { api?: PdvDeviceApi }) {
           </div>
           {'ctx' in phase && <StoreBadge ctx={phase.ctx} />}
         </header>
+        {['pair', 'revoked', 'login', 'open'].includes(phase.kind) &&
+          <SetupProgress step={phase.kind === 'open' ? 2 : phase.kind === 'login' ? 1 : 0} />}
         {active && <div className="mt-4 flex flex-wrap items-center justify-end gap-3">
           <label className="text-sm text-slate-300">Bloqueio automático
             <select className="ml-2 rounded-xl bg-slate-800 px-3 text-white" value={minutes} onChange={e => {
@@ -158,6 +188,21 @@ export function PdvShell({ api = defaultApi }: { api?: PdvDeviceApi }) {
         </div>
       </div>
     </main>
+  );
+}
+
+function SetupProgress({ step }: { step: number }) {
+  return (
+    <ol aria-label="Preparação do PDV" className="mx-auto mt-7 flex w-full max-w-md gap-2">
+      {['Aparelho', 'Operador', 'Caixa'].map((name, index) => (
+        <li key={name} aria-current={step === index ? 'step' : undefined}
+          className={'flex-1 text-xs font-medium ' + (index <= step ? 'text-white' : 'text-slate-400')}>
+          <div className="mb-2 h-1 rounded-full bg-white/10"
+            style={index <= step ? { backgroundColor: 'var(--brand)' } : undefined} />
+          <span className="mr-1.5 font-mono opacity-70">0{index + 1}</span>{name}
+        </li>
+      ))}
+    </ol>
   );
 }
 
@@ -318,6 +363,7 @@ function OpenScreen({ failure, api, token, ctx, operator, info, onOpened, onLogo
 }
 
 function ReadyScreen({ session, operator, onLogout }: { session: CashSession; operator: Operator; onLogout: () => void }) {
+  const [confirm, setConfirm] = useState(false);
   const opened = new Date(session.openedAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' });
   return (
     <div className={`${panel} text-center`} data-testid="pdv-ready">
@@ -329,7 +375,13 @@ function ReadyScreen({ session, operator, onLogout }: { session: CashSession; op
         <div className="rounded-2xl bg-white/[0.05] px-4 py-3 ring-1 ring-inset ring-white/10"><dt className="text-[11px] uppercase tracking-wider text-slate-400">Fundo de troco</dt><dd className="mt-0.5 text-lg font-bold tabular-nums">{formatBRL(session.openingFloat)}</dd></div>
       </dl>
       <p className="mt-6 text-xs text-slate-400">Tela de venda chega na próxima etapa. O caixa continua aberto se você sair.</p>
-      <button type="button" className={`${link} mt-5`} onClick={onLogout}><LogOut className="h-3.5 w-3.5" /> Sair (trocar operador)</button>
+      {confirm ? <div className="mt-4 rounded-2xl bg-white/5 p-4">
+        <p className="text-sm">Deixar o caixa aberto e encerrar seu acesso?</p>
+        <button type="button" className={primary + ' mt-3'} onClick={onLogout}>Deixar aberto e sair</button>
+        <button type="button" className={link} onClick={() => setConfirm(false)}>Cancelar</button>
+      </div> : <button type="button" className={link + ' mt-5'} onClick={() => setConfirm(true)}>
+        <LogOut size={16} /> Sair (trocar operador)
+      </button>}
     </div>
   );
 }

@@ -32,7 +32,7 @@ it('reinicia o prazo com atividade e respeita Nunca', () => {
   vi.advanceTimersByTime(59000);
   expect(lock).not.toHaveBeenCalled();
   vi.advanceTimersByTime(1000);
-  stop();
+  stop?.();
   watchIdle(0, lock);
   vi.advanceTimersByTime(900000);
   expect(lock).toHaveBeenCalledTimes(1);
@@ -53,7 +53,7 @@ it('recupera Wake Lock e libera ao sair', async () => {
   doc.visibilityState = 'visible';
   doc.dispatchEvent(new Event('visibilitychange'));
   await Promise.resolve();
-  stop();
+  stop?.();
   expect(request).toHaveBeenCalledTimes(2);
   expect(release).toHaveBeenCalledTimes(2);
 });
