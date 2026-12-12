@@ -5,7 +5,7 @@ import { createPortal } from 'react-dom';
 import { Monitor, Tablet, Smartphone } from 'lucide-react';
 import { SaleScreen } from '../sale/SaleScreen';
 import { designToCssVars } from '../design/cssVars';
-import { Choice, type Fields } from './Controls';
+import { Choice } from './Controls';
 import '../shell/shell.css';
 const products = [
   'Café coado',

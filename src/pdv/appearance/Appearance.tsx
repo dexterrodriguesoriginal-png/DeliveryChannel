@@ -1,8 +1,15 @@
+import { LoadEditor } from './Editor';
 import { LockKeyhole } from 'lucide-react';
 import type { Tenant } from '../../types';
 import { useAppearanceAccess } from './access';
 export function Appearance({ tenant, role }: { tenant: Tenant; role?: string | null }) {
   const allowed = useAppearanceAccess(tenant.id, role);
+  if (allowed === null)
+    return (
+      <div role="status" className="m-6 h-96 animate-pulse rounded-3xl bg-slate-200 p-8">
+        Verificando acesso…
+      </div>
+    );
   if (!allowed)
     return (
       <section className="mx-auto mt-16 max-w-md rounded-3xl bg-white p-10 text-center shadow-sm">
@@ -13,5 +20,5 @@ export function Appearance({ tenant, role }: { tenant: Tenant; role?: string | n
         </p>
       </section>
     );
-  return <h1>Aparência do PDV</h1>;
+  return <LoadEditor tenant={tenant} />;
 }
