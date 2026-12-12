@@ -135,7 +135,8 @@ it('simula o caixa sem carregar catálogo ou capturar F9 e atualiza cores', () =
   click('Venda');
   expect(doc.body.textContent).toContain('Café coado');
   click('Item atual');
-  expect(doc.querySelector('.sale-logo')?.textContent).toContain('Croissant');
+  expect(doc.querySelector('.sale-current')?.textContent).toContain('Croissant');
+  expect(doc.querySelector('.sale-saving')?.textContent).toContain('−17%');
   click('Ver produtos');
   expect(doc.querySelector('.sale-grid')).toBeTruthy();
   expect(doc.querySelectorAll('[role=tab]')).toHaveLength(4);

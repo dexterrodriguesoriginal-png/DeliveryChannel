@@ -32,7 +32,7 @@ const products = [
   id: String(i),
   sku: '00' + (i + 1),
   priceCents: prices[i],
-  listPriceCents: prices[i],
+  listPriceCents: i === 2 ? 1500 : prices[i],
   unit: 'un',
   soldByWeight: false,
   codes: [],
