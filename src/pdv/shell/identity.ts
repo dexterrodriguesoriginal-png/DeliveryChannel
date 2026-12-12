@@ -5,6 +5,8 @@ export function applyIdentity(ctx?: DeviceContext) {
   const path = manifestFor(ctx?.slug);
   const link = document.querySelector<HTMLLinkElement>('link[rel="manifest"]');
   if (link) link.href = path;
+  const apple = document.querySelector<HTMLLinkElement>('link[rel="apple-touch-icon"]');
+  if (apple) apple.href = ctx ? '/app/' + encodeURIComponent(ctx.slug) + '/icons/icon-192.png' : '/icon-192.png';
   document.title = (ctx?.storeName || 'Delivery Channel') + ' — PDV';
   const root = document.querySelector<HTMLElement>('[data-testid="pdv-device"]');
   const color = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');

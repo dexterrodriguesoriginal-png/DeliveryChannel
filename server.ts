@@ -1,4 +1,4 @@
-import { buildPdvManifest, injectPdvHead, isPdvRoute, PDV_MANIFEST_PATH } from './src/lib/pwa/pdvManifest';
+import { injectPdvHead, isPdvRoute } from './src/lib/pwa/pdvManifest';
 import { startDispatchRetention, startDriverOfferExpiry } from './server/dispatch/retention';
 import { injectDriverHead, isDriverRoute } from './src/lib/pwa/driverManifest';
 import { injectWaiterHead, isWaiterRoute } from './src/lib/pwa/waiterManifest';
@@ -45,14 +45,6 @@ async function start() {
 
   const pwa = createPwaRouter({ resolveStore: resolver, publicDir: isProd ? distDir : path.resolve(process.cwd(), 'public'), splashTestSlugs: resolveSplashTestSlugs(process.env), identityTestSlugs: resolveIdentityTestSlugs(process.env) });
   app.use(pwa);
-  app.get(PDV_MANIFEST_PATH, async (req, res, next) => {
-    try {
-      const slug = req.query.loja;
-      const store = typeof slug === 'string' && /^[a-z0-9_-]{1,100}$/i.test(slug)
-        ? await withTimeout(pwa.lookupStore(slug), 1500, null) : null;
-      res.set('Cache-Control', 'no-cache').type('application/manifest+json').send(buildPdvManifest(store));
-    } catch (error) { next(error); }
-  });
   app.use((req, res, next) => {
     if (req.path === '/sw.js') {
       res.setHeader('Cache-Control', 'no-cache');
