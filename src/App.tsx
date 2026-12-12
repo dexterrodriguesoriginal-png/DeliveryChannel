@@ -1,3 +1,4 @@
+import {Appearance} from './pdv/appearance/Appearance';
 import { confirmPendingDesignNavigation } from './lib/ui/useUnsavedChanges';
 import { storeSlugFromAppPath } from './lib/pwa/appIdentity';
 import { TvScreen } from './components/pickup/TvScreen';
@@ -211,7 +212,7 @@ function AppContent() {
     if (storeAccessLoading || !activeRole || activeRole === 'DRIVER') return;
     if ((activeRole === 'CEO' || activeRole === 'SUPER_ADMIN') && !activeTab.startsWith('ceo-') && activeTab !== 'security-lab') {
       setActiveTab('ceo-dashboard');
-    } else if (activeRole !== 'CEO' && activeRole !== 'SUPER_ADMIN' && !canAccessEstTab(activeRole, activeTab, storePermissions)) {
+    } else if (activeRole !== 'CEO' && activeRole !== 'SUPER_ADMIN' && activeTab !== 'est-pdv-appearance' && !canAccessEstTab(activeRole, activeTab, storePermissions)) {
       setActiveTab(getDefaultAllowedTab(activeRole, storePermissions));
     }
     if (activeRole === 'KITCHEN' && activeTenant?.id && !['/cozinha', '/app/', '/mesa/'].some(path => window.location.pathname === path || (path.endsWith('/') && window.location.pathname.startsWith(path))) && !window.location.pathname.startsWith('/equipe/')) window.location.replace('/cozinha');
@@ -631,6 +632,7 @@ function AppContent() {
   const renderMainView = () => {
     // Guard de UI por papel (RLS continua sendo a autorização real)
     const isCeoRole = activeRole === 'CEO' || activeRole === 'SUPER_ADMIN';
+    if (activeTab === 'est-pdv-appearance' && activeTenant && !isCeoRole) return <Appearance key={activeTenant.id} tenant={activeTenant} role={activeRole} />;
     const page = isCeoRole || canAccessEstTab(activeRole, activeTab, storePermissions)
       ? activeTab : getDefaultAllowedTab(activeRole, storePermissions);
     if (page === 'access-denied') return <div className="p-6"><p>Nenhuma área está liberada para seu papel. Fale com o dono da loja.</p></div>;

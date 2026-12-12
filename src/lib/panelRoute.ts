@@ -21,6 +21,7 @@ const PANEL_PAGES = new Set([
   'est-marketing',
   'est-qrcodes',
   'est-theme',
+  'est-pdv-appearance',
   'est-drivers',
   'est-inventory',
   'est-finance',
