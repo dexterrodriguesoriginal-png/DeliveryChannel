@@ -1,0 +1,41 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`preserva os tokens e slots do Clássico 1`] = `
+{
+  "attributes": {
+    "data-pdv-catalog": "GRID",
+    "data-pdv-categories": "TABS_TOP",
+    "data-pdv-density": "COMFORT",
+    "data-pdv-fkeys": "BAR",
+    "data-pdv-grid-columns": 4,
+    "data-pdv-mode": "DARK",
+    "data-pdv-order-side": "RIGHT",
+    "data-pdv-rest-panel": "LOGO",
+    "data-pdv-shell": "TOP_TABS",
+    "data-pdv-total": "ORDER_FOOTER",
+  },
+  "style": {
+    "--pdv-accent": "var(--brand)",
+    "--pdv-accent-text": "#050e20",
+    "--pdv-background": "#030916",
+    "--pdv-card": "#ffffff",
+    "--pdv-card-text": "#102034",
+    "--pdv-danger": "#462d19",
+    "--pdv-danger-text": "#ffe0ac",
+    "--pdv-density": "12px",
+    "--pdv-duration": "0.19s",
+    "--pdv-family": "inherit",
+    "--pdv-muted": "#c2cede",
+    "--pdv-panel": "#0e1b30",
+    "--pdv-price": "#036044",
+    "--pdv-primary": "color-mix(in srgb, var(--pdv-accent) 34%, white)",
+    "--pdv-primary-text": "#050e20",
+    "--pdv-radius": "24px",
+    "--pdv-scale": "1",
+    "--pdv-status": "#cad6eb",
+    "--pdv-success": "#6ee7b7",
+    "--pdv-text": "#ffffff",
+    "--pdv-total": "4.6rem",
+  },
+}
+`;

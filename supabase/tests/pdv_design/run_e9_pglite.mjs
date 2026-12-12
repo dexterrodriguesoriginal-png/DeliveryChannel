@@ -40,6 +40,19 @@ const get = (user = CASHIER, tenant = T) => rpc(user, 'get_pdv_design', tenant);
 const save = (user, design, tenant = T) => rpc(user, 'save_pdv_design_draft', tenant, JSON.stringify(design));
 const publish = (v) => rpc(MANAGER, 'publish_pdv_design', T, v);
 assert.deepEqual(await get(), { version: 0, design: doc({}) });
+await assert.rejects(rpc(CASHIER, 'get_pdv_design_admin'), /FORBIDDEN/);
+await assert.rejects(
+  as('authenticated', CASHIER, () => q('SELECT * FROM tenant_pdv_design')),
+  /permission denied/,
+);
+await assert.rejects(
+  as('authenticated', MANAGER, () => q('SELECT _pdv_design_default()')),
+  /permission denied/,
+);
+await assert.rejects(
+  as('anon', null, () => q('SELECT get_pdv_design($1)', [T])),
+  /permission denied/,
+);
 const design = doc({ shape: { radius: 18 } });
 await assert.rejects(save(CASHIER, design), /FORBIDDEN/);
 await assert.rejects(get(MANAGER, O), /FORBIDDEN/);
@@ -67,6 +80,9 @@ await q('UPDATE tenant_modules SET enabled=false WHERE tenant_id=$1', [T]);
 await assert.rejects(get(), /PDV_V2_DISABLED/);
 await assert.rejects(db.exec(down), /PRECONDITION_FAILED/);
 await db.exec('ROLLBACK; DELETE FROM tenant_pdv_design;');
+await db.exec('ALTER FUNCTION get_pdv_design(uuid) SECURITY INVOKER');
+await assert.rejects(db.exec(down), /PRECONDITION_FAILED/);
+await db.exec('ROLLBACK; ALTER FUNCTION get_pdv_design(uuid) SECURITY DEFINER');
 await db.exec(down);
 assert.equal(await definition(), original);
 await db.close();
