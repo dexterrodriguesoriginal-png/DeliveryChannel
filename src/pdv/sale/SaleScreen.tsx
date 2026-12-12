@@ -245,6 +245,7 @@ export function SaleScreen({ preview, covered, delivery, onSaleEnded, design, ct
         if (!e.repeat) action(e.key as Key);
         return;
       }
+      if (e.target instanceof HTMLSelectElement && !/^[0-9]$/.test(e.key)) return;
       if (e.target !== input.current) {
         if (e.key.length === 1 && e.key !== ' ') {
           e.preventDefault();
@@ -320,7 +321,7 @@ export function SaleScreen({ preview, covered, delivery, onSaleEnded, design, ct
     );
   }
   return (
-    <section className="sale" data-testid="pdv-ready">
+    <section className="sale" data-motion={design?.motion} data-testid="pdv-ready">
       <aside className="sale-find">
         {!grid && !term && (
           <div className="sale-logo">
