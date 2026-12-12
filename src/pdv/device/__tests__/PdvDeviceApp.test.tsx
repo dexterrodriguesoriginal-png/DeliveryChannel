@@ -15,6 +15,8 @@ beforeEach(() => {
   api = {
     loadPaired: vi.fn().mockReturnValue({ token: TOKEN, deviceId: 'd1', tenantId: 't1', slug: 'adegaze', storeName: 'Adega do Zé', kind: 'POS' }),
     forget: vi.fn(), redeem: vi.fn(), context: vi.fn().mockResolvedValue(ctx),
+    username: vi.fn().mockResolvedValue('bia'),
+    verifyPin: vi.fn().mockResolvedValue({ ok: true, user_id: 'u1' }),
     canSell: vi.fn().mockResolvedValue(true),
     currentOperator: vi.fn().mockResolvedValue({ userId: 'u1', name: 'Bia Souza' }),
     login: vi.fn().mockResolvedValue({ userId: 'u1', name: 'Bia Souza' }), logout: vi.fn().mockResolvedValue(undefined),
@@ -67,8 +69,14 @@ describe('PdvDeviceApp (/pdv)', () => {
     expect(await screen.findByLabelText('Fundo de troco')).toBeTruthy();
   });
 
-  it('abre o caixa com o fundo de troco e mostra o caixa aberto', async () => {
+  async function resume() {
     mount();
+    fireEvent.change(await screen.findByLabelText('PIN'), { target: { value: '4827' } });
+    fireEvent.click(screen.getByText('Desbloquear'));
+  }
+
+  it('abre o caixa com o fundo de troco e mostra o caixa aberto', async () => {
+    await resume();
     const input = await screen.findByLabelText('Fundo de troco');
     expect(screen.getByText(/Olá, Bia!/)).toBeTruthy();
     fireEvent.change(input, { target: { value: '150,5' } });
@@ -80,7 +88,7 @@ describe('PdvDeviceApp (/pdv)', () => {
 
   it('duplicidade: mostra a recusa do banco', async () => {
     api.openSession.mockRejectedValue({ message: 'CASH_SESSION_ALREADY_OPEN: você já tem o caixa 2 (Fundos) aberto. Feche-o antes de abrir outro.' });
-    mount();
+    await resume();
     fireEvent.click(await screen.findByRole('button', { name: 'Sem fundo' }));
     fireEvent.click(screen.getByRole('button', { name: /Abrir caixa/ }));
     expect((await screen.findByRole('alert')).textContent).toMatch(/já tem o caixa 2/);
@@ -88,7 +96,7 @@ describe('PdvDeviceApp (/pdv)', () => {
 
   it('caixa ocupado por outra pessoa bloqueia a abertura', async () => {
     api.mySession.mockResolvedValue({ session: null, canOpen: true, registerBusyBy: 'Caio', registers: null });
-    mount();
+    await resume();
     expect((await screen.findByRole('alert')).textContent).toMatch(/já está aberto por Caio/);
     expect((screen.getByRole('button', { name: /Abrir caixa/ }) as HTMLButtonElement).disabled).toBe(true);
   });
@@ -96,7 +104,7 @@ describe('PdvDeviceApp (/pdv)', () => {
   it('aparelho sem caixa fixo: escolhe um caixa livre', async () => {
     api.context.mockResolvedValue({ ...ctx, register: null });
     api.mySession.mockResolvedValue({ session: null, canOpen: true, registerBusyBy: null, registers: [{ id: 'r1', number: 1, name: 'Balcão', busy: true }, { id: 'r2', number: 2, name: 'Fundos', busy: false }] });
-    mount();
+    await resume();
     const r1 = await screen.findByRole('button', { name: /Caixa 1/ }) as HTMLButtonElement;
     expect(r1.disabled).toBe(true);
     expect(screen.getByRole('button', { name: /Caixa 2/ }).getAttribute('aria-pressed')).toBe('true');
@@ -105,9 +113,9 @@ describe('PdvDeviceApp (/pdv)', () => {
     await waitFor(() => expect(api.openSession).toHaveBeenCalledWith(TOKEN, 20, 'r2'));
   });
 
-  it('sessão já aberta: vai direto para o caixa aberto; sair não fecha o caixa', async () => {
+  it('sessão já aberta: retoma o caixa após desbloquear; sair não fecha o caixa', async () => {
     api.mySession.mockResolvedValue({ session, canOpen: true, registerBusyBy: null, registers: null });
-    mount();
+    await resume();
     expect(await screen.findByTestId('pdv-ready')).toBeTruthy();
     api.currentOperator.mockResolvedValue(null);
     fireEvent.click(screen.getByRole('button', { name: /Sair/ }));
@@ -118,7 +126,7 @@ describe('PdvDeviceApp (/pdv)', () => {
 
   it('sem permissão de abrir caixa avisa', async () => {
     api.mySession.mockResolvedValue({ session: null, canOpen: false, registerBusyBy: null, registers: null });
-    mount();
+    await resume();
     expect((await screen.findByRole('alert')).textContent).toMatch(/não tem permissão/);
   });
 

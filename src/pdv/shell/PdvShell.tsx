@@ -1,3 +1,4 @@
+import { idleKey, pinMessage, readIdle, watchIdle } from './lock';
 import { applyIdentity } from './identity';
 import React, { useReducer, useCallback, useEffect, useRef, useState } from 'react';
 import { AlertTriangle, ArrowRight, CheckCircle2, KeyRound, Loader2, LogOut, Monitor, Store, Unplug, UserRound, Wallet } from 'lucide-react';
@@ -57,6 +58,7 @@ export function PdvShell({ api = defaultApi }: { api?: PdvDeviceApi }) {
       const operator = await api.currentOperator();
       if (!operator || (authenticated && operator.userId !== authenticated.userId)) return commit({ kind: 'login', ctx });
       if (!await api.canSell(ctx.tenantId)) return commit({ kind: 'denied' });
+      if (!authenticated) return commit({ kind: 'locked', ctx, operator });
       const info = await api.mySession(p.token);
       if (info.session) commit({ kind: 'ready', ctx, operator, session: info.session });
       else commit({ kind: 'open', ctx, operator, info });
@@ -65,6 +67,18 @@ export function PdvShell({ api = defaultApi }: { api?: PdvDeviceApi }) {
       commit({ kind: 'error', message: toPdvError(e).message });
     }
   }, [api, failure, setPhase]);
+
+  const [minutes, setMinutes] = useState(readIdle);
+  const active = phase.kind === 'ready' || phase.kind === 'open';
+  const lock = useCallback(() => dispatch({ type: 'lock' }), []);
+  useEffect(() => active ? watchIdle(minutes, lock) : undefined, [active, minutes, lock]);
+  useEffect(() => {
+    const changed = (e: StorageEvent) => {
+      if (!e.key || e.key === 'dc-pdv-operator' || e.key === 'dc:pdv:device') void resolve();
+    };
+    window.addEventListener('storage', changed);
+    return () => window.removeEventListener('storage', changed);
+  }, [resolve]);
 
   const logout = async () => {
     ++generation.current;
@@ -91,7 +105,22 @@ export function PdvShell({ api = defaultApi }: { api?: PdvDeviceApi }) {
           </div>
           {'ctx' in phase && <StoreBadge ctx={phase.ctx} />}
         </header>
+        {active && <div className="mt-4 flex flex-wrap items-center justify-end gap-3">
+          <label className="text-sm text-slate-300">Bloqueio automático
+            <select className="ml-2 rounded-xl bg-slate-800 px-3 text-white" value={minutes} onChange={e => {
+              setMinutes(Number(e.target.value));
+              try { localStorage.setItem(idleKey, e.target.value); } catch { /* só nesta aba */ }
+            }}>
+              {[1, 5, 15, 0].map(n => <option key={n} value={n}>{n ? n + ' min' : 'Nunca'}</option>)}
+            </select>
+          </label>
+          <button className="flex items-center gap-2 rounded-xl bg-white/10 px-4 font-semibold hover:bg-white/20" onClick={lock}>
+            <KeyRound size={18} /> Bloquear
+          </button>
+        </div>}
         <div className="pdv-stage flex flex-1 items-center justify-center py-8">
+          {phase.kind === 'locked' && <Unlock api={api} ctx={phase.ctx} operator={phase.operator}
+            onUnlock={resolve} logout={logout} />}
           {phase.kind === 'loading' && <Loader2 aria-label="Carregando" className="h-8 w-8 animate-spin text-emerald-400" />}
           {(phase.kind === 'disabled' || phase.kind === 'denied') && (
             <section className={panel} role="alert">
@@ -299,5 +328,59 @@ function ReadyScreen({ session, operator, onLogout }: { session: CashSession; op
       <p className="mt-6 text-xs text-slate-400">Tela de venda chega na próxima etapa. O caixa continua aberto se você sair.</p>
       <button type="button" className={`${link} mt-5`} onClick={onLogout}><LogOut className="h-3.5 w-3.5" /> Sair (trocar operador)</button>
     </div>
+  );
+}
+
+function Unlock({ api, ctx, operator, onUnlock, logout }: {
+  api: PdvDeviceApi; ctx: DeviceContext; operator: Operator;
+  onUnlock: (operator: Operator) => void; logout: () => void;
+}) {
+  const [password, setPassword] = useState(false);
+  const [value, setValue] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const valid = password ? !!value : /^\d{4,6}$/.test(value);
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!valid || busy || navigator.onLine === false) return;
+    setBusy(true);
+    setError('');
+    setValue('');
+    try {
+      const username = await api.username(ctx.tenantId, operator.userId);
+      if (password) {
+        const logged = await api.login(ctx.slug, username, value);
+        if (logged.userId !== operator.userId) return logout();
+      } else {
+        const result = await api.verifyPin(ctx.tenantId, username, value);
+        if (!result.ok || result.user_id !== operator.userId) {
+          setError(pinMessage(result.reason));
+          return;
+        }
+      }
+      onUnlock(operator);
+    } catch (e) { setError(toPdvError(e).message); }
+    finally { setBusy(false); }
+  };
+  return (
+    <form className={panel} onSubmit={submit}>
+      <KeyRound className="mb-5 text-emerald-300" size={36} />
+      <h1 className="text-2xl font-bold">PDV bloqueado</h1>
+      <p className="mb-6 mt-1 text-slate-300">{operator.name} · {ctx.storeName}</p>
+      <input key={String(password)} autoFocus className={field} type="password" autoComplete="off"
+        aria-label={password ? 'Senha' : 'PIN'} placeholder={password ? 'Sua senha' : 'PIN de 4 a 6 dígitos'}
+        inputMode={password ? 'text' : 'numeric'} value={value} disabled={busy}
+        onChange={e => setValue(password ? e.target.value : e.target.value.replace(/\D/g, '').slice(0, 6))} />
+      {error && <p className="mt-3 text-sm text-rose-200" role="alert">{error}</p>}
+      <button type="submit" className={primary + ' mt-5'} disabled={!valid || busy}>
+        {busy ? <Loader2 className="animate-spin" /> : 'Desbloquear'}
+      </button>
+      <div className="mt-3 flex flex-wrap justify-between gap-2">
+        <button type="button" className={link} disabled={busy} onClick={() => {
+          setValue(''); setError(''); setPassword(!password);
+        }}>{password ? 'Usar PIN' : 'Sem PIN? Usar senha'}</button>
+        <button type="button" disabled={busy} className={link} onClick={logout}>Trocar operador</button>
+      </div>
+    </form>
   );
 }

@@ -29,6 +29,8 @@ export interface PdvDeviceApi {
   forget(): void;
   redeem(code: string, deviceName?: string): Promise<PairedDevice>;
   context(token: string): Promise<DeviceContext>;
+  username(tenant: string, userId: string): Promise<string>;
+  verifyPin(tenant: string, username: string, pin: string): Promise<{ ok: boolean; user_id?: string; reason?: string }>;
   canSell(tenant: string): Promise<boolean>;
   currentOperator(): Promise<Operator | null>;
   login(slug: string, username: string, password: string): Promise<Operator>;
@@ -87,6 +89,13 @@ export const pdvDeviceApi: PdvDeviceApi = {
     return paired;
   },
   async context(token) { return mapContext(await rpc('pdv_device_context', { p_token: token })); },
+  async username(tenant, userId) {
+    const { data, error } = await pdvClient().from('staff_profiles').select('username')
+      .eq('tenant_id', tenant).eq('user_id', userId).eq('active', true).single();
+    if (error) throw toPdvError(error);
+    return data.username;
+  },
+  verifyPin: (tenant, username, pin) => rpc('staff_verify_pin', { p_tenant: tenant, p_username: username, p_pin: pin }),
   canSell: tenant => rpc<boolean>('has_store_permission', { p_tenant: tenant, p_perm: 'pdv_sell' }),
   async currentOperator() {
     const { data } = await pdvClient().auth.getSession();
@@ -108,7 +117,7 @@ export const pdvDeviceApi: PdvDeviceApi = {
     if (se || !s.session) throw new PdvError('Não foi possível entrar. Tente de novo.', 'ERROR');
     return { userId: s.session.user.id, name: String(s.session.user.user_metadata?.name || username) };
   },
-  async logout() { await pdvClient().auth.signOut({ scope: 'local' }); },
+  async logout() { const { error } = await pdvClient().auth.signOut({ scope: 'local' }); if (error) throw error; },
   async mySession(token) {
     const r = await rpc<any>('pdv_my_cash_session', { p_device_token: token });
     return {
