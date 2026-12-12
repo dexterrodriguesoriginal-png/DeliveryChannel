@@ -8,6 +8,14 @@ BEGIN
        OR to_regclass('private.pdv_e6_permissions_restore') IS NOT NULL
        OR to_regclass('private.pdv_e6_receipts') IS NOT NULL
        OR to_regprocedure('public._store_role_defaults(text)') IS NULL
+       OR to_regprocedure('public._pdv_v2_enabled(uuid)') IS NULL
+       OR to_regprocedure('public._pdv_device_by_token(text)') IS NULL
+       OR to_regprocedure('public._store_user_permission(uuid,uuid,text)') IS NULL
+       OR to_regprocedure('public._insert_order_lines(uuid,uuid,jsonb,numeric,numeric,text)') IS NULL
+       OR to_regprocedure('public._checkout_order_summary(uuid,boolean)') IS NULL
+       OR to_regprocedure('public._coupon_lock_and_quote(uuid,text,uuid,numeric,boolean)') IS NULL
+       OR to_regclass('public.pdv_cash_movements') IS NULL
+       OR to_regclass('public.pdv_cash_sessions') IS NULL
        OR to_regprocedure('public._price_items(uuid,jsonb,boolean)') IS NULL
        OR to_regprocedure('public._pdv_can_view_cash(uuid,uuid)') IS NULL
        OR EXISTS (SELECT FROM pg_proc WHERE pronamespace='public'::regnamespace AND proname='pos_sale_v3')
@@ -104,6 +112,8 @@ BEGIN
      WHERE o.id=NEW.order_id AND o.cash_session_id IS NOT NULL AND o.origin='pos'
        AND p.id=NEW.product_id;
     RETURN NEW;
+EXCEPTION WHEN numeric_value_out_of_range THEN
+    RAISE EXCEPTION 'INVALID_COST: custo do produto fora do limite para a venda.';
 END $$;
 REVOKE ALL ON FUNCTION public._pdv_sale_cost() FROM PUBLIC, anon, authenticated, service_role;
 CREATE TRIGGER pdv_sale_cost BEFORE INSERT ON public.order_items
@@ -153,7 +163,7 @@ BEGIN
     IF v_user IS NULL THEN
         RAISE EXCEPTION 'AUTH_REQUIRED: autenticação necessária.' USING ERRCODE = '42501';
     END IF;
-    SELECT * INTO d FROM public._pdv_device_by_token(p_device_token);
+    d := public._pdv_device_by_token(p_device_token);
     IF d.id IS NULL OR d.kind <> 'POS' THEN
         RAISE EXCEPTION 'DEVICE_NOT_PAIRED: aparelho inválido ou desconectado.';
     END IF;
@@ -204,7 +214,7 @@ BEGIN
     v_phone := left(COALESCE(NULLIF(regexp_replace(COALESCE(p_customer_phone, ''), '[^0-9]', '', 'g'), ''), v_cust_phone, ''), 32);
 
 
-    IF jsonb_typeof(p_items) IS DISTINCT FROM 'array' OR jsonb_array_length(p_items) NOT BETWEEN 1 AND 100 THEN
+    IF (CASE WHEN jsonb_typeof(p_items)='array' THEN jsonb_array_length(p_items) ELSE 0 END) NOT BETWEEN 1 AND 100 THEN
         RAISE EXCEPTION 'INVALID_ITEMS: informe de 1 a 100 itens.';
     END IF;
     FOR item IN SELECT value FROM jsonb_array_elements(p_items) LOOP
@@ -262,7 +272,7 @@ BEGIN
     END IF;
     v_total := v_subtotal - v_discount;
 
-    IF jsonb_typeof(p_payments) IS DISTINCT FROM 'array' OR jsonb_array_length(p_payments) NOT BETWEEN 1 AND 4 THEN
+    IF (CASE WHEN jsonb_typeof(p_payments)='array' THEN jsonb_array_length(p_payments) ELSE 0 END) NOT BETWEEN 1 AND 4 THEN
         RAISE EXCEPTION 'INVALID_PAYMENTS: informe de um a quatro pagamentos.';
     END IF;
     FOR pay IN SELECT value FROM jsonb_array_elements(p_payments) LOOP

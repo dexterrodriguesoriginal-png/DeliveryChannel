@@ -57,6 +57,11 @@ async function golden() {
     });
   } finally { await db.exec('ROLLBACK'); }
 }
+const original = (await one(q(defaults))).def;
+await db.exec(original.replace("WHEN 'OWNER'", "WHEN 'ALTERADO'"));
+await expectErr('recusa definição divergente',()=>db.exec(up),/PRECONDITION_FAILED/);
+await db.exec('ROLLBACK');
+await db.exec(original);
 const before = await snapshot();
 const legacy = await golden();
 await db.exec(up);
@@ -70,6 +75,10 @@ const refuse = async () => {
   await expectErr('rollback protegido',()=>db.exec(down),/ROLLBACK_REFUSED/);
   await db.exec('ROLLBACK');
 };
+await db.exec(`INSERT INTO order_items(order_id,product_id,item_kind,quantity,unit_cost)
+  SELECT id,NULL,'CUSTOM',1,1 FROM orders LIMIT 1`);
+await refuse();
+await db.exec('DELETE FROM order_items WHERE unit_cost IS NOT NULL');
 const permission = (uid,perm)=>one(as('authenticated',uid,()=>q('SELECT has_store_permission($1,$2) allowed',[T,perm]))).then(r=>r.allowed);
 for(const user of [OWNER,MANAGER,CASHIER,KITCHEN]){
   for(const perm of ['pdv_sell','pdv_discount','pdv_price_override']){
@@ -103,6 +112,14 @@ const sell = async ({uid=CASHIER,device=P1,items=[unit],payments=[pix(2)],key=ra
 const denied = (input,code)=>expectErr(code,()=>sell(input),new RegExp(code));
 await denied({},'CASH_SESSION_REQUIRED');
 await open(CASHIER,P1.device_token,0);
+await denied({items:{}},'INVALID_ITEMS');
+await denied({payments:{}},'INVALID_PAYMENTS');
+await q("UPDATE tenant_modules SET enabled=false WHERE tenant_id=$1 AND module_key='pos'",[T]);
+await denied({},'PDV_V2_DISABLED');
+await q("UPDATE tenant_modules SET enabled=true WHERE tenant_id=$1 AND module_key='pos'",[T]);
+await q("UPDATE staff_profiles SET active=false WHERE user_id=$1",[CASHIER]);
+await denied({},'POS_FORBIDDEN');
+await q("UPDATE staff_profiles SET active=true WHERE user_id=$1",[CASHIER]);
 await denied({uid:null},'permission denied');
 await denied({uid:CASHIER2},'CASH_SESSION_REQUIRED');
 await denied({device:P2},'CASH_SESSION_REQUIRED');
@@ -125,6 +142,8 @@ ok('0,300 kg e troco', split.total_amount===14.97 && split.payment.method==='CAS
 const checkSale = async (name,sql,id=split.order_id)=>ok(name,(await one(q(sql,[id]))).valid);
 await checkSale('custo e estoque',`SELECT unit_cost=22.1234 AND quantity=0.3 AND stock_quantity=4.7 valid
   FROM order_items i JOIN products p ON p.id=i.product_id WHERE order_id=$1`);
+await q('UPDATE products SET cost_price=30 WHERE id=$1',[weighed]);
+await checkSale('snapshot permanece após mudança de custo','SELECT unit_cost=22.1234 valid FROM order_items WHERE order_id=$1');
 await checkSale('ledger exato',`SELECT count(*)=1 AND sum(quantity)=-0.3 AND max(previous_stock)=5 AND min(new_stock)=4.7 valid
   FROM inventory_movements WHERE reference_id=$1`);
 await checkSale('pagamentos',`SELECT count(*)=2 AND sum(amount)=14.97 AND sum(change_amount)=10 valid
@@ -157,6 +176,9 @@ ok('OTHER compatível',extra.payment.method==='CASH' && extra.payments[0].method
 await checkSale('avulso sem produto, custo, estação ou estoque',`SELECT item_kind='CUSTOM' AND product_id IS NULL
   AND unit_cost IS NULL AND station IS NULL AND NOT EXISTS(SELECT FROM inventory_movements WHERE reference_id=$1::text) valid
   FROM order_items WHERE order_id=$1::uuid`,extra.order_id);
+await q("INSERT INTO store_role_permissions VALUES ($1,'CASHIER','pdv_discount',false)",[T]);
+await denied({coupon:'PERCENT'},'DISCOUNT_FORBIDDEN');
+await q("DELETE FROM store_role_permissions WHERE permission='pdv_discount'");
 await q(`INSERT INTO coupons(tenant_id,code,discount_type,discount_value) VALUES
   ($1,'PERCENT','PERCENTAGE',10),($1,'FIXED','FIXED_AMOUNT',4)`,[T]);
 for(const [coupon,discount] of [['PERCENT',0.2],['FIXED',2]]){
