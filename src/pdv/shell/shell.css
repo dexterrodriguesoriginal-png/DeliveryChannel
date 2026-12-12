@@ -1,7 +1,7 @@
 [data-testid="pdv-device"] {
   --brand: #34d399;
-  background: radial-gradient(ellipse at 12% 8%, color-mix(in srgb, var(--brand) 21%, transparent), transparent 55%),
-    radial-gradient(ellipse at 92% 95%, #123354, transparent 50%), #030916;
+  background: radial-gradient(ellipse at 12% 8%, color-mix(in srgb, var(--pdv-accent, var(--brand)) 21%, transparent), transparent 55%),
+    radial-gradient(ellipse at 92% 95%, #123354, transparent 50%), var(--pdv-background, #030916);
 }
 [data-testid="pdv-device"] :is(button,select,input) { min-height: 48px; min-width: 48px; }
 [data-testid="pdv-device"] button[type=submit] {

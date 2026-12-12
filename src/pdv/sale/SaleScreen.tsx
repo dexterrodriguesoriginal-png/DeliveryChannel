@@ -1,3 +1,4 @@
+import type { PdvDesignResolved } from '../design/types';
 import type { SelectedProductOption } from '../../types';
 import { ProductOptionsSelector } from '../../components/client/customer/ProductOptionsSelector';
 import { validateOptionSelection } from '../../lib/addons';
@@ -28,6 +29,7 @@ const labels = {
 type Key = keyof typeof labels;
 type Panel = 'Adicionais' | 'Quantidade' | 'Excluir item' | 'Nova venda' | 'Sair' | 'Cupom' | 'Peso';
 type Props = {
+  design?: PdvDesignResolved;
   ctx: DeviceContext;
   session: CashSession;
   operator: Operator;
@@ -48,7 +50,8 @@ function Clock() {
   return <time>{now.toLocaleString('pt-BR')}</time>;
 }
 
-export function SaleScreen({ ctx, session, operator, online, cart, setCart, onLogout }: Props) {
+export function SaleScreen({ design, ctx, session, operator, online, cart, setCart, onLogout }: Props) {
+  const logo = (design?.colors.mode === 'DARK' && design.brand.logo_dark) || design?.brand.logo || ctx.logoUrl;
   const [products, setProducts] = useState<Product[]>([]);
   const [reload, setReload] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -282,8 +285,9 @@ export function SaleScreen({ ctx, session, operator, online, cart, setCart, onLo
       <aside className="sale-find">
         {!grid && !term && (
           <div className="sale-logo">
-            {ctx.logoUrl ? <img src={ctx.logoUrl} alt="" /> : <Store size={68} />}
-            <h1>{ctx.storeName}</h1>
+            {logo ? <img src={logo} alt="" /> : <Store size={68} />}
+            <h1>{design?.brand.name || ctx.storeName}</h1>
+            {design?.brand.tagline && <small>{design.brand.tagline}</small>}
           </div>
         )}
         <div className="flex gap-2">
@@ -441,7 +445,7 @@ export function SaleScreen({ ctx, session, operator, online, cart, setCart, onLo
           <strong
             key={total}
             className="sale-total"
-            style={{ fontSize: 'min(4.6rem,' + 160 / money(total).length + 'cqi)' }}
+            style={{ fontSize: 'min(var(--pdv-total, 4.6rem),' + 160 / money(total).length + 'cqi)' }}
           >
             {money(total)}
           </strong>
