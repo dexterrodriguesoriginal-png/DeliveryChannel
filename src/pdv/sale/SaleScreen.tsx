@@ -13,6 +13,9 @@ import { add, edit, remove, subtotal, lineCents, unitCents, emptyCart, type Cart
 import { newSaleKey } from './saleInput';
 import { quantity, displayQty } from './quantity';
 import { indexCatalog } from './search';
+import { buildTabs, filterByTab } from './categories';
+import { CategoryTabs } from './CategoryTabs';
+import { ProductGrid } from './ProductGrid';
 import './sale.css';
 
 const labels = {
@@ -75,7 +78,9 @@ export function SaleScreen({ preview, covered, delivery, onSaleEnded, design, ct
   const dialog = useRef<HTMLDialogElement>(null);
   const selected = cart.lines.find((l) => l.key === cart.selected);
   const index = useMemo(() => indexCatalog(products), [products]);
-  const { term, prefix, matches, exact, ambiguous } = index(query, grid ? category : '');
+  const tabs = useMemo(() => buildTabs(products), [products]);
+  const { term, prefix, matches: allMatches, exact, ambiguous } = index(query);
+  const matches = grid ? filterByTab(allMatches, category) : allMatches;
   const results = grid ? matches : term ? matches.slice(0, 8) : [];
   const coupon = useCoupon(ctx.tenantId, cart, online && !preview);
   const total = subtotal(cart) - coupon.discount;
@@ -87,7 +92,9 @@ export function SaleScreen({ preview, covered, delivery, onSaleEnded, design, ct
     setProducts([]);
     loadCatalog(ctx.tenantId)
       .then((data) => {
-        if (live) setProducts(data);
+        if (!live) return;
+        setProducts(data);
+        setCategory(key => filterByTab(data, key).length ? key : '');
       })
       .catch((e) => {
         if (live)
@@ -351,7 +358,6 @@ export function SaleScreen({ preview, covered, delivery, onSaleEnded, design, ct
             disabled={loading}
             onClick={() => {
               setReload(reload + 1);
-              setCategory('');
               search('');
             }}
           >
@@ -379,25 +385,15 @@ export function SaleScreen({ preview, covered, delivery, onSaleEnded, design, ct
         ) : (
           <>
             {grid && (
-              <div className="sale-tabs">
-                {['', ...new Set(products.map((p) => p.category))].map((c) => (
-                  <button
-                    className="tile"
-                    key={c}
-                    aria-pressed={category === c}
-                    onClick={() => {
-                      setCategory(c);
-                      search('');
-                      input.current?.focus();
-                    }}
-                  >
-                    {c || 'Todos'}
-                  </button>
-                ))}
-              </div>
+              <CategoryTabs tabs={tabs} active={category} onSelect={key => {
+                setCategory(key);
+                search('');
+              }} />
             )}
-            {(term || grid) && (
-              <div className={grid ? 'sale-grid' : 'sale-list'}>
+            {grid ? (
+              <ProductGrid products={results} cursor={cursor} choose={choose} money={money} />
+            ) : term && (
+              <div className="sale-list">
                 {results.map((p, i) => (
                   <button
                     id={'suggestion-' + i}
@@ -406,7 +402,6 @@ export function SaleScreen({ preview, covered, delivery, onSaleEnded, design, ct
                     aria-pressed={cursor === i}
                     onClick={() => choose(p)}
                   >
-                    {grid && (p.photo ? <img loading="lazy" src={p.photo} alt="" /> : <Package size={36} />)}
                     <span>
                       {p.name}
                       <small>{p.sku || p.codes[0]}</small>
