@@ -7,10 +7,11 @@ const normalize = (text: string) =>
     .replace(/[\u0300-\u036f]/g, '');
 export function indexCatalog(products: Product[]) {
   const codes = new Map<string, Product>(),
-    skus = new Map<string, Product>();
+    skus = new Map<string, Product | null>();
   const records = products.map((product) => {
     for (const code of product.codes) codes.set(normalize(code), product);
-    if (product.sku) skus.set(normalize(product.sku), product);
+    const sku = normalize(product.sku);
+    if (sku) skus.set(sku, skus.has(sku) ? null : product);
     return { product, terms: normalize([product.name, product.sku, ...product.codes].join(' ')) };
   });
   return (input: string, category = '') => {
@@ -21,6 +22,6 @@ export function indexCatalog(products: Product[]) {
       .filter((r) => (!category || r.product.category === category) && r.terms.includes(term))
       .map((r) => r.product);
     const exact = codes.get(term) ?? skus.get(term);
-    return { prefix, term, matches, exact };
+    return { prefix, term, matches, exact, ambiguous: exact === null };
   };
 }

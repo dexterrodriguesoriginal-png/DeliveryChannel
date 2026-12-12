@@ -67,7 +67,7 @@ export function SaleScreen({ ctx, session, operator, online, cart, setCart, onLo
   const dialog = useRef<HTMLDialogElement>(null);
   const selected = cart.lines.find((l) => l.key === cart.selected);
   const index = useMemo(() => indexCatalog(products), [products]);
-  const { term, prefix, matches, exact } = index(query, grid ? category : '');
+  const { term, prefix, matches, exact, ambiguous } = index(query, grid ? category : '');
   const results = grid ? matches : term ? matches.slice(0, 8) : [];
   const coupon = useCoupon(ctx.tenantId, cart, online);
   const total = subtotal(cart) - coupon.discount;
@@ -153,6 +153,7 @@ export function SaleScreen({ ctx, session, operator, online, cart, setCart, onLo
     }
   }
   function submit() {
+    if (ambiguous && cursor < 0) return setNotice('Mais de um produto com este SKU. Escolha na lista.');
     const product = cursor >= 0 ? results[cursor] : (exact ?? results[0]);
     if (!term && cursor < 0) return;
     if (!product) {
@@ -225,7 +226,7 @@ export function SaleScreen({ ctx, session, operator, online, cart, setCart, onLo
         if (!e.repeat) action(e.key as Key);
         return;
       }
-      if (e.target instanceof HTMLSelectElement) return;
+      if (e.target instanceof HTMLSelectElement && !/^[0-9]$/.test(e.key)) return;
       if (e.target !== input.current) {
         if (e.key.length === 1 && e.key !== ' ') {
           e.preventDefault();
@@ -255,7 +256,7 @@ export function SaleScreen({ ctx, session, operator, online, cart, setCart, onLo
   });
   function shortcut(key: Key) {
     const disabled = ['F4', 'F5', 'F6', 'F8', 'F10'].includes(key);
-    return (
+    const button = (
       <button
         key={key}
         type="button"
@@ -267,6 +268,13 @@ export function SaleScreen({ ctx, session, operator, online, cart, setCart, onLo
         <kbd>{key}</kbd>
         {key === 'F9' && grid ? 'Voltar' : labels[key]}
       </button>
+    );
+    return key === 'F5' ? (
+      <span key={key} className="payment-soon" title={payment} onClick={() => action('F5')}>
+        {button}
+      </span>
+    ) : (
+      button
     );
   }
   return (

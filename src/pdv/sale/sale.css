@@ -389,3 +389,24 @@
 .sale-dialog [data-testid='product-option-groups'] button:focus-visible {
   outline-color: #036044;
 }
+.sale-tabs .payment-soon {
+  display: flex;
+  flex: 1 0 auto;
+  cursor: help;
+}
+.payment-soon button {
+  pointer-events: none;
+}
+.sale-order footer small {
+  overflow-wrap: anywhere;
+}
+@media (min-width: 761px) and (max-width: 1240px) and (orientation: landscape) {
+  .sale > nav {
+    gap: 4px;
+  }
+  .sale > nav .tile {
+    font-size: 0.8rem;
+    padding: 6px;
+    gap: 5px;
+  }
+}
