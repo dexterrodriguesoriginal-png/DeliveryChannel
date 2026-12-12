@@ -1,3 +1,5 @@
+import { usePdvDesign } from '../design/usePdvDesign';
+import { designToCssVars } from '../design/cssVars';
 import { SaleScreen } from '../sale/SaleScreen';
 import { emptyCart, type Cart } from '../sale/cart';
 import { fullscreen, keepAwake } from './screen';
@@ -23,6 +25,9 @@ export function PdvShell({ api = defaultApi }: { api?: PdvDeviceApi }) {
   const owner = phase.kind === 'ready'
     ? JSON.stringify([phase.ctx.tenantId, phase.operator.userId, phase.session.id]) : '';
   const ready = phase.kind === 'ready';
+  const cart = draft?.owner === owner ? draft.cart : emptyCart;
+  const design = usePdvDesign(ready ? phase.ctx.tenantId : '', cart.lines.length === 0);
+  const tokens = ready ? designToCssVars(design) : undefined;
   useEffect(() => {
     if (phase.kind === 'login' || phase.kind === 'pair' || phase.kind === 'open' ||
         phase.kind === 'revoked' || (owner && draft && owner !== draft.owner)) setDraft(null);
@@ -134,7 +139,7 @@ export function PdvShell({ api = defaultApi }: { api?: PdvDeviceApi }) {
   }, [resolve]);
 
   return (
-    <main className={shell} data-testid="pdv-device">
+    <main className={shell} style={tokens?.style} {...tokens?.attributes} data-testid="pdv-device">
       {!online && <div role="alert" className="sticky top-0 z-10 bg-red-700 p-3 text-center font-bold">Sem conexão — vendas pausadas</div>}
       <div inert={!online ? true : undefined} className={ready ? "sale-frame" : "mx-auto flex min-h-[100dvh] max-w-5xl flex-col px-5 py-6 sm:px-8"}>
         <header className="flex items-center justify-between">
@@ -190,7 +195,7 @@ export function PdvShell({ api = defaultApi }: { api?: PdvDeviceApi }) {
             onOpened={session => dispatch({ type: 'opened', session })}
             onLogout={logout} />}
           {phase.kind === 'ready' && <SaleScreen ctx={phase.ctx} session={phase.session} operator={phase.operator} online={online}
-            cart={draft?.owner === owner ? draft.cart : emptyCart} setCart={cart => setDraft({ owner, cart })}
+            cart={cart} design={design} setCart={cart => setDraft({ owner, cart })}
             onLogout={logout} />}
           {phase.kind === 'display' && (
             <div className={`${panel} text-center`}>

@@ -5,7 +5,7 @@
   max-width: 1720px;
   margin: auto;
   padding: 12px 20px;
-  gap: 12px;
+  gap: var(--pdv-density, 12px);
 }
 .sale-frame > header {
   position: absolute;
@@ -16,30 +16,32 @@
   margin: 0;
 }
 .sale {
+  color: var(--pdv-text, white);
+  font-family: var(--pdv-family, inherit);
   display: grid;
   height: 100%;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.14fr);
   grid-template-rows: minmax(0, 1fr) auto auto;
-  gap: 12px;
+  gap: var(--pdv-density, 12px);
   font-variant-numeric: tabular-nums;
-  --tint: color-mix(in srgb, var(--brand) 24%, #102034);
-  --ink: color-mix(in srgb, var(--brand) 34%, white);
+  --tint: color-mix(in srgb, var(--pdv-accent, var(--brand)) 24%, var(--pdv-tint-base, #102034));
+  --ink: var(--pdv-primary, color-mix(in srgb, var(--brand) 34%, white));
 }
 .sale-find,
 .sale-order,
 .sale-dialog {
-  background: #0e1b30;
-  border: 1px solid #ffffff20;
-  border-radius: 24px;
+  background: var(--pdv-panel, #0e1b30);
+  border: 1px solid var(--pdv-border, #ffffff20);
+  border-radius: calc(var(--pdv-radius, 24px) * 24 / 24);
   overflow: hidden;
   display: flex;
   flex-direction: column;
 }
 .sale-find {
   padding: clamp(14px, 2vw, 32px);
-  gap: 12px;
+  gap: var(--pdv-density, 12px);
   overflow: auto;
-  background: linear-gradient(150deg, #ffffff0d, #142440);
+  background: linear-gradient(150deg, var(--pdv-glass, #ffffff0d), var(--pdv-hero, #142440));
 }
 .sale-find > * {
   flex-shrink: 0;
@@ -59,21 +61,21 @@
   width: clamp(66px, 17vh, 190px);
   aspect-ratio: 1;
   object-fit: contain;
-  border-radius: 24%;
+  border-radius: var(--pdv-logo-radius, 24%);
 }
 .sale h1,
 .sale h2,
 .sale-empty b {
-  font-size: 1.45rem;
+  font-size: max(14px, calc(1.45rem * var(--pdv-scale, 1)));
   font-weight: 750;
   letter-spacing: -0.03em;
-  color: white;
+  color: var(--pdv-text, white);
 }
 .sale small {
   display: block;
-  font-size: 0.84rem;
+  font-size: max(14px, calc(0.84rem * var(--pdv-scale, 1)));
   font-weight: 500;
-  color: #c2cede;
+  color: var(--pdv-muted, #c2cede);
 }
 .sale :focus-visible,
 .reference:focus-within {
@@ -84,40 +86,40 @@
 .sale-dialog input {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--pdv-density, 12px);
   padding: 4px 16px;
-  background: #050e20;
-  border-radius: 15px;
+  background: var(--pdv-input, #050e20);
+  border-radius: calc(var(--pdv-radius, 24px) * 15 / 24);
   flex: 1;
   min-width: 0;
   color: var(--ink);
 }
 .sale input {
   width: 100%;
-  color: white;
-  font-size: 1.16rem;
+  color: var(--pdv-text, white);
+  font-size: max(14px, calc(1.16rem * var(--pdv-scale, 1)));
 }
 .sale .reference input {
   outline: none;
 }
 .sale input::placeholder {
-  color: #b6c4d8;
+  color: var(--pdv-placeholder, #b6c4d8);
 }
 .sale :is(.tile, .accent) {
-  border-radius: 13px;
+  border-radius: calc(var(--pdv-radius, 24px) * 13 / 24);
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
   font-weight: 650;
   padding: 8px 12px;
-  background: #ffffff10;
-  box-shadow: inset 0 0 0 1px #ffffff14;
-  font-size: 0.91rem;
+  background: var(--pdv-tile, #ffffff10);
+  box-shadow: inset 0 0 0 1px var(--pdv-shadow, #ffffff14);
+  font-size: max(14px, calc(0.91rem * var(--pdv-scale, 1)));
 }
 .sale .accent {
   background: var(--ink);
-  color: #050e20;
+  color: var(--pdv-primary-text, #050e20);
 }
 .sale-find > .flex button:not([aria-label]),
 .sale-dialog form > .flex button {
@@ -128,21 +130,21 @@
   box-shadow: inset 0 0 0 2px var(--ink);
 }
 .sale button:disabled {
-  color: #a9b6ca;
+  color: var(--pdv-disabled, #a9b6ca);
   cursor: not-allowed;
 }
 .sale kbd {
-  font: bold 12px monospace;
+  font: bold var(--pdv-key-size, 14px) monospace;
   border: 1px solid currentColor;
-  border-radius: 6px;
+  border-radius: calc(var(--pdv-radius, 24px) * 6 / 24);
   padding: 3px;
 }
 .sale [role='status'],
 .sale [role='alert'] {
-  background: #462d19;
-  color: #ffe0ac;
+  background: var(--pdv-danger, #462d19);
+  color: var(--pdv-danger-text, #ffe0ac);
   padding: 12px;
-  border-radius: 14px;
+  border-radius: calc(var(--pdv-radius, 24px) * 14 / 24);
 }
 .sale-tabs,
 .sale-status,
@@ -172,20 +174,20 @@
 }
 .sale-grid .tile {
   flex-direction: column;
-  background: white;
-  color: #102034;
+  background: var(--pdv-card, #ffffff);
+  color: var(--pdv-card-text, var(--pdv-tint-base, #102034));
 }
 .sale-grid img {
   height: 86px;
   width: 100%;
   object-fit: cover;
-  border-radius: 10px;
+  border-radius: calc(var(--pdv-radius, 24px) * 10 / 24);
 }
 .sale-grid small {
-  color: #52617a;
+  color: var(--pdv-image-muted, #52617a);
 }
 .sale-grid strong {
-  color: #036044;
+  color: var(--pdv-price, #036044);
 }
 .sale-list .tile,
 .sale-line {
@@ -195,16 +197,16 @@
 .sale [aria-pressed='true'] {
   box-shadow: inset 0 0 0 2px var(--ink);
   background: var(--tint);
-  color: white;
+  color: var(--pdv-text, white);
 }
 .sale-grid [aria-pressed='true'] :is(strong, small) {
-  color: white;
+  color: var(--pdv-text, white);
 }
 .sale-order header {
   font-weight: 750;
-  font-size: 1.16rem;
+  font-size: max(14px, calc(1.16rem * var(--pdv-scale, 1)));
   padding: 16px 22px;
-  border-bottom: 1px solid #ffffff18;
+  border-bottom: 1px solid var(--pdv-divider, #ffffff18);
 }
 .sale-order header small {
   margin-left: auto;
@@ -221,7 +223,7 @@
   width: 100%;
   padding: 14px;
   gap: 14px;
-  border-radius: 16px;
+  border-radius: calc(var(--pdv-radius, 24px) * 16 / 24);
   font-weight: 650;
   flex: none;
 }
@@ -230,10 +232,10 @@
   overflow-wrap: anywhere;
 }
 .sale-line strong {
-  font-size: 1.12rem;
+  font-size: max(14px, calc(1.12rem * var(--pdv-scale, 1)));
 }
 .sale-empty {
-  color: #b5c5da;
+  color: var(--pdv-empty, #b5c5da);
   gap: 6px;
 }
 .sale-empty svg {
@@ -241,7 +243,7 @@
   margin-bottom: 10px;
 }
 .sale-order footer {
-  background: linear-gradient(120deg, var(--tint), #142842);
+  background: linear-gradient(120deg, var(--tint), var(--pdv-footer, #142842));
   padding: 16px 24px;
   container-type: inline-size;
 }
@@ -255,7 +257,7 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   .sale-total {
-    animation: total-in 0.19s ease-out;
+    animation: total-in var(--pdv-duration, 0.19s) ease-out;
   }
 }
 @keyframes total-in {
@@ -270,11 +272,11 @@
 }
 .sale-status {
   gap: 18px;
-  font-size: 0.84rem;
-  color: #cad6eb;
+  font-size: max(14px, calc(0.84rem * var(--pdv-scale, 1)));
+  color: var(--pdv-status, #cad6eb);
 }
 .sale-status b {
-  color: #6ee7b7;
+  color: var(--pdv-success, #6ee7b7);
 }
 .sale-status button {
   margin-left: auto;
@@ -282,13 +284,13 @@
 .sale-dialog {
   margin: auto;
   padding: 22px;
-  color: white;
+  color: var(--pdv-text, white);
   width: min(94vw, 460px);
   max-height: 92dvh;
   overflow: auto;
 }
 .sale-dialog::backdrop {
-  background: #020617ba;
+  background: var(--pdv-backdrop, #020617ba);
   backdrop-filter: blur(6px);
 }
 .sale-dialog form {
@@ -325,10 +327,10 @@
     gap: 2px;
   }
   .sale-frame > div.mt-4 label {
-    font-size: 0.74rem;
+    font-size: max(14px, calc(0.74rem * var(--pdv-scale, 1)));
   }
   .sale-frame > div.mt-4 button {
-    font-size: 0.8rem;
+    font-size: max(14px, calc(0.8rem * var(--pdv-scale, 1)));
     padding: 6px;
   }
   .sale {
@@ -340,13 +342,13 @@
     padding: 5px;
     gap: 6px;
     max-height: 40dvh;
-    border-radius: 16px;
+    border-radius: calc(var(--pdv-radius, 24px) * 16 / 24);
   }
   .sale-order footer {
     padding: 8px 16px;
   }
   .sale-status {
-    font-size: 0.73rem;
+    font-size: max(14px, calc(0.73rem * var(--pdv-scale, 1)));
   }
   .sale-status span {
     max-width: 25vw;
@@ -357,13 +359,13 @@
   .sale .tile,
   .sale .accent {
     padding: 6px;
-    font-size: 0.8rem;
+    font-size: max(14px, calc(0.8rem * var(--pdv-scale, 1)));
   }
   .sale .sale-total {
-    font-size: min(3.6rem, 13cqi) !important;
+    font-size: min(calc(var(--pdv-total, 4.6rem) * 3.6 / 4.6), 13cqi) !important;
   }
   .sale-empty {
-    font-size: 0.85rem;
+    font-size: max(14px, calc(0.85rem * var(--pdv-scale, 1)));
   }
   .sale-line {
     padding: 10px;
@@ -376,18 +378,18 @@
   }
 }
 .sale-dialog [data-testid='product-option-groups'] {
-  background: white;
-  color: #142440;
-  border-radius: 15px;
+  background: var(--pdv-card, #ffffff);
+  color: var(--pdv-hero, #142440);
+  border-radius: calc(var(--pdv-radius, 24px) * 15 / 24);
   padding: 12px;
 }
 .sale-dialog [data-testid='product-option-groups'] button {
   display: grid;
   place-items: center;
-  border-radius: 12px;
+  border-radius: calc(var(--pdv-radius, 24px) * 12 / 24);
 }
 .sale-dialog [data-testid='product-option-groups'] button:focus-visible {
-  outline-color: #036044;
+  outline-color: var(--pdv-price, #036044);
 }
 .sale-tabs .payment-soon {
   display: flex;
@@ -405,7 +407,7 @@
     gap: 4px;
   }
   .sale > nav .tile {
-    font-size: 0.8rem;
+    font-size: max(14px, calc(0.8rem * var(--pdv-scale, 1)));
     padding: 6px;
     gap: 5px;
   }

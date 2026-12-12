@@ -21,3 +21,9 @@ Código do PDV novo. Plano completo, decisões aprovadas e mockups: `docs/pdv/pl
 Na fase `ready`, use a referência ou F9 para adicionar produtos. Aceita `3*SKU` e `0,350*código`.
 O pedido fica em memória no `PdvShell` durante o bloqueio. F7 consulta o desconto sem consumir o cupom.
 F5 informa que o pagamento virá depois. Consulte [contratos, atalhos e testes da E8](../../docs/pdv/codex/E8_sale_screen.md).
+
+## E9 · Aparência da venda
+
+A pasta `design/` resolve o modelo Clássico e os ajustes publicados. O shell só consulta a aparência na fase de venda e espera o carrinho ficar vazio antes de trocar a versão. O painel usa as operações administrativas de `pdvDesignApi.ts`. O operador só recebe o publicado.
+
+Consulte [o contrato da E9](../../docs/pdv/codex/E9_design_engine.md) para validação, cache, permissões, testes e reversão.
