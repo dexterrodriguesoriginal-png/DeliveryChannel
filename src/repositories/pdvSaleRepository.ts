@@ -69,9 +69,9 @@ function serializeItem(item: PdvCatalogItem | PdvCustomItem) {
   return line;
 }
 
-export async function createPdvSale(input: PdvSaleInput): Promise<PdvSaleSummary> {
+export async function createPdvSale(input: PdvSaleInput, client = supabase): Promise<PdvSaleSummary> {
   try {
-    const { data, error } = await supabase.rpc('pos_sale_v3', {
+    const { data, error } = await client.rpc('pos_sale_v3', {
       p_device_token: input.deviceToken,
       p_items: input.items.map(serializeItem),
       p_payments: input.payments,
