@@ -23,6 +23,7 @@ const product: Product = {
   id: 'p',
   name: 'Pão',
   category: 'Padaria',
+  listPriceCents: 1010,
   priceCents: 1010,
   sku: 'ABC',
   codes: ['789', '987'],
@@ -103,11 +104,15 @@ it('lê produtos sem custo e respeita adicionais desligados', async () => {
     select: vi.fn().mockReturnThis(),
     eq: vi.fn().mockReturnThis(),
     order: vi.fn().mockReturnThis(),
-    range: vi.fn().mockResolvedValue({ data: [{ price: 10, product_barcodes: [{ code: '123' }] }] }),
+    range: vi.fn().mockResolvedValue({ data: [null, 8, 10, 12].map(promotional_price => ({
+      price: 10, promotional_price, product_barcodes: [{ code: '123' }],
+    }))  }),
   };
   operator.from.mockReturnValue(q);
   operator.rpc.mockResolvedValue({ data: false });
-  expect(await loadCatalog('t')).toMatchObject([{ codes: ['123'], priceCents: 1000, groups: [] }]);
+  expect(await loadCatalog('t')).toMatchObject([1000, 800, 1000, 1000].map(priceCents => ({
+    codes: ['123'], priceCents, listPriceCents: 1000, groups: [],
+  })));
   expect(q.select.mock.calls[0][0]).not.toMatch(/cost|\*/);
   expect(operator.from).toHaveBeenCalledTimes(1);
   expect(panel.from).not.toHaveBeenCalled();

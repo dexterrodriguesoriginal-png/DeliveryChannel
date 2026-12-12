@@ -17,6 +17,7 @@ const photos: Record<number, string> = {
   2: 'photo-1555507036-ab1f4038808a',
   3: 'photo-1600271886742-f049cd451bba',
 };
+const prices = [650, 490, 1250, 990, 1150, 850, 590, 400];
 const products = [
   'Café coado',
   'Pão de queijo',
@@ -30,7 +31,8 @@ const products = [
   name,
   id: String(i),
   sku: '00' + (i + 1),
-  priceCents: [650, 490, 1250, 990, 1150, 850, 590, 400][i],
+  priceCents: prices[i],
+  listPriceCents: prices[i],
   unit: 'un',
   soldByWeight: false,
   codes: [],

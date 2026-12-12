@@ -15,6 +15,7 @@ const bread: Product = {
   id: 'p',
   name: 'Pão',
   category: 'Padaria',
+  listPriceCents: 1000,
   priceCents: 1000,
   sku: 'P1',
   codes: ['789'],

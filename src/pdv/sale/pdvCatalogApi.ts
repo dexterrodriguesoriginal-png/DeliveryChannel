@@ -14,6 +14,7 @@ async function operatorClient() {
 export type Product = {
   id: string;
   name: string;
+  listPriceCents: number;
   priceCents: number;
   soldByWeight: boolean;
   unit: string;
@@ -91,6 +92,7 @@ export async function loadCatalog(tenantId: string) {
       products.push({
         id: row.id,
         name: row.name,
+        listPriceCents: Math.round(100 * row.price),
         priceCents: Math.round(
           100 *
             (row.promotional_price > 0 && row.promotional_price < row.price
