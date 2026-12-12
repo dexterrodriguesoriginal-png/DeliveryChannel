@@ -24,7 +24,7 @@ O cálculo WCAG exige 4,5 no mínimo entre texto e fundo, texto e painel, botão
 
 ## Contrato de acesso
 
-Todas as chamadas recebem `p_tenant uuid` e exigem sessão, módulo com `pdv_v2` ativo e ferramenta `pos` habilitada. A tabela mantém RLS sem políticas. Dono e gerente recebem `pdv_manage_design` por padrão.
+Todas as chamadas recebem `p_tenant uuid` e exigem sessão e módulo com `pdv_v2` ativo (não existe ferramenta `pos` em `store_tools`, cuja CHECK aceita só waiter/kitchen). A tabela mantém RLS sem políticas. Dono e gerente recebem `pdv_manage_design` por padrão.
 
 | RPC | Regra e resultado |
 | --- | --- |

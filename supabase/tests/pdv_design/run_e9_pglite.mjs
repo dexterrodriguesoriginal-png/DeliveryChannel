@@ -17,7 +17,7 @@ for (const name of ['_store_role_defaults', '_pdv_v2_enabled', '_channel_contras
 }
 const definition = () => scalar("pg_get_functiondef('public._store_role_defaults(text)'::regprocedure)");
 const original = await definition();
-await db.exec("INSERT INTO store_tools SELECT id,'pos',true FROM tenants ON CONFLICT DO NOTHING");
+// store_tools só aceita 'waiter'/'kitchen'; a E9 não depende de ferramenta 'pos'.
 await db.exec(up);
 assert.deepEqual(
   await scalar('_pdv_design_default()'),

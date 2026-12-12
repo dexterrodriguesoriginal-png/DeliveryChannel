@@ -6,7 +6,6 @@ BEGIN
  IF to_regprocedure('public._store_role_defaults(text)') IS NULL
  OR to_regprocedure('public._channel_contrast(text,text)') IS NULL
  OR to_regprocedure('public._pdv_v2_enabled(uuid)') IS NULL
- OR to_regprocedure('public._store_tool_enabled(uuid,text)') IS NULL
  OR to_regprocedure('public.has_store_permission(uuid,text)') IS NULL
  OR to_regprocedure('public._rate_limit_hit(text,text,uuid,integer,integer)') IS NULL
  OR to_regclass('public.tenant_pdv_design') IS NOT NULL THEN
@@ -249,8 +248,7 @@ AS $$
 BEGIN
  IF auth.uid() IS NULL THEN RAISE EXCEPTION 'AUTH_REQUIRED: Entre para continuar.'; END IF;
  IF public._pdv_v2_enabled(t) IS NOT TRUE THEN RAISE EXCEPTION 'PDV_V2_DISABLED: PDV indisponível nesta loja.'; END IF;
- IF public._store_tool_enabled(t,'pos') IS NOT TRUE OR
- (public.has_store_permission(t,'pdv_manage_design') OR (selling AND public.has_store_permission(t,'pdv_sell'))) IS NOT TRUE
+ IF (public.has_store_permission(t,'pdv_manage_design') OR (selling AND public.has_store_permission(t,'pdv_sell'))) IS NOT TRUE
  THEN RAISE EXCEPTION 'FORBIDDEN: Você não tem permissão para acessar a aparência deste PDV.'; END IF;
 END
 $$;
