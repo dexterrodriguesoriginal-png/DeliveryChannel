@@ -44,3 +44,9 @@ Em **Ferramentas → PDV / Caixa → Aparência do PDV**, o dono ou gerente com 
 F9 abre a grade em **Todos**. As abas acompanham o catálogo automaticamente.
 A busca consulta todas as categorias e recupera a aba anterior ao limpar o campo.
 Veja [fotos, navegação e limites da grade](../../docs/pdv/codex/E12_product_grid.md).
+
+## E13 · Item atual
+
+Ao bipar, adicionar, editar a quantidade ou selecionar outra linha, confira a foto,
+o preço e o subtotal por cinco segundos. Busca e grade manual têm prioridade.
+Veja as [regras do painel e da prévia](../../docs/pdv/codex/E13_current_item.md).
