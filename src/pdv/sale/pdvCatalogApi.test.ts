@@ -26,3 +26,22 @@ it('lê categorias do operador e descarta cores e fotos inválidas', async () =>
   ]);
   expect(client.select).toHaveBeenCalledWith(expect.stringContaining('categories(id,name,color,image_url,display_order)'));
 });
+
+it('mantém fotos https e caminhos da própria loja e bloqueia esquemas perigosos', async () => {
+  const urls = ['https://a.org/p.jpg', '/demo/p.svg', ' /demo/q.svg ', '//evil.org/x.png', '/\\evil.org', 'http://a.org/p.jpg',
+    'javascript:alert(1)', 'data:image/svg+xml,<svg/>', '', '   '];
+  const data = urls.map(image_url => ({ categories: null, price: 1, product_barcodes: [], image_url }));
+  const client = {
+    auth: { getSession: async () => ({ data: { session: {} } }) },
+    rpc: async () => ({ data: false }),
+    from: vi.fn().mockReturnThis(),
+    select: vi.fn().mockReturnThis(),
+    eq: vi.fn().mockReturnThis(),
+    order: vi.fn().mockReturnThis(),
+    range: async () => ({ data }),
+  };
+  vi.mocked(pdvClient).mockReturnValue(client as unknown as ReturnType<typeof pdvClient>);
+  expect((await loadCatalog('t')).map(p => p.photo)).toEqual([
+    'https://a.org/p.jpg', '/demo/p.svg', '/demo/q.svg', null, null, null, null, null, null, null,
+  ]);
+});

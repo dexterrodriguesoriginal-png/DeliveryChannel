@@ -36,7 +36,6 @@ const products = [
   codes: [],
   ...categories[[0, 1, 1, 2, 0, 1, 0, 2][i]],
   categoryImage: null,
-  categoryColor: null,
   photo: photos[i] ? 'https://images.unsplash.com/' + photos[i] + '?w=360&fit=crop' : null,
   groups: [],
 }));

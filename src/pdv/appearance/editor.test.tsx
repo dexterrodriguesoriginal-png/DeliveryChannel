@@ -140,6 +140,10 @@ it('simula o caixa sem carregar catálogo ou capturar F9 e atualiza cores', () =
   expect(doc.querySelector('.sale-grid')).toBeTruthy();
   expect(doc.querySelectorAll('[role=tab]')).toHaveLength(4);
   expect(doc.querySelector('.sale-photo img')).toBeTruthy();
+  const dots = [...doc.querySelectorAll<HTMLElement>('.sale-dot')].map(d => d.style.backgroundColor);
+  expect(dots).toHaveLength(3);
+  expect(new Set(dots).size).toBe(3);
+  expect(doc.querySelector<HTMLElement>('.sale-photo')?.style.backgroundColor).not.toBe('var(--pdv-accent)');
   click('Parado');
   fireEvent.keyDown(window, { key: 'F9' });
   expect(doc.querySelector('.sale-grid')).toBeNull();

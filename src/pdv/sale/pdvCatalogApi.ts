@@ -58,10 +58,13 @@ export async function loadOptionGroups(tenantId: string, productIds: string[]) {
   }
 }
 
-function httpsImage(value?: string | null) {
-  if (!value) return null;
+/** Só https ou caminho da própria loja (/demo/foto.svg); bloqueia http:, data:, javascript: e //host. */
+function safeImage(value?: string | null) {
+  const url = value?.trim();
+  if (!url) return null;
+  if (/^\/(?![\/\\])/.test(url)) return url;
   try {
-    return new URL(value).protocol === 'https:' ? value : null;
+    return new URL(url).protocol === 'https:' ? url : null;
   } catch {
     return null;
   }
@@ -101,9 +104,9 @@ export async function loadCatalog(tenantId: string) {
         category: category?.name || 'Sem categoria',
         categoryId: category?.id ?? null,
         categoryColor: /^#[\da-f]{6}$/i.test(category?.color ?? '') ? category.color : null,
-        categoryImage: httpsImage(category?.image_url),
+        categoryImage: safeImage(category?.image_url),
         categoryOrder: category?.display_order ?? Number.MAX_SAFE_INTEGER,
-        photo: httpsImage(row.image_url),
+        photo: safeImage(row.image_url),
         groups: [],
       });
     }
