@@ -177,14 +177,6 @@ BEGIN
         RAISE EXCEPTION 'POS_FORBIDDEN: seu usuário não pode vender nesta loja.';
     END IF;
     v_role := public._tenant_role_of_caller(v_tenant);
-    -- Sem caixa fixo, vale somente o caixa escolhido na abertura neste aparelho.
-    SELECT id,register_id INTO v_session,v_register FROM public.pdv_cash_sessions
-     WHERE tenant_id=v_tenant AND operator_id=v_user AND status='OPEN'
-       AND (register_id=d.register_id OR (d.register_id IS NULL AND device_id=d.id))
-     FOR UPDATE;
-    IF NOT FOUND THEN
-        RAISE EXCEPTION 'CASH_SESSION_REQUIRED: abra seu caixa neste aparelho antes de vender.';
-    END IF;
     IF p_idempotency_key IS NULL THEN
         RAISE EXCEPTION 'INVALID_KEY: informe a chave da venda.';
     END IF;
@@ -197,7 +189,16 @@ BEGIN
         IF NOT FOUND THEN
             RAISE EXCEPTION 'IDEMPOTENCY_CONFLICT: chave já utilizada em outra venda.';
         END IF;
-        RETURN v_result;
+        -- Repeticao autorizada mesmo apos o fechamento do caixa.
+        RETURN v_result || jsonb_build_object('replayed', true);
+    END IF;
+    -- Sem caixa fixo, vale somente o caixa escolhido na abertura neste aparelho.
+    SELECT id,register_id INTO v_session,v_register FROM public.pdv_cash_sessions
+     WHERE tenant_id=v_tenant AND operator_id=v_user AND status='OPEN'
+       AND (register_id=d.register_id OR (d.register_id IS NULL AND device_id=d.id))
+     FOR UPDATE;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'CASH_SESSION_REQUIRED: abra seu caixa neste aparelho antes de vender.';
     END IF;
     IF length(COALESCE(p_notes, '')) > 500 THEN
         RAISE EXCEPTION 'INVALID_NOTE: observação com mais de 500 caracteres.';

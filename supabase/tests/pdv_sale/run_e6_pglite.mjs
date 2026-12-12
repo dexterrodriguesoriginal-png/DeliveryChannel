@@ -130,7 +130,13 @@ await denied({uid:KITCHEN},'POS_FORBIDDEN');
 await denied({items:[custom]},'PRICE_OVERRIDE_REQUIRED');
 const key=randomUUID();
 const sale=await sell({key});
-assert.deepEqual(await sell({key}),sale);
+assert.deepEqual(await sell({key}),{...sale,replayed:true});
+await db.exec('BEGIN');
+try {
+  await q("UPDATE pdv_cash_sessions SET status='CLOSED', closed_at=now() WHERE id=$1",[sale.cashSessionId]);
+  assert.deepEqual(await sell({key}),{...sale,replayed:true});
+  ok('replay apos fechar caixa',true);
+} finally { await db.exec('ROLLBACK'); }
 ok('replay e quantidade inteira',sale.items[0].quantity===2 && sale.total_amount===2);
 await denied({key,items:[{...unit,quantity:1}]},'IDEMPOTENCY_CONFLICT');
 ok('sem duplicação', (await one(q('SELECT count(*)::int n FROM pdv_sale_payments'))).n===1);

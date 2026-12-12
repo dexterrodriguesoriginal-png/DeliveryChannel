@@ -14,7 +14,7 @@ Dono e gerente recebem as três permissões por padrão. O caixa recebe `pdv_sel
 - CUSTOM não tem produto, custo nem baixa. A linha entra no subtotal e fica fora da base e do rateio do cupom. A marca promocional interna serve apenas para o rateio. O resumo não mostra promoção no avulso. O cupom exige `pdv_discount`.
 - Cada parcela gera um pagamento em `pdv_sale_payments` e um movimento SALE pelo valor líquido, limitado a R$ 1.000.000 pela E5. A gaveta considera apenas CASH. Os cartões viram CREDIT e DEBIT nos movimentos. A tabela online `order_payments` permanece separada.
 - Em `orders.payment_method` vence a maior parcela, com desempate pela primeira. OTHER usa CASH somente nesse campo legado, pois a lista é fechada. Para conciliar, use os pagamentos e movimentos reais. O status segue a venda antiga, com PENDING para PIX predominante e PAID nos demais casos.
-- A chave é serializada por loja com o mesmo bloqueio consultivo da RPC anterior. O recibo privado guarda o resumo e o hash do conteúdo, operador e aparelho, sem o token. A repetição autorizada devolve o resumo original, inclusive `replayed=false`. Outra tentativa com conteúdo diferente ou chave já usada na RPC antiga gera `IDEMPOTENCY_CONFLICT`.
+- A chave é serializada por loja com o mesmo bloqueio consultivo da RPC anterior. O recibo privado guarda o resumo e o hash do conteúdo, operador e aparelho, sem o token. A repetição autorizada devolve o resumo original, com `replayed=true`, mesmo depois de fechado o caixa. Outra tentativa com conteúdo diferente ou chave já usada na RPC antiga gera `IDEMPOTENCY_CONFLICT`.
 
 ## Reversão e validação local
 
