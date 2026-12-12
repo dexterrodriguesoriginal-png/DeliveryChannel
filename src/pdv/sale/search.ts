@@ -14,12 +14,12 @@ export function indexCatalog(products: Product[]) {
     if (sku) skus.set(sku, skus.has(sku) ? null : product);
     return { product, terms: normalize([product.name, product.sku, ...product.codes].join(' ')) };
   });
-  return (input: string, category = '') => {
+  return (input: string) => {
     const star = input.indexOf('*');
     const prefix = star < 0 ? undefined : input.slice(0, star).trim();
     const term = normalize(input.slice(star + 1));
     const matches = records
-      .filter((r) => (!category || r.product.category === category) && r.terms.includes(term))
+      .filter((r) => r.terms.includes(term))
       .map((r) => r.product);
     const exact = codes.get(term) ?? skus.get(term);
     return { prefix, term, matches, exact, ambiguous: exact === null };
