@@ -1,3 +1,4 @@
+import type { Delivery } from '../screensaver/keyBuffer';
 import type { PdvDesignResolved } from '../design/types';
 import type { SelectedProductOption } from '../../types';
 import { ProductOptionsSelector } from '../../components/client/customer/ProductOptionsSelector';
@@ -34,6 +35,9 @@ type Props = {
   session: CashSession;
   operator: Operator;
   online: boolean;
+  covered?: boolean;
+  delivery?: React.RefObject<Delivery>;
+  onSaleEnded?: () => void;
   cart: Cart;
   setCart: (cart: Cart) => void;
   onLogout: () => void;
@@ -50,7 +54,7 @@ function Clock() {
   return <time>{now.toLocaleString('pt-BR')}</time>;
 }
 
-export function SaleScreen({ design, ctx, session, operator, online, cart, setCart, onLogout }: Props) {
+export function SaleScreen({ covered, delivery, onSaleEnded, design, ctx, session, operator, online, cart, setCart, onLogout }: Props) {
   const logo = (design?.colors.mode === 'DARK' && design.brand.logo_dark) || design?.brand.logo || ctx.logoUrl;
   const [products, setProducts] = useState<Product[]>([]);
   const [reload, setReload] = useState(0);
@@ -120,6 +124,7 @@ export function SaleScreen({ design, ctx, session, operator, online, cart, setCa
     input.current?.focus();
   }
   function reset() {
+    onSaleEnded?.();
     setCart(emptyCart);
     search('');
     setGrid(false);
@@ -257,6 +262,30 @@ export function SaleScreen({ design, ctx, session, operator, online, cart, setCa
     window.addEventListener('keydown', keydown);
     return () => window.removeEventListener('keydown', keydown);
   });
+  const [submitBuffered, setSubmitBuffered] = useState(false);
+  React.useLayoutEffect(() => {
+    if (!covered) return;
+    close();
+    search('');
+    setCategory('');
+    setGrid(design?.layout.rest_panel === 'PRODUCTS');
+  }, [covered]);
+  React.useLayoutEffect(() => {
+    if (!delivery) return;
+    delivery.current = (text, key) => {
+      if (key === 'F2' || key === 'F9') return action(key);
+      input.current?.focus();
+      search(query + text);
+      if (key === 'Enter') setSubmitBuffered(true);
+    };
+    return () => { delivery.current = null; };
+  });
+  // O índice, a quantidade e as sugestões precisam refletir a leitura inteira.
+  React.useLayoutEffect(() => {
+    if (!submitBuffered) return;
+    setSubmitBuffered(false);
+    if (online) submit();
+  }, [submitBuffered]);
   function shortcut(key: Key) {
     const disabled = ['F4', 'F5', 'F6', 'F8', 'F10'].includes(key);
     const button = (

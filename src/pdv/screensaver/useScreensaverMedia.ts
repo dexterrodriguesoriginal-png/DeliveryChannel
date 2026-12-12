@@ -33,6 +33,7 @@ function valid(items: Item[], tenant: string) {
 export function useScreensaverMedia(tenant: string) {
   const [media, set] = useState<{ tenant: string; items: Item[] }>({ tenant: '', items: [] });
   useEffect(() => {
+    if (!tenant) return;
     const key = 'pdv:media:' + tenant;
     let request = 0,
       expiry: ReturnType<typeof setTimeout>,
