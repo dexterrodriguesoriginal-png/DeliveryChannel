@@ -138,6 +138,8 @@ it('simula o caixa sem carregar catálogo ou capturar F9 e atualiza cores', () =
   expect(doc.querySelector('.sale-logo')?.textContent).toContain('Croissant');
   click('Ver produtos');
   expect(doc.querySelector('.sale-grid')).toBeTruthy();
+  expect(doc.querySelectorAll('[role=tab]')).toHaveLength(4);
+  expect(doc.querySelector('.sale-photo img')).toBeTruthy();
   click('Parado');
   fireEvent.keyDown(window, { key: 'F9' });
   expect(doc.querySelector('.sale-grid')).toBeNull();
