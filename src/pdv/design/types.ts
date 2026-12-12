@@ -21,24 +21,27 @@ export const choices = {
   logoMotion: ['FLOAT', 'NONE'],
 } as const;
 type Options = typeof choices;
-type Fields<T> = {
-  [K in keyof T]: K extends 'logo_dark' | 'slide_id'
-    ? string | null
-    : K extends 'logo'
-      ? T[K] extends { motion: string }
-        ? Fields<T[K]>
-        : string | null
-      : K extends 'motion'
-        ? T extends { show_name: boolean }
-          ? Options['logoMotion'][number]
-          : Options['motion'][number]
-        : K extends keyof Options
-          ? Options[K][number]
-          : T[K] extends object
-            ? Fields<T[K]>
-            : T[K];
-};
-export type PdvDesignResolved = Fields<typeof model>;
+type Option<K extends keyof Options> = Options[K][number];
+type Section<T> = { [K in keyof T]: K extends keyof Options ? Option<K> : T[K] };
+
+export interface PdvDesignResolved {
+  layout: Section<typeof model.layout>;
+  shape: Section<typeof model.shape>;
+  type: Section<typeof model.type>;
+  colors: Section<typeof model.colors>;
+  motion: Option<'motion'>;
+  brand: { name: string; tagline: string; logo: string | null; logo_dark: string | null };
+  screensaver: {
+    content: Option<'content'>;
+    timeout_seconds: Option<'timeout_seconds'>;
+    after_sale_seconds: Option<'after_sale_seconds'>;
+    sound: Option<'sound'>;
+    volume: number;
+    logo: { show_name: boolean; show_tagline: boolean; motion: Option<'logoMotion'> };
+    images: typeof model.screensaver.images;
+    video: { slide_id: string | null };
+  };
+}
 type PartialTree<T> = { [K in keyof T]?: T[K] extends object ? PartialTree<T[K]> : T[K] };
 export type PdvDesignOverrides = PartialTree<PdvDesignResolved>;
 export interface PdvDesign {

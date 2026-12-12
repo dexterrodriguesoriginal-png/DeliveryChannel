@@ -7,7 +7,7 @@ function cached(tenant: string): Published | null {
   try {
     const key = prefix(tenant);
     const version = localStorage.getItem(key + 'version');
-    if (version === null) return null;
+    if (version === null || !/^\d+$/.test(version)) return null;
     const design = JSON.parse(localStorage.getItem(key + version) ?? 'null');
     if (validateDesign(design)) return { version: Number(version), design };
   } catch {
@@ -21,7 +21,7 @@ function store(tenant: string, { version, design }: Published) {
     const old = localStorage.getItem(key + 'version');
     localStorage.setItem(key + version, JSON.stringify(design));
     localStorage.setItem(key + 'version', String(version));
-    if (old !== null && old !== String(version)) localStorage.removeItem(key + old);
+    if (old !== null && /^\d+$/.test(old) && old !== String(version)) localStorage.removeItem(key + old);
   } catch {
     /* A venda continua mesmo sem espaço local. */
   }

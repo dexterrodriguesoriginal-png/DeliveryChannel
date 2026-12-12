@@ -88,7 +88,7 @@
   align-items: center;
   gap: var(--pdv-density, 12px);
   padding: 4px 16px;
-  background: var(--pdv-primary-text, #050e20);
+  background: var(--pdv-input, #050e20);
   border-radius: calc(var(--pdv-radius, 24px) * 15 / 24);
   flex: 1;
   min-width: 0;
