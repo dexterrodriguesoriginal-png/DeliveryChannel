@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import React from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { PdvShell } from '../shell/PdvShell';
 import type { PdvDeviceApi } from '../device/pdvDeviceApi';
 import { loadCatalog, previewCoupon, type Product } from './pdvCatalogApi';
@@ -15,6 +15,7 @@ const bread: Product = {
   id: 'p',
   name: 'Pão',
   category: 'Padaria',
+  listPriceCents: 1000,
   priceCents: 1000,
   sku: 'P1',
   codes: ['789'],
@@ -76,6 +77,7 @@ beforeEach(() => {
   vi.mocked(loadCatalog).mockResolvedValue([bread, milk]);
 });
 afterEach(() => {
+  vi.useRealTimers();
   cleanup();
   vi.unstubAllGlobals();
 });
@@ -89,7 +91,7 @@ it('recupera o catálogo e conserva o texto desconhecido', async () => {
   expect(input().value).toBe('999');
   expect(screen.getByText(/Produto não encontrado/)).toBeTruthy();
   scan('0,350*P1');
-  expect(screen.getByText(/0,350 kg/)).toBeTruthy();
+  expect(screen.getByText(/0,350 kg/, { selector: ".sale-line small" })).toBeTruthy();
 });
 it('aceita leitor rápido sem foco, bloqueia atalhos em modal e preserva a chave no bloqueio', async () => {
   await mount();
@@ -99,18 +101,18 @@ it('aceita leitor rápido sem foco, bloqueia atalhos em modal e preserva a chave
     if (key(c, target) && target === input()) type(target, input().value + c);
   }
   key('Enter', input());
-  expect(screen.getByText(/3 un/)).toBeTruthy();
+  expect(screen.getByText(/3 un/, { selector: ".sale-line small" })).toBeTruthy();
   expect(key('F3')).toBe(false);
   expect(key('F5')).toBe(true);
   key('Escape');
-  click('Quantidade');
+  fireEvent.click(screen.getByText("Quantidade", { selector: "button" }));
   type(screen.getByRole('dialog').querySelector('input')!, '2');
   click('Confirmar');
-  expect(screen.getByText(/2 un/)).toBeTruthy();
+  expect(screen.getByText(/2 un/, { selector: ".sale-line small" })).toBeTruthy();
   click('Bloquear');
   expect(key('F5')).toBe(true);
   await unlock();
-  expect(screen.getByText(/2 un/)).toBeTruthy();
+  expect(screen.getByText(/2 un/, { selector: ".sale-line small" })).toBeTruthy();
   scan('123456');
   expect(newSaleKey).toHaveBeenCalledTimes(1);
   expect(key('F5')).toBe(false);
@@ -159,7 +161,7 @@ it('abre grade por tecla ou botão, pede peso, recalcula e remove cupom', async 
   scan('123456');
   await waitFor(() => expect(previewCoupon).toHaveBeenCalledTimes(2));
   click('Remover cupom');
-  expect(screen.getByText(/13,50/)).toBeTruthy();
+  expect(screen.getByText(/13,50/, { selector: ".sale-total" })).toBeTruthy();
   key('F11');
   click('Confirmar');
   expect(screen.queryByText('Leite')).toBeNull();
@@ -188,7 +190,7 @@ it('navega nas sugestões e exige a opção obrigatória antes de inserir', asyn
   expect(screen.getByRole('dialog')).toBeTruthy();
   click('Escolher');
   click('Confirmar');
-  expect(screen.getByText(/1 × Cacau/)).toBeTruthy();
+  expect(screen.getByText(/1 × Cacau/, { selector: ".sale-line small" })).toBeTruthy();
   expect(document.querySelector('.sale-total')?.textContent).toContain('11,00');
 });
 
@@ -272,4 +274,59 @@ it('abre os adicionais pelo cartão antes de inserir', async () => {
   click('Leite');
   expect(screen.getByRole('dialog', { name: 'Adicionais' })).toBeTruthy();
   expect(screen.getByText('Pedido vazio')).toBeTruthy();
+});
+
+const current = () => screen.queryByRole('region', { name: 'Item atual' });
+const advance = (ms: number) => act(() => { vi.advanceTimersByTime(ms); });
+
+it('reinicia os cinco segundos ao editar e mantém a busca em foco', async () => {
+  await mount();
+  vi.useFakeTimers();
+  scan('123456');
+  expect(current()?.querySelector('h1')?.textContent).toBe('Leite');
+  expect(current()?.querySelector('.sale-saving')).toBeNull();
+  expect(current()?.querySelector('.sale-photo svg')).toBeTruthy();
+  advance(4500);
+  key('F3');
+  type(screen.getByRole('dialog').querySelector('input')!, '2');
+  click('Confirmar');
+  advance(4999);
+  expect(current()?.querySelector('[aria-live="polite"]')?.textContent).toMatch(/Leite, 2 un, subtotal.*20,00/);
+  expect(document.activeElement).toBe(input());
+  advance(1);
+  expect(current()).toBeNull();
+  expect(document.querySelector('.sale-logo')).toBeTruthy();
+});
+
+it('prioriza a busca e F9, troca a seleção e volta ao repouso ao esvaziar', async () => {
+  await mount();
+  vi.useFakeTimers();
+  scan('123456');
+  scan('0,350*P1');
+  expect(current()?.querySelector('h1')?.textContent).toBe('Pão');
+  click('Leite');
+  type(input(), 'pão');
+  expect(current()).toBeNull();
+  key('Escape');
+  expect(current()?.querySelector('h1')?.textContent).toBe('Leite');
+  key('F9');
+  expect(current()).toBeNull();
+  fireEvent.click(screen.getByText('Leite', { selector: '.sale-product-name' }));
+  expect(current()).toBeNull();
+  key('F9');
+  expect(current()?.textContent).toContain('2 un');
+  key('F2');
+  click('Confirmar');
+  expect(current()).toBeNull();
+});
+
+it('mostra economia e substitui a foto quebrada do item pela categoria', async () => {
+  vi.mocked(loadCatalog).mockResolvedValueOnce([{ ...milk, listPriceCents: 1250, photo: '/leite.jpg' }]);
+  await mount();
+  scan('123456');
+  expect(current()?.querySelector('.sale-saving')?.textContent).toMatch(/−20%.*2,50/);
+  const photo = current()!.querySelector('img')!;
+  expect(photo.getAttribute('src')).toBe('/leite.jpg');
+  fireEvent.error(photo);
+  expect(current()?.querySelector('.sale-photo b')?.textContent).toBe('B');
 });

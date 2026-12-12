@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { heroData } from './hero';
 import { expect, it, vi, beforeEach } from 'vitest';
 import { add, edit, remove, emptyCart, subtotal } from './cart';
 import { newSaleKey, buildSaleInput } from './saleInput';
@@ -23,6 +24,7 @@ const product: Product = {
   id: 'p',
   name: 'Pão',
   category: 'Padaria',
+  listPriceCents: 1010,
   priceCents: 1010,
   sku: 'ABC',
   codes: ['789', '987'],
@@ -103,11 +105,15 @@ it('lê produtos sem custo e respeita adicionais desligados', async () => {
     select: vi.fn().mockReturnThis(),
     eq: vi.fn().mockReturnThis(),
     order: vi.fn().mockReturnThis(),
-    range: vi.fn().mockResolvedValue({ data: [{ price: 10, product_barcodes: [{ code: '123' }] }] }),
+    range: vi.fn().mockResolvedValue({ data: [null, 8, 10, 12].map(promotional_price => ({
+      price: 10, promotional_price, product_barcodes: [{ code: '123' }],
+    }))  }),
   };
   operator.from.mockReturnValue(q);
   operator.rpc.mockResolvedValue({ data: false });
-  expect(await loadCatalog('t')).toMatchObject([{ codes: ['123'], priceCents: 1000, groups: [] }]);
+  expect(await loadCatalog('t')).toMatchObject([1000, 800, 1000, 1000].map(priceCents => ({
+    codes: ['123'], priceCents, listPriceCents: 1000, groups: [],
+  })));
   expect(q.select.mock.calls[0][0]).not.toMatch(/cost|\*/);
   expect(operator.from).toHaveBeenCalledTimes(1);
   expect(panel.from).not.toHaveBeenCalled();
@@ -135,4 +141,22 @@ it('respeita o limite de linhas da E6 e ainda permite mesclar', () => {
   );
   expect(() => add(cart, product, 1, 'venda')).toThrow(/100 linhas/);
   expect(add(cart, { ...product, id: '0' }, 1, 'venda').lines[0].qty).toBe(2);
+});
+
+it('mostra preço com adicionais e desconta só o produto por peso', () => {
+  const group = mapGroup({ id: 'g', type: 'FLAVOR_SPLIT', pricing_rule: 'AVERAGE' }, [
+    { id: 'a', extra_price_cents: 10 }, { id: 'b', extra_price_cents: 10 },
+  ]);
+  const promo = { ...product, sku: '', groups: [group], listPriceCents: 1500 };
+  expect(heroData(add(emptyCart, promo, 0.35, 'k', choices).lines[0])).toMatchObject({
+    qty: '0,350', unit: 'kg', referencia: '789', unitCents: 1020, listUnitCents: 1510,
+    discountPercent: 33, discountCents: 172, subtotalCents: 357,
+  });
+});
+
+it('omite referência ausente e zera desconto sem promoção', () => {
+  const plain = { ...product, sku: '', codes: [], soldByWeight: false };
+  expect(heroData(add(emptyCart, plain, 2, 'k').lines[0])).toMatchObject({
+    qty: '2', referencia: '', discountPercent: 0, discountCents: 0, subtotalCents: 2020,
+  });
 });

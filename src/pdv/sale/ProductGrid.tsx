@@ -3,7 +3,7 @@ import { Package } from 'lucide-react';
 import { contrast } from '../design/contrast';
 import type { Product } from './pdvCatalogApi';
 
-function ProductPhoto({ product }: { product: Product }) {
+export function ProductPhoto({ product }: { product: Product }) {
   const { photo, categoryImage, categoryColor, category } = product;
   const [failed, setFailed] = useState<string[]>([]);
   const source = [photo, categoryImage].find(url => url && !failed.includes(url));

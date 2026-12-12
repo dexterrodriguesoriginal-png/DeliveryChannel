@@ -16,6 +16,8 @@ import { indexCatalog } from './search';
 import { buildTabs, filterByTab } from './categories';
 import { CategoryTabs } from './CategoryTabs';
 import { ProductGrid } from './ProductGrid';
+import { CurrentItem } from './CurrentItem';
+import { HERO_REST_MS } from './hero';
 import './sale.css';
 
 const labels = {
@@ -67,7 +69,8 @@ export function SaleScreen({ preview, covered, delivery, onSaleEnded, design, ct
   const [query, setQuery] = useState('');
   const [cursor, setCursor] = useState(-1);
   const [category, setCategory] = useState('');
-  const [grid, setGrid] = useState(preview?.grid ?? (design?.layout.rest_panel === 'PRODUCTS'));
+  const [manualGrid, setGrid] = useState<boolean>();
+  const [recent, setRecent] = useState(false);
   const [panel, setPanel] = useState<Panel | null>(null);
   const [value, setValue] = useState('');
   const [choices, setChoices] = useState<SelectedProductOption[]>([]);
@@ -80,10 +83,20 @@ export function SaleScreen({ preview, covered, delivery, onSaleEnded, design, ct
   const index = useMemo(() => indexCatalog(products), [products]);
   const tabs = useMemo(() => buildTabs(products), [products]);
   const { term, prefix, matches: allMatches, exact, ambiguous } = index(query);
+  const showItem = preview ? preview.item : recent && !!selected;
+  const grid = preview?.grid ?? manualGrid ?? (!showItem && design?.layout.rest_panel === 'PRODUCTS');
+  React.useLayoutEffect(() => {
+    if (preview) return;
+    setRecent(!!selected);
+    if (!selected) return;
+    const timer = setTimeout(() => setRecent(false), HERO_REST_MS);
+    return () => clearTimeout(timer);
+  }, [selected, preview]);
   const matches = grid && !term ? filterByTab(allMatches, category) : allMatches;
   const results = grid ? matches : term ? matches.slice(0, 8) : [];
   const coupon = useCoupon(ctx.tenantId, cart, online && !preview);
-  const total = subtotal(cart) - coupon.discount;
+  const orderSubtotal = subtotal(cart);
+  const total = orderSubtotal - coupon.discount;
   useEffect(() => {
     if (preview) return;
     let live = true;
@@ -138,7 +151,7 @@ export function SaleScreen({ preview, covered, delivery, onSaleEnded, design, ct
     onSaleEnded?.();
     setCart(emptyCart);
     search('');
-    setGrid(false);
+    setGrid(undefined);
     close();
   }
   function insert(product: Product, qty: number) {
@@ -153,6 +166,7 @@ export function SaleScreen({ preview, covered, delivery, onSaleEnded, design, ct
     setCart(
       add(cart, product, qty, cart.idempotencyKey ?? newSaleKey(), product.groups.length ? choices : []),
     );
+    if (!manualGrid) setGrid(undefined);
     search('');
     close();
   }
@@ -199,7 +213,10 @@ export function SaleScreen({ preview, covered, delivery, onSaleEnded, design, ct
       }
       if (panel === 'Peso' && pending) return insert(pending, quantity(value, true));
       if (panel === 'Quantidade' && selected) setCart(edit(cart, selected.key, value));
-      if (panel === 'Excluir item' && selected) setCart(remove(cart, selected.key));
+      if (panel === 'Excluir item' && selected) {
+        if (cart.lines.length === 1) setGrid(undefined);
+        setCart(remove(cart, selected.key));
+      }
       close();
     } catch (error) {
       setNotice((error as Error).message);
@@ -221,7 +238,7 @@ export function SaleScreen({ preview, covered, delivery, onSaleEnded, design, ct
       case 'F9':
         search('');
         setCategory('');
-        return setGrid(!grid);
+        return setGrid(grid && showItem ? undefined : !grid);
       case 'F11':
         return selected ? setPanel('Excluir item') : setNotice('Selecione um item do pedido.');
     }
@@ -233,7 +250,7 @@ export function SaleScreen({ preview, covered, delivery, onSaleEnded, design, ct
       if (e.key === 'Escape') {
         e.preventDefault();
         if (!panel) {
-          setGrid(false);
+          setGrid(showItem ? undefined : false);
           search('');
         }
         close();
@@ -279,7 +296,7 @@ export function SaleScreen({ preview, covered, delivery, onSaleEnded, design, ct
     close();
     search('');
     setCategory('');
-    setGrid(design?.layout.rest_panel === 'PRODUCTS');
+    setGrid(undefined);
   }, [covered]);
   React.useLayoutEffect(() => {
     if (!delivery) return;
@@ -323,23 +340,15 @@ export function SaleScreen({ preview, covered, delivery, onSaleEnded, design, ct
   return (
     <section className="sale" data-motion={design?.motion} data-testid="pdv-ready">
       <aside className="sale-find">
-        {!grid && !term && (
+        {!grid && !term && (showItem && selected ? (
+          <CurrentItem line={selected} money={money} orderSubtotal={orderSubtotal} />
+        ) : (
           <div className="sale-logo">
-            {preview?.item && selected ? (
-              <>
-                <Package size={64} />
-                <h1>{selected.product.name}</h1>
-                <small>{selected.product.sku} · {money(unitCents(selected))}</small>
-              </>
-            ) : (
-              <>
-                {logo ? <img src={logo} alt="" /> : <Store size={68} />}
-                <h1>{design?.brand.name || ctx.storeName}</h1>
-                {design?.brand.tagline && <small>{design.brand.tagline}</small>}
-              </>
-            )}
+            {logo ? <img src={logo} alt="" /> : <Store size={68} />}
+            <h1>{design?.brand.name || ctx.storeName}</h1>
+            {design?.brand.tagline && <small>{design.brand.tagline}</small>}
           </div>
-        )}
+        ))}
         <div className="flex gap-2">
           <label className="reference">
             <ScanBarcode />

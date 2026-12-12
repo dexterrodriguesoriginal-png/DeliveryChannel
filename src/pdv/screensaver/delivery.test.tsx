@@ -9,6 +9,7 @@ const bread: Product = {
   id: 'p',
   name: 'Pão',
   category: 'Padaria',
+  listPriceCents: 1000,
   priceCents: 1000,
   sku: 'P1',
   codes: ['789'],
@@ -84,7 +85,7 @@ it('entrega a leitura com Enter e bloqueia protetor com itens', async () => {
     advance(20);
   }
   key('Enter');
-  expect(screen.getByText(/3 un/)).toBeTruthy();
+  expect(screen.getByText(/3 un/, { selector: ".sale-line small" })).toBeTruthy();
   advance();
   expect(overlay()).toBeNull();
 });
