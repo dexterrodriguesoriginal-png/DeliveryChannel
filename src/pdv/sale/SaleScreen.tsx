@@ -1,3 +1,4 @@
+import { useCoupon } from './useCoupon';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ScanBarcode, ShoppingBasket, RefreshCw, Store, Package, ReceiptText } from 'lucide-react';
 import type { CashSession, Operator, DeviceContext } from '../device/pdvDeviceApi';
@@ -63,7 +64,8 @@ export function SaleScreen({ ctx, session, operator, online, cart, setCart, onLo
   const index = useMemo(() => indexCatalog(products), [products]);
   const { term, prefix, matches, exact } = index(query, grid ? category : '');
   const results = grid ? matches : term ? matches.slice(0, 8) : [];
-  const total = subtotal(cart);
+  const coupon = useCoupon(ctx.tenantId, cart, online);
+  const total = subtotal(cart) - coupon.discount;
   useEffect(() => {
     let live = true;
     setLoading(true);
@@ -149,6 +151,11 @@ export function SaleScreen({ ctx, session, operator, online, cart, setCart, onLo
   function confirm(e: React.FormEvent) {
     e.preventDefault();
     try {
+      if (panel === 'Cupom') {
+        const couponCode = value.toUpperCase().replace(/\s+/g, '');
+        if (!couponCode) return setNotice('Digite o código do cupom.');
+        setCart({ ...cart, couponCode, lines: [...cart.lines] });
+      }
       if (panel === 'Sair') return onLogout();
       if (panel === 'Nova venda') return reset();
       if (panel === 'Peso' && pending) return insert(pending, quantity(value, true));
@@ -377,6 +384,22 @@ export function SaleScreen({ ctx, session, operator, online, cart, setCart, onLo
           ))}
         </div>
         <footer>
+          {cart.couponCode && (
+            <div className="flex items-center justify-between gap-2">
+              <small aria-live="polite">
+                {cart.couponCode} · {coupon.message} {coupon.discount > 0 && '− ' + money(coupon.discount)}
+              </small>
+              <button
+                className="tile"
+                onClick={() => {
+                  setCart({ ...cart, couponCode: undefined });
+                  close();
+                }}
+              >
+                Remover cupom
+              </button>
+            </div>
+          )}
           <small>Total do pedido · prévia</small>
           <strong
             key={total}
