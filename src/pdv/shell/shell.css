@@ -1,0 +1,18 @@
+[data-testid="pdv-device"] {
+  --brand: #34d399;
+  background: radial-gradient(ellipse at 12% 8%, color-mix(in srgb, var(--brand) 21%, transparent), transparent 55%),
+    radial-gradient(ellipse at 92% 95%, #123354, transparent 50%), #030916;
+}
+[data-testid="pdv-device"] :is(button,select,input) { min-height: 48px; min-width: 48px; }
+[data-testid="pdv-device"] button[type=submit] {
+  background: linear-gradient(115deg, color-mix(in srgb, var(--brand) 58%, white), color-mix(in srgb, var(--brand) 42%, #a7f3d0));
+  color: #020617;
+}
+.pdv-stage > :first-child { border-top: 2px solid var(--brand); }
+@media (max-width: 700px) {
+  .pdv-stage { padding-block: 1rem; }
+  .pdv-stage form { padding: 1.25rem; }
+}
+@media (min-width: 1301px) {
+  .pdv-stage > :first-child { max-width: 31rem; padding: 2.5rem; }
+}

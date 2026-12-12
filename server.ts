@@ -1,3 +1,4 @@
+import { injectPdvHead, isPdvRoute } from './src/lib/pwa/pdvManifest';
 import { startDispatchRetention, startDriverOfferExpiry } from './server/dispatch/retention';
 import { injectDriverHead, isDriverRoute } from './src/lib/pwa/driverManifest';
 import { injectWaiterHead, isWaiterRoute } from './src/lib/pwa/waiterManifest';
@@ -45,7 +46,7 @@ async function start() {
   const pwa = createPwaRouter({ resolveStore: resolver, publicDir: isProd ? distDir : path.resolve(process.cwd(), 'public'), splashTestSlugs: resolveSplashTestSlugs(process.env), identityTestSlugs: resolveIdentityTestSlugs(process.env) });
   app.use(pwa);
   app.use((req, res, next) => {
-    if (req.path === '/sw.js') {
+    if (req.path === '/sw.js' || req.path === '/pdv-sw.js') {
       res.setHeader('Cache-Control', 'no-cache');
       res.setHeader('Service-Worker-Allowed', '/');
     } else if (req.path === '/manifest.json' || req.path.endsWith('.webmanifest')) {
@@ -76,6 +77,14 @@ async function start() {
         const raw = await vite.transformIndexHtml(req.originalUrl, await fs.readFile(path.resolve(process.cwd(), 'index.html'), 'utf8'));
         res.setHeader('Cache-Control', 'no-cache');
         res.type('html').send(injectDriverHead(raw));
+      } catch (e) { next(e); }
+    });
+    app.get('/pdv', async (req, res, next) => {
+      if (!isHtmlNav(req)) return next();
+      try {
+        const raw = await vite.transformIndexHtml(req.originalUrl, await fs.readFile(path.resolve(process.cwd(), 'index.html'), 'utf8'));
+        res.setHeader('Cache-Control', 'no-cache');
+        res.type('html').send(injectPdvHead(raw));
       } catch (e) { next(e); }
     });
     app.get(['/garcom', '/garcom/*'], async (req, res, next) => {
@@ -126,6 +135,11 @@ async function start() {
       if (isDriverRoute(req.path)) {
         indexHtml ??= fs.readFile(path.join(distDir, 'index.html'), 'utf8');
         indexHtml.then(raw => res.set('Cache-Control', 'no-cache').type('html').send(injectDriverHead(raw)), next);
+        return;
+      }
+      if (isPdvRoute(req.path)) {
+        indexHtml ??= fs.readFile(path.join(distDir, 'index.html'), 'utf8');
+        indexHtml.then(raw => res.set('Cache-Control', 'no-cache').type('html').send(injectPdvHead(raw)), next);
         return;
       }
       if (isWaiterRoute(req.path)) {

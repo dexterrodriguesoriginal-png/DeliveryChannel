@@ -1,3 +1,4 @@
+import { buildPdvManifest, PDV_MANIFEST_PATH } from '../../src/lib/pwa/pdvManifest';
 /**
  * Rotas PWA por estabelecimento, servidas pelo próprio app (HTTPS do Cloud Run):
  *   GET /app/:slug/manifest.webmanifest
@@ -68,7 +69,8 @@ export function staticAssetCacheControl(filePath: string): string | null {
     base.endsWith('.html') ||
     base === 'manifest.json' ||
     base.endsWith('.webmanifest') ||
-    base === 'sw.js'
+    base === 'sw.js' ||
+    base === 'pdv-sw.js'
   ) {
     return 'no-cache';
   }
@@ -542,6 +544,16 @@ export function createPwaRouter(opts: PwaRouteOptions): PwaRouter {
     res.set('X-Content-Type-Options', 'nosniff');
     const splashTest = splashTestSlugs.has(store.slug);
     res.send(JSON.stringify(identity ? identityTestManifest(verified, identity, { splashTest }) : serverManifest(verified, { splashTest })));
+  });
+
+  router.get(PDV_MANIFEST_PATH, async (req, res, next) => {
+    try {
+      const slug = req.query.loja;
+      const store = typeof slug === 'string' ? await lookupStore(slug) : null;
+      const manifest = buildPdvManifest(store);
+      if (store) manifest.icons = serverManifest(store).icons;
+      res.set('Cache-Control', 'no-cache').type('application/manifest+json').send(manifest);
+    } catch (error) { next(error); }
   });
 
   router.get('/totem/:slug/manifest.webmanifest', async (req, res) => {
