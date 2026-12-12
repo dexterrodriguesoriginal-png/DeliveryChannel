@@ -123,6 +123,7 @@ await q("UPDATE staff_profiles SET active=true WHERE user_id=$1",[CASHIER]);
 await denied({uid:null},'permission denied');
 await denied({uid:CASHIER2},'CASH_SESSION_REQUIRED');
 await denied({device:P2},'CASH_SESSION_REQUIRED');
+await denied({device:PFREE},'CASH_SESSION_REQUIRED');
 await denied({device:PDISPLAY},'DEVICE_NOT_PAIRED');
 await denied({device:PO},'POS_FORBIDDEN');
 await denied({uid:KITCHEN},'POS_FORBIDDEN');
@@ -195,6 +196,9 @@ try {
   await q('SELECT * FROM _price_items($1,$2,true)',[T,JSON.stringify([unit])]);
   ok('FOR UPDATE na precificação',(await one(q('SELECT xmax::text=pg_current_xact_id()::text locked FROM products WHERE id=$1',[product]))).locked);
 } finally { await db.exec('ROLLBACK'); }
+await open(OWNER,PFREE.device_token,0,R3);
+const freeSale=await sell({uid:OWNER,device:PFREE});
+await checkSale('caixa escolhido na abertura',`SELECT register_id='${R3}' valid FROM orders WHERE id=$1`,freeSale.order_id);
 await open(CASHIER2,P2.device_token,0);
 await q('UPDATE products SET stock_quantity=2 WHERE id=$1',[product]);
 await sell();

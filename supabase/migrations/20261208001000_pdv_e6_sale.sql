@@ -127,6 +127,7 @@ CREATE FUNCTION public.pos_sale_v3(
 DECLARE
     d public.pdv_devices;
     v_session uuid;
+    v_register uuid;
     v_tenant uuid;
     v_hash text;
     v_catalog jsonb := '[]';
@@ -176,8 +177,10 @@ BEGIN
         RAISE EXCEPTION 'POS_FORBIDDEN: seu usuário não pode vender nesta loja.';
     END IF;
     v_role := public._tenant_role_of_caller(v_tenant);
-    SELECT id INTO v_session FROM public.pdv_cash_sessions
-     WHERE tenant_id=v_tenant AND register_id=d.register_id AND operator_id=v_user AND status='OPEN'
+    -- Sem caixa fixo, vale somente o caixa escolhido na abertura neste aparelho.
+    SELECT id,register_id INTO v_session,v_register FROM public.pdv_cash_sessions
+     WHERE tenant_id=v_tenant AND operator_id=v_user AND status='OPEN'
+       AND (register_id=d.register_id OR (d.register_id IS NULL AND device_id=d.id))
      FOR UPDATE;
     IF NOT FOUND THEN
         RAISE EXCEPTION 'CASH_SESSION_REQUIRED: abra seu caixa neste aparelho antes de vender.';
@@ -317,7 +320,7 @@ BEGIN
             v_subtotal, 0, v_discount, v_total, v_method,
             CASE WHEN v_method = 'PIX' THEN 'PENDING' ELSE 'PAID' END,
             'PICKUP', 'DELIVERED', NULLIF(btrim(COALESCE(p_notes, '')), ''), 'pos', NULL, p_idempotency_key, v_coupon_id, v_coupon_code,
-            v_user, d.register_id, v_session, d.id)
+            v_user, v_register, v_session, d.id)
     RETURNING id INTO v_order_id;
 
     PERFORM public._insert_order_lines(v_order_id, v_tenant, v_lines, v_discount, v_base, v_actor);
