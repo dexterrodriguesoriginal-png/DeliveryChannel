@@ -6,10 +6,12 @@ Código do PDV novo. Plano completo, decisões aprovadas e mockups: `docs/pdv/pl
 - O PDV antigo (`src/components/establishment/PDVModal.tsx`) **não é alterado** até a etapa E30 (corte).
 - Funcionários (E1) usam `staff_profiles` + Edge Functions `staff-admin` / `staff-login`.
 - Caixas e aparelhos (E4): `pdv_registers`, `pdv_devices`, `pdv_pairing_codes` (migration 20261208000200). Painel em
-  Configurações → "Caixas e aparelhos" (`components/establishment/pdv`). O aparelho abre `/pdv` (`device/PdvDeviceApp.tsx`),
-  digita o código de 8 letras (10 min, uso único, só SHA-256 no banco) e guarda só o próprio token. Revogar desliga na hora.
+  Configurações → "Caixas e aparelhos" (`components/establishment/pdv`). O aparelho abre `/pdv` (`shell/PdvShell.tsx`),
+  digita o código de 8 letras (10 min, uso único, só SHA-256 no banco) e guarda só o próprio token. A casca detecta revogação ao validar o contexto.
 - Sessão de caixa (E5): `pdv_cash_sessions` + `pdv_cash_movements` só-anexar (migration 20261208000300). Uma sessão aberta
   por operador e por caixa (índices únicos parciais). `pdv_open_cash_session` cria a sessão + movimento OPENING. Novas colunas
   anuláveis em `orders` (`operator_id`, `register_id`, `cash_session_id`, `pdv_device_id`) para a venda da E6.
 - O operador entra no aparelho pelo `staff-login` num cliente Supabase próprio (`storageKey` separado do painel).
 - Testes de banco: `supabase/tests/pdv_registers/run_e4_pglite.mjs` e `run_e5_pglite.mjs` (base fiel ao Auth: JWT + ordem do GoTrue).
+- Casca (E7) em `shell/`. A retomada exige PIN do mesmo operador ou senha. O bloqueio automático padrão é de 5 minutos.
+  A troca exige novo login e mantém o caixa aberto. Consulte [fluxo, instalação e testes](../../docs/pdv/codex/E7_shell.md).
