@@ -1,0 +1,20 @@
+.pdv-receipt { display: none; }
+@media print {
+  body:has(> .pdv-receipt) > :not(.pdv-receipt) { display: none !important; }
+  body:has(> .pdv-receipt) { margin: 0; height: auto; overflow: visible; }
+  body > .pdv-receipt {
+    display: block !important;
+    box-sizing: border-box;
+    width: 80mm;
+    max-width: 100%;
+    padding: 3mm;
+    font: 11pt/1.4 monospace;
+    background: white;
+    color: black;
+    overflow-wrap: anywhere;
+  }
+  .pdv-receipt div { break-inside: avoid; }
+  .pdv-receipt p { display: flex; justify-content: space-between; gap: 2mm; }
+  .pdv-receipt :is(h2,h3,footer) { text-align: center; font-weight: bold; }
+  .pdv-receipt hr { border: none; border-top: 1px dashed; margin: 2mm 0; }
+}
