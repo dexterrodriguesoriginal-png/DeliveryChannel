@@ -1,0 +1,45 @@
+{
+  "layout": {
+    "shell": "TOP_TABS",
+    "order_side": "RIGHT",
+    "catalog": "GRID",
+    "categories": "TABS_TOP",
+    "total": "ORDER_FOOTER",
+    "fkeys": "BAR",
+    "rest_panel": "LOGO",
+    "density": "COMFORT",
+    "grid_columns": 4
+  },
+  "shape": { "radius": 24, "tile": "CARD", "elevation": 1, "borders": true },
+  "type": { "family": "inherit", "scale": 1, "total_size": 4.6, "numeric": "TABULAR" },
+  "colors": {
+    "mode": "DARK",
+    "background": "#030916",
+    "panel": "#0e1b30",
+    "text": "#ffffff",
+    "muted": "#c2cede",
+    "primary": "#baf0dc",
+    "primaryText": "#050e20",
+    "danger": "#462d19",
+    "dangerText": "#ffe0ac",
+    "accent": "#34d399",
+    "accentText": "#050e20",
+    "card": "#ffffff",
+    "cardText": "#102034",
+    "price": "#036044",
+    "status": "#cad6eb",
+    "success": "#6ee7b7"
+  },
+  "motion": "SUBTLE",
+  "brand": { "logo": null, "logo_dark": null, "name": "", "tagline": "" },
+  "screensaver": {
+    "content": "LOGO",
+    "timeout_seconds": 30,
+    "after_sale_seconds": 5,
+    "sound": "MUTED",
+    "volume": 50,
+    "logo": { "show_name": true, "show_tagline": true, "motion": "FLOAT" },
+    "images": { "image_seconds": 6, "shuffle": false, "show_logo_corner": true },
+    "video": { "slide_id": null }
+  }
+}
