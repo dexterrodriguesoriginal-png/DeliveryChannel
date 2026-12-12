@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { heroData } from './hero';
 import { expect, it, vi, beforeEach } from 'vitest';
 import { add, edit, remove, emptyCart, subtotal } from './cart';
 import { newSaleKey, buildSaleInput } from './saleInput';
@@ -140,4 +141,22 @@ it('respeita o limite de linhas da E6 e ainda permite mesclar', () => {
   );
   expect(() => add(cart, product, 1, 'venda')).toThrow(/100 linhas/);
   expect(add(cart, { ...product, id: '0' }, 1, 'venda').lines[0].qty).toBe(2);
+});
+
+it('mostra preço com adicionais e desconta só o produto por peso', () => {
+  const group = mapGroup({ id: 'g', type: 'FLAVOR_SPLIT', pricing_rule: 'AVERAGE' }, [
+    { id: 'a', extra_price_cents: 10 }, { id: 'b', extra_price_cents: 10 },
+  ]);
+  const promo = { ...product, sku: '', groups: [group], listPriceCents: 1500 };
+  expect(heroData(add(emptyCart, promo, 0.35, 'k', choices).lines[0])).toMatchObject({
+    qty: '0,350', unit: 'kg', referencia: '789', unitCents: 1020, listUnitCents: 1510,
+    discountPercent: 33, discountCents: 172, subtotalCents: 357,
+  });
+});
+
+it('omite referência ausente e zera desconto sem promoção', () => {
+  const plain = { ...product, sku: '', codes: [], soldByWeight: false };
+  expect(heroData(add(emptyCart, plain, 2, 'k').lines[0])).toMatchObject({
+    qty: '2', referencia: '', discountPercent: 0, discountCents: 0, subtotalCents: 2020,
+  });
 });
