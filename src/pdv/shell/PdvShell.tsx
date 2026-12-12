@@ -1,3 +1,4 @@
+import { fullscreen, keepAwake } from './screen';
 import { idleKey, pinMessage, readIdle, watchIdle } from './lock';
 import { applyIdentity } from './identity';
 import React, { useReducer, useCallback, useEffect, useRef, useState } from 'react';
@@ -70,6 +71,7 @@ export function PdvShell({ api = defaultApi }: { api?: PdvDeviceApi }) {
 
   const [minutes, setMinutes] = useState(readIdle);
   const active = phase.kind === 'ready' || phase.kind === 'open';
+  useEffect(() => active ? keepAwake() : undefined, [active]);
   const lock = useCallback(() => dispatch({ type: 'lock' }), []);
   useEffect(() => active ? watchIdle(minutes, lock) : undefined, [active, minutes, lock]);
   useEffect(() => {
@@ -212,6 +214,7 @@ function LoginScreen({ api, ctx, onLogged, onForget }: { api: PdvDeviceApi; ctx:
   const [confirmForget, setConfirmForget] = useState(false);
   const submit = async (e: React.FormEvent) => {
     e.preventDefault(); if (busy || !username.trim() || !password) return;
+    void fullscreen();
     setBusy(true); setErr(null);
     try { const operator = await api.login(ctx.slug, username.trim().toLowerCase(), password); setPassword(''); onLogged(operator); }
     catch (x) { setErr(toPdvError(x).message); setBusy(false); }
@@ -343,6 +346,7 @@ function Unlock({ api, ctx, operator, onUnlock, logout }: {
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!valid || busy || navigator.onLine === false) return;
+    void fullscreen();
     setBusy(true);
     setError('');
     setValue('');
