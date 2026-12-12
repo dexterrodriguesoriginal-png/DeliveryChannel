@@ -26,3 +26,30 @@ it('serve manifesto genérico e da loja sem cache persistente', async () => {
     expect(store.icons[0].src).toContain('/app/cafe/icons/icon-192.png?v=');
   } finally { server.close(); }
 });
+
+it('worker ignora APIs, dados de venda, outras origens e tela do cliente', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const { runInNewContext } = await import('node:vm');
+  const handlers = new Map();
+  const self = {
+    location: { origin: 'https://example.org' },
+    addEventListener: (name: string, fn: Function) => handlers.set(name, fn),
+  };
+  runInNewContext(await readFile('public/pdv-sw.js', 'utf8'), {
+    self, URL, caches: { open: async () => null }, fetch: async () => new Response('ok'),
+  });
+  const handles = (path: string, method = 'GET') => {
+    let intercepted = false;
+    handlers.get('fetch')({
+      request: { method, mode: 'navigate', url: new URL(path, self.location.origin).href },
+      respondWith: () => { intercepted = true; },
+    });
+    return intercepted;
+  };
+  expect(handles('/pdv')).toBe(true);
+  expect(handles('/assets/app-123.js')).toBe(true);
+  expect(handles('/pdv', 'POST')).toBe(false);
+  for (const path of ['/pdv/cliente', '/api/orders', '/rest/v1/rpc/pos_sale_v3', '/pdv?x=1', 'https://example.net/assets/app.js']) {
+    expect(handles(path)).toBe(false);
+  }
+});
