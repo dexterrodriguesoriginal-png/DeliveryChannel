@@ -20,6 +20,10 @@ export type Product = {
   sku: string;
   codes: string[];
   category: string;
+  categoryId: string | null;
+  categoryColor: string | null;
+  categoryImage: string | null;
+  categoryOrder: number;
   photo: string | null;
   groups: ProductOptionGroup[];
 };
@@ -54,6 +58,15 @@ export async function loadOptionGroups(tenantId: string, productIds: string[]) {
   }
 }
 
+function httpsImage(value?: string | null) {
+  if (!value) return null;
+  try {
+    return new URL(value).protocol === 'https:' ? value : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function loadCatalog(tenantId: string) {
   const client = await operatorClient();
   const products: Product[] = [];
@@ -61,7 +74,7 @@ export async function loadCatalog(tenantId: string) {
     const { data, error } = await client
       .from('products')
       .select(
-        'id,name,price,promotional_price,sku,unit,sold_by_weight,image_url,barcode,product_barcodes(code),categories(name)',
+        'id,name,price,promotional_price,sku,unit,sold_by_weight,image_url,barcode,product_barcodes(code),categories(id,name,color,image_url,display_order)',
       )
       .eq('tenant_id', tenantId)
       .eq('is_active', true)
@@ -86,7 +99,11 @@ export async function loadCatalog(tenantId: string) {
         sku: row.sku || '',
         codes: [row.barcode, ...row.product_barcodes.map((b) => b.code)].filter(Boolean),
         category: category?.name || 'Sem categoria',
-        photo: row.image_url,
+        categoryId: category?.id ?? null,
+        categoryColor: /^#[\da-f]{6}$/i.test(category?.color ?? '') ? category.color : null,
+        categoryImage: httpsImage(category?.image_url),
+        categoryOrder: category?.display_order ?? Number.MAX_SAFE_INTEGER,
+        photo: httpsImage(row.image_url),
         groups: [],
       });
     }

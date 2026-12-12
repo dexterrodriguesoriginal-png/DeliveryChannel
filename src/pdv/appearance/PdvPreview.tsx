@@ -25,6 +25,10 @@ const products = [
   soldByWeight: false,
   codes: [],
   category: 'Cafeteria',
+  categoryId: '1',
+  categoryOrder: 0,
+  categoryImage: null,
+  categoryColor: null,
   photo: null,
   groups: [],
 }));
