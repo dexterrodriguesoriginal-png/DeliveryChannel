@@ -283,3 +283,12 @@
     width: 100%;
   }
 }
+.ap-live {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #059669;
+  box-shadow: 0 0 0 4px #d1fae5;
+  margin: 0 6px;
+}

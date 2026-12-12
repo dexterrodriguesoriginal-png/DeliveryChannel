@@ -47,19 +47,25 @@ export async function validateFile(file: File) {
   return null;
 }
 export function MediaPanel({
+  onEditing,
   tenant,
   media,
   set,
   seconds,
   lock,
 }: {
+  onEditing: (active: boolean) => void;
   tenant: string;
   media: Media;
   set: (m: Media) => void;
   seconds: number;
   lock: (v: boolean) => void;
 }) {
-  const [editing, edit] = useState<Row>();
+  const [editing, setRow] = useState<Row>();
+  function edit(row: Row | undefined) {
+    setRow(row);
+    onEditing(!!row);
+  }
   const [error, fail] = useState('');
   const [progress, step] = useState('');
   const drag = useRef('');

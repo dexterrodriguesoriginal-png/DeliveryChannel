@@ -47,7 +47,9 @@ export function LoadEditor({ tenant }: Store) {
 }
 export function Editor({ tenant, server, media: seed }: Store & { server: Admin; media: Media }) {
   const [s, set] = useState(() => initial(server));
+  const [retryAction, retry] = useState<'Publicar' | 'Descartar' | 'Salvar'>('Salvar');
   const [busy, task] = useState('');
+  const [editingMedia, setEditingMedia] = useState(false);
   const [locked, lock] = useState(false);
   const [error, fail] = useState('');
   const [tab, pick] = useState('Marca');
@@ -79,6 +81,7 @@ export function Editor({ tenant, server, media: seed }: Store & { server: Admin;
       )
     )
       return;
+    retry(action);
     task(action);
     fail('');
     try {
@@ -174,7 +177,16 @@ export function Editor({ tenant, server, media: seed }: Store & { server: Admin;
         <fieldset className="ap-stack ap-panel" disabled={locked || (!!busy && busy !== 'Salvar')}>
           <div className="ap-row ap-tabs">
             {['Marca', 'Cores', 'Layout', 'Tela parada'].map((t) => (
-              <button key={t} aria-pressed={tab === t} onClick={() => pick(t)}>
+              <button
+                key={t}
+                aria-pressed={tab === t}
+                onClick={() => {
+                  if (tab === t) return;
+                  if (editingMedia && !confirm('Sair sem salvar as alterações desta mídia?')) return;
+                  setEditingMedia(false);
+                  pick(t);
+                }}
+              >
                 {t}
               </button>
             ))}
@@ -183,6 +195,7 @@ export function Editor({ tenant, server, media: seed }: Store & { server: Admin;
             <>
               <Saver {...fields} media={media} items={items} />
               <MediaPanel
+                onEditing={setEditingMedia}
                 tenant={id}
                 media={media}
                 set={update}
@@ -203,7 +216,7 @@ export function Editor({ tenant, server, media: seed }: Store & { server: Admin;
           </p>
         ) : error ? (
           <p role="alert">
-            {error} <button onClick={() => void perform('Salvar')}>Tentar de novo</button>
+            {error} <button onClick={() => void perform(retryAction)}>Tentar de novo</button>
           </p>
         ) : (
           <span role="status">
@@ -217,12 +230,15 @@ export function Editor({ tenant, server, media: seed }: Store & { server: Admin;
                   : 'Versão publicada'}
           </span>
         )}
-        <button disabled={locked || !!busy || !changed} onClick={() => void perform('Descartar')}>
+        <button
+          disabled={editingMedia || locked || !!busy || !changed}
+          onClick={() => void perform('Descartar')}
+        >
           Descartar
         </button>
         <button
           className="ap-main"
-          disabled={locked || !!busy || !valid || !changed}
+          disabled={editingMedia || locked || !!busy || !valid || !changed}
           onClick={() => void perform('Publicar')}
         >
           Publicar

@@ -318,9 +318,19 @@ export function SaleScreen({ preview, covered, delivery, onSaleEnded, design, ct
       <aside className="sale-find">
         {!grid && !term && (
           <div className="sale-logo">
-            {preview?.item && selected ? <><Package size={64} /><h1>{selected.product.name}</h1><small>{selected.product.sku} · {money(unitCents(selected))}</small></> : <>{logo ? <img src={logo} alt="" /> : <Store size={68} />}
-            <h1>{design?.brand.name || ctx.storeName}</h1>
-            {design?.brand.tagline && <small>{design.brand.tagline}</small>}</>}
+            {preview?.item && selected ? (
+              <>
+                <Package size={64} />
+                <h1>{selected.product.name}</h1>
+                <small>{selected.product.sku} · {money(unitCents(selected))}</small>
+              </>
+            ) : (
+              <>
+                {logo ? <img src={logo} alt="" /> : <Store size={68} />}
+                <h1>{design?.brand.name || ctx.storeName}</h1>
+                {design?.brand.tagline && <small>{design.brand.tagline}</small>}
+              </>
+            )}
           </div>
         )}
         <div className="flex gap-2">

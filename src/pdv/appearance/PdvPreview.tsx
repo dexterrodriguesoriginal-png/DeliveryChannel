@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import { SaverView, type Display } from './Saver';
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
@@ -94,13 +94,17 @@ export function PdvPreview({ tenant, d, items, idle }: Display & { idle: boolean
     const timer = setTimeout(() => setVisible(true), 3000);
     return () => clearTimeout(timer);
   }, [idle, mode, d.screensaver.content, d.screensaver.timeout_seconds]);
+  // A moldura pode ficar oculta em telas pequenas. O som é testado em tela cheia.
+  const silent = useMemo(() => ({ ...d, screensaver: { ...d.screensaver, sound: 'MUTED' as const } }), [d]);
   const [, width, height] = sizes[device];
   const { style, attributes } = designToCssVars(d);
   const grid = mode === 3 || (mode === 0 && d.layout.rest_panel === 'PRODUCTS');
   return (
     <section className="ap-preview">
       <div className="ap-row">
-        <strong>🟢 Prévia ao vivo</strong>
+        <strong>
+          <span className="ap-live" /> Prévia ao vivo
+        </strong>
         {sizes.map(([name, , , Icon], i) => (
           <button key={name} aria-pressed={i === device} onClick={() => pick(i)}>
             <Icon size={16} />
@@ -122,7 +126,7 @@ export function PdvPreview({ tenant, d, items, idle }: Display & { idle: boolean
       <Frame width={width} height={height}>
         <main data-testid="pdv-device" className="sale-frame" inert style={style} {...attributes}>
           {visible ? (
-            <SaverView tenant={tenant} d={d} items={items} />
+            <SaverView tenant={tenant} d={silent} items={items} />
           ) : (
             <SaleScreen
               key={mode + String(grid)}

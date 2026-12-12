@@ -175,7 +175,7 @@ export function Saver(props: Fields & Display & { media: Media }) {
               onChange={(e) => update({ volume: +e.target.value })}
             />
           </label>
-          <p>No iPhone, o vídeo pode começar sem som.</p>
+          <p>Teste o som em tela cheia. No iPhone, o vídeo pode começar sem som.</p>
         </>
       )}
       {(c.video.slide_id || c.content === 'VIDEO') && !items.some((m) => m.id === c.video.slide_id) && (
