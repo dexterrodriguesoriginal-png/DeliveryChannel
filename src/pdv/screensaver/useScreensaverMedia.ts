@@ -21,7 +21,10 @@ function valid(items: Item[], tenant: string) {
         (!n || i.position > items[n - 1].position) &&
         (i.ends_at === null || (typeof i.ends_at === 'string' && Number.isFinite(Date.parse(i.ends_at)))) &&
         (i.media_type === 'IMAGE'
-          ? Number.isInteger(i.duration_seconds) && i.duration_seconds >= 3 && i.duration_seconds <= 30
+          ? typeof i.duration_seconds === 'number' &&
+            Number.isInteger(i.duration_seconds) &&
+            i.duration_seconds >= 3 &&
+            i.duration_seconds <= 30
           : i.media_type === 'VIDEO' &&
             i.duration_seconds === null &&
             typeof i.video_seconds === 'number' &&
@@ -42,7 +45,7 @@ export function useScreensaverMedia(tenant: string) {
       clearTimeout(expiry);
       const now = Date.now();
       const current = items.filter((i) => !i.ends_at || Date.parse(i.ends_at) > now);
-      const earliest = Math.min(...current.filter((i) => i.ends_at).map((i) => Date.parse(i.ends_at)));
+      const earliest = Math.min(...current.filter((i) => i.ends_at).map((i) => Date.parse(i.ends_at!)));
       if (isFinite(earliest)) expiry = setTimeout(() => apply(current), Math.min(earliest - now, 2147483647));
       set((prev) =>
         prev.tenant === tenant && JSON.stringify(prev.items) === JSON.stringify(current)

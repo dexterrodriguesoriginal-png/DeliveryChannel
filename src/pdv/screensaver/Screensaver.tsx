@@ -27,7 +27,7 @@ export function Screensaver({ design, items, name, logo }: Props) {
   const [failed, setFailed] = useState('');
   const [ready, setReady] = useState('');
   const video = useRef<HTMLVideoElement>(null);
-  const item = slides[index % slides.length];
+  const item = slides.length ? slides[index % slides.length] : undefined;
   const src = item?.url;
   const loaded = !!src && ready === src && failed !== src;
   const next = () => {
@@ -45,16 +45,16 @@ export function Screensaver({ design, items, name, logo }: Props) {
     return () => {
       live = false;
     };
-  }, [src, c, failed, index]);
+  }, [src, item?.id, c, failed, index]);
   useEffect(() => {
-    if (!loaded || item.media_type !== 'IMAGE' || slides.length < 2) return;
+    if (!loaded || !item || item.media_type !== 'IMAGE' || slides.length < 2) return;
     const timer = setTimeout(next, (item.duration_seconds ?? c.images.image_seconds) * 1000);
     return () => clearTimeout(timer);
   }, [loaded, item, slides, c, index]);
   if (c.content === 'OFF') return null;
   const mark = (design.colors.mode === 'DARK' && brand.logo_dark) || brand.logo || logo;
   const hasLogo = mark && broken !== mark;
-  const title = brand.name || name;
+  const title = brand.name.trim() || name || 'Boas-vindas';
   return (
     <section className="pdv-saver" aria-label="Protetor de tela">
       {!loaded && (
@@ -64,7 +64,7 @@ export function Screensaver({ design, items, name, logo }: Props) {
           {c.logo.show_tagline && brand.tagline && <span>{brand.tagline}</span>}
         </div>
       )}
-      {src && failed !== src && (
+      {item && src && failed !== src && (
         <div key={item.id} className="pdv-reel" data-loaded={loaded}>
           {item.media_type === 'IMAGE' ? (
             <img

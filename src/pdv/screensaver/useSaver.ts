@@ -2,7 +2,13 @@ import { useLayoutEffect, useRef } from 'react';
 import { initial, step, type Config } from './machine';
 import { keyBuffer, type Delivery } from './keyBuffer';
 
-export function useSaver(owner: string, config: Config, empty: boolean, online: boolean, show: (visible: boolean) => void) {
+export function useSaver(
+  owner: string,
+  config: Config,
+  empty: boolean,
+  online: boolean,
+  show: (visible: boolean) => void,
+) {
   const delivery = useRef<Delivery>(null);
   const state = useRef(initial(config, empty, Date.now()));
   const connected = useRef(online);
@@ -22,7 +28,7 @@ export function useSaver(owner: string, config: Config, empty: boolean, online: 
       if (connected.current) delivery.current?.(text, key);
     });
     let swallow = false;
-    let anchor: MouseEvent;
+    let anchor: MouseEvent | undefined;
     function key(e: KeyboardEvent) {
       const capture = state.current.mode === 'SAVER' || buffer.pending;
       send({ type: 'activity' });
@@ -46,12 +52,10 @@ export function useSaver(owner: string, config: Config, empty: boolean, online: 
     }
     function move(e: MouseEvent) {
       if (anchor && Math.hypot(e.clientX - anchor.clientX, e.clientY - anchor.clientY) < 8) return;
+      const moved = !!anchor || Math.hypot(e.movementX, e.movementY) >= 8;
       anchor = e;
-      if (state.current.mode === 'ACTIVE' || e.movementX ** 2 + e.movementY ** 2 >= 64 || hasAnchor)
-        send({ type: 'activity' });
-      hasAnchor = true;
+      if (state.current.mode === 'ACTIVE' || moved) send({ type: 'activity' });
     }
-    let hasAnchor = false;
     const timer = setInterval(() => send({ type: 'tick' }), 100);
     window.addEventListener('keydown', key, true);
     window.addEventListener('pointerdown', down, true);

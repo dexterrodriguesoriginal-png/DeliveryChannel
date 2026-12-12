@@ -36,7 +36,7 @@ type Props = {
   operator: Operator;
   online: boolean;
   covered?: boolean;
-  delivery?: React.RefObject<Delivery>;
+  delivery?: React.RefObject<Delivery | null>;
   onSaleEnded?: () => void;
   cart: Cart;
   setCart: (cart: Cart) => void;
