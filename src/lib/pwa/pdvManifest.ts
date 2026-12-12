@@ -7,7 +7,7 @@ export const manifestFor = (slug?: string) => PDV_MANIFEST_PATH + (slug ? '?loja
 export function buildPdvManifest(store?: StoreIdentityInput | null) {
   const base = store && buildStoreManifest(store, '');
   return {
-    id: '/pdv', start_url: '/pdv', scope: '/pdv/', display: 'fullscreen',
+    id: '/pdv', start_url: '/pdv', scope: '/pdv', display: 'fullscreen',
     display_override: ['fullscreen', 'standalone'], lang: 'pt-BR',
     name: (store ? storeDisplayName(store) : 'Delivery Channel') + ' — PDV',
     short_name: 'PDV', theme_color: store?.theme?.primaryColor || base?.theme_color || '#10b981',

@@ -6,7 +6,7 @@ it('separa a rota de venda da tela reservada', () => {
   expect(['/pdv', '/pdv/', '/pdv/cliente', '/pdv2'].map(isPdvRoute)).toEqual([true, true, false, false]);
   expect(resolvePwaScope('/pdv/')).toBe('/pdv');
   expect(buildPdvManifest()).toMatchObject({
-    scope: '/pdv/', start_url: '/pdv', display: 'fullscreen', display_override: ['fullscreen', 'standalone'],
+    scope: '/pdv', start_url: '/pdv', display: 'fullscreen', display_override: ['fullscreen', 'standalone'],
   });
 });
 
