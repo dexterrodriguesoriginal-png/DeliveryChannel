@@ -1,0 +1,90 @@
+.pdv-saver {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483647;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  cursor: none;
+  touch-action: none;
+  user-select: none;
+  font-family: var(--pdv-family);
+  color: var(--pdv-text);
+  background:
+    radial-gradient(
+      ellipse at 50% 40%,
+      color-mix(in srgb, var(--pdv-accent) 17%, transparent),
+      transparent 62%
+    ),
+    linear-gradient(145deg, var(--pdv-panel), var(--pdv-background) 75%);
+}
+.pdv-signature {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  max-width: 88vw;
+  gap: 3vmin;
+  line-height: 1.08;
+  overflow-wrap: anywhere;
+}
+.pdv-signature img {
+  width: min(62vw, 50vh);
+  height: 40vh;
+  object-fit: contain;
+  filter: drop-shadow(0 2vmin 4vmin #0003);
+}
+.pdv-signature strong {
+  font-size: clamp(1.6rem, 7vmin, 7rem);
+  letter-spacing: -0.04em;
+  text-wrap: balance;
+}
+.pdv-signature span {
+  color: var(--pdv-muted);
+  font-size: clamp(1rem, 3vmin, 3rem);
+  letter-spacing: 0.04em;
+  text-wrap: balance;
+}
+.pdv-reel {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 0.55s ease;
+}
+.pdv-reel[data-loaded='true'] {
+  opacity: 1;
+}
+.pdv-reel > :first-child {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.pdv-seal {
+  position: absolute;
+  right: 4vmin;
+  bottom: 4vmin;
+  width: 14vmin;
+  height: 14vmin;
+  object-fit: contain;
+  padding: 1.4vmin;
+  background: #fffffff2;
+  border-radius: 22%;
+  box-shadow: 0 1vmin 4vmin #0003;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pdv-signature[data-motion='FLOAT'] {
+    animation: pdv-drift 18s ease-in-out infinite alternate;
+  }
+}
+@keyframes pdv-drift {
+  from {
+    transform: translate(-2vmin, -2vmin);
+  }
+  to {
+    transform: translate(2vmin, 2vmin);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pdv-reel {
+    transition: none;
+  }
+}
