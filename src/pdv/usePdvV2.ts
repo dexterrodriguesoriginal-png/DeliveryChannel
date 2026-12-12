@@ -5,6 +5,10 @@ import { isPdvV2Enabled } from './flags';
 
 /** Interruptor `pdv_v2` da loja (E0). Começa desligado e fica desligado em qualquer erro. */
 export function usePdvV2(tenantId: string | null | undefined): boolean {
+  return usePdvV2Status(tenantId) === true;
+}
+
+export function usePdvV2Status(tenantId: string | null | undefined): boolean | null {
   const [state, setState] = useState<{ tenantId: string | null; enabled: boolean }>({ tenantId: null, enabled: false });
   useEffect(() => {
     let alive = true;
@@ -22,5 +26,5 @@ export function usePdvV2(tenantId: string | null | undefined): boolean {
     window.addEventListener(TOOLS_CHANGED_EVENT, onChange);
     return () => { alive = false; window.removeEventListener(TOOLS_CHANGED_EVENT, onChange); };
   }, [tenantId]);
-  return state.tenantId === (tenantId ?? null) && state.enabled;
+  return state.tenantId === (tenantId ?? null) ? state.enabled : null;
 }

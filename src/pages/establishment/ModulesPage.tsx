@@ -1,3 +1,4 @@
+import {useAppearanceAccess} from '../../pdv/appearance/access';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle, ArrowRight, Bike, CalendarCheck, CalendarClock, ChartLine, Check, ChefHat, Clapperboard, ConciergeBell, CreditCard,
@@ -81,6 +82,7 @@ type Filter = 'all' | 'active' | ToolStoreCategoryId;
 
 export const ModulesPage: React.FC<{ onNavigate?: (tab: string) => void; onNavigateRoute?: (tab: string, sub?: string) => void }> = ({ onNavigate, onNavigateRoute }) => {
   const { activeTenant, activeRole } = useAuth();
+  const appearance = useAppearanceAccess(activeTenant?.id, activeRole);
   const { showToast } = useToast();
   const toolAccess = useToolAccess();
   const { decide, setActivation, modulesAvailable, modulesLoading } = toolAccess;
@@ -192,6 +194,7 @@ export const ModulesPage: React.FC<{ onNavigate?: (tab: string) => void; onNavig
     if (tool.key === 'kds' && decide('pickup').usable) {
       actions.push({ label: 'TV de chamada', testId: 'tool-open-tv', onClick: () => openTab('est-marketing', 'pickup-qr') });
     }
+    if (tool.key === 'pos' && appearance) actions.push({ label: 'Aparência do PDV', testId: 'tool-configure-pdv', onClick: () => openTab('est-pdv-appearance') });
     if (tool.configure && activeRole === 'OWNER') {
       const configure = tool.configure;
       actions.push({ label: configure.label, testId: `tool-configure-${tool.key}`, onClick: () => openTab(configure.tab, configure.sub) });

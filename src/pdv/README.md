@@ -34,3 +34,7 @@ Na fase `ready`, o protetor usa a aparência publicada e a mídia pública da lo
 Com o carrinho vazio, entra após a inatividade configurada ou 5 s depois de “Nova venda”.
 “Nunca” desliga a inatividade. “Desligado” desliga também o pós-venda.
 Consulte [teclas, som, cache e RPCs da E10](../../docs/pdv/codex/E10_screensaver.md).
+
+## E11 · Aparência do PDV
+
+Em **Ferramentas → PDV / Caixa → Aparência do PDV**, o dono ou gerente com `pdv_manage_design` e `pdv_v2` ativo pode simular o Clássico e testar o protetor. Publicar aplica o rascunho. A lista de mídia tem gravação própria e imediata. Consulte o [guia do editor](../../docs/pdv/codex/E11_appearance_editor.md).
