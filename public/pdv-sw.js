@@ -114,11 +114,11 @@ self.addEventListener('fetch', (event) => {
   const r = event.request;
   if (
     r.method === 'GET' &&
-    r.credentials !== 'include' &&
-    !r.headers.has('authorization') &&
-    !r.headers.has('apikey') &&
     ['image', 'video'].includes(r.destination) &&
-    publicMedia(r.url)
+    publicMedia(r.url) &&
+    r.credentials !== 'include' &&
+    !r.headers?.has('authorization') &&
+    !r.headers?.has('apikey')
   )
     event.respondWith(fromMedia(r));
 });
