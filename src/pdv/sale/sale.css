@@ -368,14 +368,6 @@
 .sale-dialog [data-testid='product-option-groups'] button:focus-visible {
   outline-color: var(--pdv-price, #036044);
 }
-.sale-tabs .payment-soon {
-  display: flex;
-  flex: 1 0 auto;
-  cursor: help;
-}
-.payment-soon button {
-  pointer-events: none;
-}
 .sale-order footer small {
   overflow-wrap: anywhere;
 }

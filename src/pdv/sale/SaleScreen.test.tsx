@@ -116,7 +116,8 @@ it('aceita leitor rápido sem foco, bloqueia atalhos em modal e preserva a chave
   scan('123456');
   expect(newSaleKey).toHaveBeenCalledTimes(1);
   expect(key('F5')).toBe(false);
-  expect(screen.getByText(/Pagamento chega/)).toBeTruthy();
+  expect(screen.getByRole('dialog', { name: 'Pagamento' })).toBeTruthy();
+  key('Escape');
   key('F11');
   click('Cancelar');
   key('F2');
