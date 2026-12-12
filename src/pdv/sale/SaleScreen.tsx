@@ -1,3 +1,6 @@
+import type { SelectedProductOption } from '../../types';
+import { ProductOptionsSelector } from '../../components/client/customer/ProductOptionsSelector';
+import { validateOptionSelection } from '../../lib/addons';
 import { useCoupon } from './useCoupon';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ScanBarcode, ShoppingBasket, RefreshCw, Store, Package, ReceiptText } from 'lucide-react';
@@ -23,7 +26,7 @@ const labels = {
   F11: 'Excluir item',
 };
 type Key = keyof typeof labels;
-type Panel = 'Quantidade' | 'Excluir item' | 'Nova venda' | 'Sair' | 'Cupom' | 'Peso';
+type Panel = 'Adicionais' | 'Quantidade' | 'Excluir item' | 'Nova venda' | 'Sair' | 'Cupom' | 'Peso';
 type Props = {
   ctx: DeviceContext;
   session: CashSession;
@@ -56,6 +59,8 @@ export function SaleScreen({ ctx, session, operator, online, cart, setCart, onLo
   const [grid, setGrid] = useState(false);
   const [panel, setPanel] = useState<Panel | null>(null);
   const [value, setValue] = useState('');
+  const [choices, setChoices] = useState<SelectedProductOption[]>([]);
+  const [pendingQty, setPendingQty] = useState(1);
   const [pending, setPending] = useState<Product>();
   const [notice, setNotice] = useState('');
   const input = useRef<HTMLInputElement>(null);
@@ -118,7 +123,17 @@ export function SaleScreen({ ctx, session, operator, online, cart, setCart, onLo
     close();
   }
   function insert(product: Product, qty: number) {
-    setCart(add(cart, product, qty, cart.idempotencyKey ?? newSaleKey()));
+    if (product.groups.length && panel !== 'Adicionais') {
+      setPending(product);
+      setPendingQty(qty);
+      setChoices([]);
+      setNotice('');
+      setPanel('Adicionais');
+      return;
+    }
+    setCart(
+      add(cart, product, qty, cart.idempotencyKey ?? newSaleKey(), product.groups.length ? choices : []),
+    );
     search('');
     close();
   }
@@ -158,6 +173,10 @@ export function SaleScreen({ ctx, session, operator, online, cart, setCart, onLo
       }
       if (panel === 'Sair') return onLogout();
       if (panel === 'Nova venda') return reset();
+      if (panel === 'Adicionais' && pending) {
+        if (!validateOptionSelection(pending.groups, choices).valid) return;
+        return insert(pending, pendingQty);
+      }
       if (panel === 'Peso' && pending) return insert(pending, quantity(value, true));
       if (panel === 'Quantidade' && selected) setCart(edit(cart, selected.key, value));
       if (panel === 'Excluir item' && selected) setCart(remove(cart, selected.key));
@@ -375,6 +394,16 @@ export function SaleScreen({ ctx, session, operator, online, cart, setCart, onLo
               <small>{String(i + 1).padStart(2, '0')}</small>
               <span>
                 {l.product.name}
+                {l.options.map((o) => (
+                  <small key={o.groupId + o.optionId}>
+                    + {o.qty} ×{' '}
+                    {
+                      l.product.groups
+                        .find((g) => g.id === o.groupId)
+                        ?.options.find((opt) => opt.id === o.optionId)?.name
+                    }
+                  </small>
+                ))}
                 <small>
                   {displayQty(l.qty, l.product.soldByWeight)} {l.product.unit} × {money(unitCents(l))}
                 </small>
@@ -436,6 +465,27 @@ export function SaleScreen({ ctx, session, operator, online, cart, setCart, onLo
         <dialog ref={dialog} className="sale-dialog" aria-label={panel} onCancel={close}>
           <form onSubmit={confirm}>
             <h2>{panel}</h2>
+            {panel === 'Adicionais' && pending && (
+              <>
+                <b>{pending.name}</b>
+                <ProductOptionsSelector
+                  groups={pending.groups}
+                  selections={choices}
+                  onChange={(next) => {
+                    setNotice('');
+                    setChoices(
+                      next.map((o) => {
+                        if (pending.groups.find((g) => g.id === o.groupId)?.type !== 'FLAVOR_SPLIT') return o;
+                        const count = next
+                          .filter((n) => n.groupId === o.groupId)
+                          .reduce((sum, n) => sum + n.qty, 0);
+                        return { ...o, fraction: 1 / count };
+                      }),
+                    );
+                  }}
+                />
+              </>
+            )}
             {panel === 'Sair' && 'Descartar a venda e sair? O caixa continuará aberto.'}
             {panel === 'Nova venda' && 'Descartar os itens deste pedido?'}
             {panel === 'Excluir item' && 'Excluir ' + selected?.product.name + ' do pedido?'}

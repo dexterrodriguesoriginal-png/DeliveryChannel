@@ -375,3 +375,17 @@
     overflow: visible;
   }
 }
+.sale-dialog [data-testid='product-option-groups'] {
+  background: white;
+  color: #142440;
+  border-radius: 15px;
+  padding: 12px;
+}
+.sale-dialog [data-testid='product-option-groups'] button {
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+}
+.sale-dialog [data-testid='product-option-groups'] button:focus-visible {
+  outline-color: #036044;
+}
