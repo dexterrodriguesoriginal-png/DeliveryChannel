@@ -44,6 +44,11 @@ $body$;
 DO $restore$
 DECLARE f record;
 BEGIN
+  IF (SELECT format_type(atttypid, atttypmod) FROM pg_attribute
+      WHERE attrelid = 'public.order_items'::regclass AND attname = 'quantity' AND NOT attisdropped)
+      IS DISTINCT FROM 'integer' THEN
+    RAISE EXCEPTION 'ROLLBACK_REFUSED: roll back 20261208000800 (integer order_items.quantity) before restoring E2 functions';
+  END IF;
   FOR f IN SELECT * FROM private.pdv_e2_step_7_restore LOOP
     IF pg_get_functiondef(to_regprocedure(f.signature)) IS DISTINCT FROM f.applied_definition THEN
       RAISE EXCEPTION 'PRECONDITION_FAILED: definition of % changed since E2', f.signature;
