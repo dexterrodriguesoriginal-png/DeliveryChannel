@@ -1,0 +1,139 @@
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+import { Monitor, Tablet, Smartphone } from 'lucide-react';
+import { SaleScreen } from '../sale/SaleScreen';
+import { designToCssVars } from '../design/cssVars';
+import { Choice, type Fields } from './Controls';
+import '../shell/shell.css';
+const products = [
+  'Café coado',
+  'Pão de queijo',
+  'Croissant',
+  'Suco de laranja',
+  'Cappuccino',
+  'Bolo de cenoura',
+  'Expresso',
+  'Água mineral',
+].map((name, i) => ({
+  name,
+  id: String(i),
+  sku: '00' + (i + 1),
+  priceCents: [650, 490, 1250, 990, 1150, 850, 590, 400][i],
+  unit: 'un',
+  soldByWeight: false,
+  codes: [],
+  category: 'Cafeteria',
+  photo: null,
+  groups: [],
+}));
+const lines = products
+  .slice(0, 3)
+  .map((product, i) => ({ product, key: product.id, qty: i === 1 ? 2 : 1, options: [] }));
+const sizes = [
+  ['Desktop', 1366, 768, Monitor],
+  ['Tablet', 820, 1024, Tablet],
+  ['Celular', 390, 844, Smartphone],
+] as const;
+function Frame({ width, height, children }: { width: number; height: number; children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  const frame = useRef<HTMLIFrameElement>(null);
+  const [body, set] = useState<HTMLElement>();
+  const [scale, resize] = useState(0.4);
+  useLayoutEffect(() => {
+    const doc = frame.current!.contentDocument!;
+    doc.documentElement.lang = 'pt-BR';
+    document.head
+      .querySelectorAll('style,link[rel=stylesheet]')
+      .forEach((n) => doc.head.append(n.cloneNode(true)));
+    set(doc.body);
+    return () => doc.head.replaceChildren();
+  }, []);
+  useLayoutEffect(() => {
+    const el = box.current!;
+    const fit = () =>
+      resize(Math.min(1, el.clientWidth / width, Math.max(320, window.innerHeight * 0.68) / height));
+    fit();
+    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(fit) : null;
+    observer?.observe(el);
+    window.addEventListener('resize', fit);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener('resize', fit);
+    };
+  }, [width, height]);
+  return (
+    <div ref={box} className="ap-frame">
+      <div style={{ width: width * scale, height: height * scale }}>
+        <iframe
+          title="Prévia do caixa"
+          tabIndex={-1}
+          ref={frame}
+          style={{
+            width,
+            height,
+            transform: 'scale(' + scale + ')',
+            transformOrigin: 'top left',
+            pointerEvents: 'none',
+            transition: 'transform .24s',
+          }}
+        />
+        {body && createPortal(children, body)}
+      </div>
+    </div>
+  );
+}
+export function PdvPreview({ tenant, d }: Pick<Fields, 'tenant' | 'd'>) {
+  const [device, pick] = useState(0);
+  const [mode, simulate] = useState(0);
+  const [, width, height] = sizes[device];
+  const { style, attributes } = designToCssVars(d);
+  const grid = mode === 3 || (mode === 0 && d.layout.rest_panel === 'PRODUCTS');
+  return (
+    <section className="ap-preview">
+      <div className="ap-row">
+        <strong>🟢 Prévia ao vivo</strong>
+        {sizes.map(([name, , , Icon], i) => (
+          <button key={name} aria-pressed={i === device} onClick={() => pick(i)}>
+            <Icon size={16} />
+            {name}
+          </button>
+        ))}
+      </div>
+      <Choice
+        label="Simular"
+        value={mode}
+        options={[
+          [0, 'Parado'],
+          [1, 'Venda'],
+          [2, 'Item atual'],
+          [3, 'Ver produtos'],
+        ]}
+        onChange={simulate}
+      />
+      <Frame width={width} height={height}>
+        <main data-testid="pdv-device" className="sale-frame" inert style={style} {...attributes}>
+          <SaleScreen
+            key={mode + String(grid)}
+            design={d}
+            preview={{ products, grid, item: mode === 2 }}
+            ctx={{
+              tenantId: tenant.id,
+              storeName: tenant.name,
+              deviceName: 'Balcão',
+              logoUrl: tenant.theme.logoUrl ?? null,
+            }}
+            session={{ register: { number: 1, id: '1', name: 'Balcão' } }}
+            operator={{ name: 'Marina' }}
+            online
+            cart={mode === 0 ? { lines: [] } : { lines, selected: mode === 2 ? '2' : '0' }}
+            setCart={() => {}}
+            onLogout={() => {}}
+          />
+        </main>
+      </Frame>
+      <small>
+        {width} × {height} px · Dados de exemplo
+      </small>
+    </section>
+  );
+}

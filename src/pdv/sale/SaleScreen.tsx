@@ -31,9 +31,10 @@ type Key = keyof typeof labels;
 type Panel = 'Adicionais' | 'Quantidade' | 'Excluir item' | 'Nova venda' | 'Sair' | 'Cupom' | 'Peso';
 type Props = {
   design?: PdvDesignResolved;
-  ctx: DeviceContext;
-  session: CashSession;
-  operator: Operator;
+  preview?: { products: Product[]; grid: boolean; item: boolean };
+  ctx: Pick<DeviceContext, 'tenantId' | 'storeName' | 'deviceName' | 'logoUrl'>;
+  session: Pick<CashSession, 'register'>;
+  operator: Pick<Operator, 'name'>;
   online: boolean;
   covered?: boolean;
   delivery?: React.RefObject<Delivery | null>;
@@ -54,16 +55,16 @@ function Clock() {
   return <time>{now.toLocaleString('pt-BR')}</time>;
 }
 
-export function SaleScreen({ covered, delivery, onSaleEnded, design, ctx, session, operator, online, cart, setCart, onLogout }: Props) {
+export function SaleScreen({ preview, covered, delivery, onSaleEnded, design, ctx, session, operator, online, cart, setCart, onLogout }: Props) {
   const logo = (design?.colors.mode === 'DARK' && design.brand.logo_dark) || design?.brand.logo || ctx.logoUrl;
-  const [products, setProducts] = useState<Product[]>([]);
+  const [products, setProducts] = useState<Product[]>(preview?.products ?? []);
   const [reload, setReload] = useState(0);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!preview);
   const [failure, setFailure] = useState('');
   const [query, setQuery] = useState('');
   const [cursor, setCursor] = useState(-1);
   const [category, setCategory] = useState('');
-  const [grid, setGrid] = useState(false);
+  const [grid, setGrid] = useState(preview?.grid ?? (design?.layout.rest_panel === 'PRODUCTS'));
   const [panel, setPanel] = useState<Panel | null>(null);
   const [value, setValue] = useState('');
   const [choices, setChoices] = useState<SelectedProductOption[]>([]);
@@ -76,9 +77,10 @@ export function SaleScreen({ covered, delivery, onSaleEnded, design, ctx, sessio
   const index = useMemo(() => indexCatalog(products), [products]);
   const { term, prefix, matches, exact, ambiguous } = index(query, grid ? category : '');
   const results = grid ? matches : term ? matches.slice(0, 8) : [];
-  const coupon = useCoupon(ctx.tenantId, cart, online);
+  const coupon = useCoupon(ctx.tenantId, cart, online && !preview);
   const total = subtotal(cart) - coupon.discount;
   useEffect(() => {
+    if (preview) return;
     let live = true;
     setLoading(true);
     setFailure('');
@@ -103,12 +105,14 @@ export function SaleScreen({ covered, delivery, onSaleEnded, design, ctx, sessio
     };
   }, [ctx.tenantId, reload]);
   useEffect(() => {
+    if (preview) return;
     if (panel) {
       dialog.current?.showModal();
       dialog.current?.querySelector('input')?.select();
     } else if (online) input.current?.focus();
   }, [panel, online, loading]);
   useEffect(() => {
+    if (preview) return;
     document.querySelector('.sale-line[aria-pressed=true]')?.scrollIntoView?.({ block: 'nearest' });
   }, [cart.lines, cart.selected]);
   function search(text: string) {
@@ -216,7 +220,7 @@ export function SaleScreen({ covered, delivery, onSaleEnded, design, ctx, sessio
     }
   }
   useEffect(() => {
-    if (!online) return;
+    if (preview || !online) return;
     function keydown(e: KeyboardEvent) {
       if (e.altKey || e.ctrlKey || e.metaKey || e.isComposing) return;
       if (e.key === 'Escape') {
@@ -314,9 +318,9 @@ export function SaleScreen({ covered, delivery, onSaleEnded, design, ctx, sessio
       <aside className="sale-find">
         {!grid && !term && (
           <div className="sale-logo">
-            {logo ? <img src={logo} alt="" /> : <Store size={68} />}
+            {preview?.item && selected ? <><Package size={64} /><h1>{selected.product.name}</h1><small>{selected.product.sku} · {money(unitCents(selected))}</small></> : <>{logo ? <img src={logo} alt="" /> : <Store size={68} />}
             <h1>{design?.brand.name || ctx.storeName}</h1>
-            {design?.brand.tagline && <small>{design.brand.tagline}</small>}
+            {design?.brand.tagline && <small>{design.brand.tagline}</small>}</>}
           </div>
         )}
         <div className="flex gap-2">
