@@ -24,7 +24,7 @@ type Options = typeof choices;
 type Option<K extends keyof Options> = Options[K][number];
 type Section<T> = { [K in keyof T]: K extends keyof Options ? Option<K> : T[K] };
 
-export interface PdvDesignResolved {
+export type PdvDesignResolved = {
   layout: Section<typeof model.layout>;
   shape: Section<typeof model.shape>;
   type: Section<typeof model.type>;
@@ -41,7 +41,7 @@ export interface PdvDesignResolved {
     images: typeof model.screensaver.images;
     video: { slide_id: string | null };
   };
-}
+};
 type PartialTree<T> = { [K in keyof T]?: T[K] extends object ? PartialTree<T[K]> : T[K] };
 export type PdvDesignOverrides = PartialTree<PdvDesignResolved>;
 export interface PdvDesign {
