@@ -1,8 +1,10 @@
+import { SaleScreen } from '../sale/SaleScreen';
+import { emptyCart, type Cart } from '../sale/cart';
 import { fullscreen, keepAwake } from './screen';
 import { idleKey, pinMessage, readIdle, watchIdle } from './lock';
 import { applyIdentity } from './identity';
 import React, { useReducer, useCallback, useEffect, useRef, useState } from 'react';
-import { AlertTriangle, ArrowRight, CheckCircle2, KeyRound, Loader2, LogOut, Monitor, Store, Unplug, UserRound, Wallet } from 'lucide-react';
+import { AlertTriangle, ArrowRight, KeyRound, Loader2, LogOut, Monitor, Store, Unplug, UserRound, Wallet } from 'lucide-react';
 import { pdvDeviceApi as defaultApi, normalizePairingInput, type CashSession, type DeviceContext, type MySession, type Operator, type PairedDevice, type PdvDeviceApi } from '../device/pdvDeviceApi';
 import { formatBRL, parseBRL, toPdvError } from '../pdvErrors';
 
@@ -17,6 +19,14 @@ const link = 'inline-flex items-center gap-1.5 text-xs font-medium text-slate-40
 
 export function PdvShell({ api = defaultApi }: { api?: PdvDeviceApi }) {
   const [{ phase, online }, dispatch] = useReducer(reduce, { phase: { kind: 'loading' }, online: navigator.onLine !== false });
+  const [draft, setDraft] = useState<{ owner: string; cart: Cart } | null>(null);
+  const owner = phase.kind === 'ready'
+    ? JSON.stringify([phase.ctx.tenantId, phase.operator.userId, phase.session.id]) : '';
+  const ready = phase.kind === 'ready';
+  useEffect(() => {
+    if (phase.kind === 'login' || phase.kind === 'pair' || phase.kind === 'open' ||
+        phase.kind === 'revoked' || (owner && draft && owner !== draft.owner)) setDraft(null);
+  }, [phase.kind, owner, draft]);
   const setPhase = useCallback((phase: Phase) => dispatch({ type: 'resolved', phase }), []);
   useEffect(() => {
     const sync = () => dispatch({ type: 'network', online: navigator.onLine });
@@ -111,6 +121,8 @@ export function PdvShell({ api = defaultApi }: { api?: PdvDeviceApi }) {
   }, [active, api, failure, identity, lock, setPhase]);
 
   const logout = async () => {
+    if (!ready && draft?.cart.lines.length && !window.confirm('Descartar a venda e trocar de operador?')) return;
+    setDraft(null);
     ++generation.current;
     setPhase({ kind: 'loading' });
     try { await api.logout(); await resolve(); }
@@ -124,7 +136,7 @@ export function PdvShell({ api = defaultApi }: { api?: PdvDeviceApi }) {
   return (
     <main className={shell} data-testid="pdv-device">
       {!online && <div role="alert" className="sticky top-0 z-10 bg-red-700 p-3 text-center font-bold">Sem conexão — vendas pausadas</div>}
-      <div inert={!online ? true : undefined} className="mx-auto flex min-h-[100dvh] max-w-5xl flex-col px-5 py-6 sm:px-8">
+      <div inert={!online ? true : undefined} className={ready ? "sale-frame" : "mx-auto flex min-h-[100dvh] max-w-5xl flex-col px-5 py-6 sm:px-8"}>
         <header className="flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500 text-slate-950"><Monitor className="h-5 w-5" /></div>
@@ -150,7 +162,7 @@ export function PdvShell({ api = defaultApi }: { api?: PdvDeviceApi }) {
             <KeyRound size={18} /> Bloquear
           </button>
         </div>}
-        <div className="pdv-stage flex flex-1 items-center justify-center py-8">
+        <div className={ready ? "min-h-0 flex-1" : "pdv-stage flex flex-1 items-center justify-center py-8"}>
           {phase.kind === 'locked' && <Unlock api={api} ctx={phase.ctx} operator={phase.operator}
             onUnlock={resolve} logout={logout} />}
           {phase.kind === 'loading' && <Loader2 aria-label="Carregando" className="h-8 w-8 animate-spin text-emerald-400" />}
@@ -177,7 +189,8 @@ export function PdvShell({ api = defaultApi }: { api?: PdvDeviceApi }) {
           {phase.kind === 'open' && <OpenScreen failure={failure} api={api} token={paired.current!.token} ctx={phase.ctx} operator={phase.operator} info={phase.info}
             onOpened={session => dispatch({ type: 'opened', session })}
             onLogout={logout} />}
-          {phase.kind === 'ready' && <ReadyScreen session={phase.session} operator={phase.operator}
+          {phase.kind === 'ready' && <SaleScreen ctx={phase.ctx} session={phase.session} operator={phase.operator} online={online}
+            cart={draft?.owner === owner ? draft.cart : emptyCart} setCart={cart => setDraft({ owner, cart })}
             onLogout={logout} />}
           {phase.kind === 'display' && (
             <div className={`${panel} text-center`}>
@@ -359,30 +372,6 @@ function OpenScreen({ failure, api, token, ctx, operator, info, onOpened, onLogo
         {busy ? <Loader2 className="h-5 w-5 animate-spin" /> : <>Abrir caixa{value !== null && valid ? ` com ${formatBRL(value)}` : ''}</>}
       </button>
     </form>
-  );
-}
-
-function ReadyScreen({ session, operator, onLogout }: { session: CashSession; operator: Operator; onLogout: () => void }) {
-  const [confirm, setConfirm] = useState(false);
-  const opened = new Date(session.openedAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' });
-  return (
-    <div className={`${panel} text-center`} data-testid="pdv-ready">
-      <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-300 ring-8 ring-emerald-500/5"><CheckCircle2 className="h-9 w-9" /></div>
-      <h1 className="mt-5 text-2xl font-bold tracking-tight">Caixa {session.register.number} aberto</h1>
-      <p className="mt-1 text-sm text-slate-300">{session.register.name} · {operator.name}</p>
-      <dl className="mt-6 grid grid-cols-2 gap-2 text-left">
-        <div className="rounded-2xl bg-white/[0.05] px-4 py-3 ring-1 ring-inset ring-white/10"><dt className="text-[11px] uppercase tracking-wider text-slate-400">Aberto às</dt><dd className="mt-0.5 text-lg font-bold tabular-nums">{opened}</dd></div>
-        <div className="rounded-2xl bg-white/[0.05] px-4 py-3 ring-1 ring-inset ring-white/10"><dt className="text-[11px] uppercase tracking-wider text-slate-400">Fundo de troco</dt><dd className="mt-0.5 text-lg font-bold tabular-nums">{formatBRL(session.openingFloat)}</dd></div>
-      </dl>
-      <p className="mt-6 text-xs text-slate-400">Tela de venda chega na próxima etapa. O caixa continua aberto se você sair.</p>
-      {confirm ? <div className="mt-4 rounded-2xl bg-white/5 p-4">
-        <p className="text-sm">Deixar o caixa aberto e encerrar seu acesso?</p>
-        <button type="button" className={primary + ' mt-3'} onClick={onLogout}>Deixar aberto e sair</button>
-        <button type="button" className={link} onClick={() => setConfirm(false)}>Cancelar</button>
-      </div> : <button type="button" className={link + ' mt-5'} onClick={() => setConfirm(true)}>
-        <LogOut size={16} /> Sair (trocar operador)
-      </button>}
-    </div>
   );
 }
 

@@ -15,3 +15,9 @@ Código do PDV novo. Plano completo, decisões aprovadas e mockups: `docs/pdv/pl
 - Testes de banco: `supabase/tests/pdv_registers/run_e4_pglite.mjs` e `run_e5_pglite.mjs` (base fiel ao Auth: JWT + ordem do GoTrue).
 - Casca (E7) em `shell/`. A retomada exige PIN do mesmo operador ou senha. O bloqueio automático padrão é de 5 minutos.
   A troca exige novo login e mantém o caixa aberto. Consulte [fluxo, instalação e testes](../../docs/pdv/codex/E7_shell.md).
+
+### Venda base (E8)
+
+Na fase `ready`, use a referência ou F9 para adicionar produtos. Aceita `3*SKU` e `0,350*código`.
+O pedido fica em memória no `PdvShell` durante o bloqueio. F7 consulta o desconto sem consumir o cupom.
+F5 informa que o pagamento virá depois. Consulte [contratos, atalhos e testes da E8](../../docs/pdv/codex/E8_sale_screen.md).
