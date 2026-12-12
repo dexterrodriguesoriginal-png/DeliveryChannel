@@ -14,5 +14,8 @@ BEGIN
   END IF;
 END;
 $guard$;
-ALTER TABLE public.order_items ALTER COLUMN quantity TYPE integer USING quantity::integer;
+ALTER TABLE public.order_items
+  DROP CONSTRAINT order_items_quantity_check,
+  ALTER COLUMN quantity TYPE integer USING quantity::integer,
+  ADD CONSTRAINT order_items_quantity_check CHECK (quantity > 0);
 COMMIT;

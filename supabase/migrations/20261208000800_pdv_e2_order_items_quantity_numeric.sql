@@ -33,6 +33,10 @@ END;
 $guard$;
 
 -- Rewrites order_items and rebuilds its indexes under ACCESS EXCLUSIVE.
-ALTER TABLE public.order_items ALTER COLUMN quantity TYPE numeric(14,3)
-  USING quantity::numeric(14,3);
+-- Re-create the check from its source text so a rollback restores the exact original definition
+-- (ALTER TYPE alone would leave CHECK (((quantity)::numeric > (0)::numeric)) after a round trip).
+ALTER TABLE public.order_items
+  DROP CONSTRAINT order_items_quantity_check,
+  ALTER COLUMN quantity TYPE numeric(14,3) USING quantity::numeric(14,3),
+  ADD CONSTRAINT order_items_quantity_check CHECK (quantity > 0);
 COMMIT;
