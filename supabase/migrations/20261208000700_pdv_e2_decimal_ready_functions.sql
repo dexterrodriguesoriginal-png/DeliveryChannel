@@ -50,11 +50,13 @@ END;
 $body$;
 
 -- Accepted md5s: repository-built definition, plus live staging where the deployed text differs (read 2026-12-11).
+-- Fingerprints are taken after removing CR characters (production had CRLF in six functions).
 DO $patch$
 DECLARE
   f record;
   edit record;
   live text;
+  norm text;
   changed text;
 BEGIN
   FOR f IN
@@ -103,11 +105,14 @@ BEGIN
     ) v(signature, expected_md5, old_text, new_text, ordinal)
     GROUP BY signature, expected_md5
   LOOP
+    -- 'live' is kept byte-for-byte (including any CR from a Windows-edited deploy) for rollback;
+    -- 'norm' is the same text with CR removed and is what is fingerprinted and patched.
     live := pg_get_functiondef(to_regprocedure(f.signature));
-    IF live IS NULL OR (f.expected_md5 IS NOT NULL AND md5(regexp_replace(live, '[[:blank:]]+$', '', 'gn')) <> ALL (string_to_array(f.expected_md5, ','))) THEN
+    norm := replace(live, E'\r', '');
+    IF live IS NULL OR (f.expected_md5 IS NOT NULL AND md5(regexp_replace(norm, '[[:blank:]]+$', '', 'gn')) <> ALL (string_to_array(f.expected_md5, ','))) THEN
       RAISE EXCEPTION 'PRECONDITION_FAILED: definition of %', f.signature;
     END IF;
-    changed := live;
+    changed := norm;
     FOR edit IN SELECT f.edits[i][1] AS old_text, f.edits[i][2] AS new_text FROM generate_subscripts(f.edits, 1) i ORDER BY i
     LOOP
       IF strpos(changed, edit.old_text) = 0 OR replace(changed, edit.old_text, edit.new_text) = changed THEN

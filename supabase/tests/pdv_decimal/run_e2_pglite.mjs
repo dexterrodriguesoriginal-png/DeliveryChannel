@@ -398,6 +398,67 @@ for (const [signature, { fingerprint, fragment }] of guards) {
     await db.exec(definition);
   });
 }
+// Production had six functions whose bodies were deployed with Windows line endings (CRLF).
+// The guard fingerprints the text without CR, the patched text is clean LF, and rollback must
+// restore the exact CRLF bytes (in the function and in the antibot snapshot).
+await check('CRLF production definitions: 00700 -> 00800 -> 00900 -> rollback restores CRLF byte for byte', async () => {
+  const crlfSignatures = [
+    'private.antibot_validate_coupon(text, text, jsonb)',
+    'public._carousel_insert_base(uuid, uuid, jsonb, numeric, numeric, text)',
+    'public._carousel_restock_base(uuid, text)',
+    'public._checkout_order_summary(uuid, boolean)',
+    'public._resolve_promotional_terms(uuid, uuid, uuid, uuid, integer, boolean)',
+    'public.validate_coupon_pos(uuid, text, jsonb, uuid)',
+  ];
+  const marker = '$function$';
+  const toCrlf = text => {
+    const start = text.indexOf(marker) + marker.length, end = text.lastIndexOf(marker);
+    return text.slice(0, start) + text.slice(start, end).replace(/\n/g, '\r\n') + text.slice(end);
+  };
+  const originals = new Map();
+  for (const signature of crlfSignatures) {
+    const [{ definition }] = await rows('SELECT pg_get_functiondef($1::regprocedure) AS definition', [signature]);
+    assert.ok(!definition.includes('\r'));
+    originals.set(signature, definition);
+    await db.exec(toCrlf(definition));
+    if (signature.startsWith('private.antibot_')) {
+      const body = definition.slice(definition.indexOf(marker) + marker.length, definition.lastIndexOf(marker));
+      const updated = await rows(
+        "UPDATE private.antibot_originals SET definition = replace(definition, $1, $2) WHERE split_part(private_signature, '(', 1) = $3 AND strpos(definition, $1) > 0 RETURNING 1",
+        [body, body.replace(/\n/g, '\r\n'), signature.split('(')[0]]);
+      assert.equal(updated.length, 1);
+    }
+  }
+  const crlfDefs = await defs();
+  const crlfSnapshots = await rows('SELECT * FROM private.antibot_originals ORDER BY signature');
+  assert.ok(crlfDefs.some(row => row.pg_get_functiondef.includes('\r')));
+  assert.ok(crlfSnapshots.some(row => row.definition.includes('\r')));
+  await db.exec(up(0));
+  await db.exec(up(1));
+  await db.exec(up(2));
+  for (const signature of crlfSignatures) {
+    const [{ definition }] = await rows('SELECT pg_get_functiondef($1::regprocedure) AS definition', [signature]);
+    assert.ok(!definition.includes('\r'), signature + ' keeps CR after E2');
+  }
+  assert.ok(!(await rows('SELECT definition FROM private.antibot_originals')).some(row =>
+    row.definition.includes('E2 tamper')));
+  const stored = await rows('SELECT signature, definition FROM private.pdv_e2_step_7_restore WHERE signature = ANY($1)', [crlfSignatures]);
+  assert.equal(stored.length, crlfSignatures.length);
+  assert.ok(stored.every(row => row.definition.includes('\r')), 'rollback copy keeps the original CR');
+  await db.exec(down(2));
+  await db.exec(down(1));
+  await db.exec(down(0));
+  assert.deepEqual(await defs(), crlfDefs);
+  assert.deepEqual(await rows('SELECT * FROM private.antibot_originals ORDER BY signature'), crlfSnapshots);
+  for (const [signature, definition] of originals) await db.exec(definition);
+  await db.exec('TRUNCATE private.antibot_originals');
+  for (const row of initialSnapshots) {
+    await db.query('INSERT INTO private.antibot_originals(signature, definition, private_signature) VALUES ($1,$2,$3)',
+      [row.signature, row.definition, row.private_signature]);
+  }
+  assert.deepEqual(await defs(), initialDefs);
+  assert.deepEqual(await rows('SELECT * FROM private.antibot_originals ORDER BY signature'), initialSnapshots);
+});
 await check('stage 1 apply and rollback restores definitions, grants, snapshots and integer rows', async () => {
   await db.exec(up(0));
   assert.deepEqual(await data(), initialData);
