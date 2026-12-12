@@ -214,7 +214,7 @@ export function SaleScreen({ preview, covered, delivery, onSaleEnded, design, ct
       if (panel === 'Peso' && pending) return insert(pending, quantity(value, true));
       if (panel === 'Quantidade' && selected) setCart(edit(cart, selected.key, value));
       if (panel === 'Excluir item' && selected) {
-        if (cart.lines.length === 1) return reset();
+        if (cart.lines.length === 1) setGrid(undefined);
         setCart(remove(cart, selected.key));
       }
       close();
@@ -238,7 +238,7 @@ export function SaleScreen({ preview, covered, delivery, onSaleEnded, design, ct
       case 'F9':
         search('');
         setCategory('');
-        return setGrid(!grid);
+        return setGrid(grid && showItem ? undefined : !grid);
       case 'F11':
         return selected ? setPanel('Excluir item') : setNotice('Selecione um item do pedido.');
     }
@@ -250,7 +250,7 @@ export function SaleScreen({ preview, covered, delivery, onSaleEnded, design, ct
       if (e.key === 'Escape') {
         e.preventDefault();
         if (!panel) {
-          setGrid(false);
+          setGrid(showItem ? undefined : false);
           search('');
         }
         close();
