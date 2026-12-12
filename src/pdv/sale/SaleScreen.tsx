@@ -85,7 +85,7 @@ export function SaleScreen({ preview, covered, delivery, onSaleEnded, design, ct
   const { term, prefix, matches: allMatches, exact, ambiguous } = index(query);
   const showItem = preview ? preview.item : recent && !!selected;
   const grid = preview?.grid ?? manualGrid ?? (!showItem && design?.layout.rest_panel === 'PRODUCTS');
-  useEffect(() => {
+  React.useLayoutEffect(() => {
     if (preview) return;
     setRecent(!!selected);
     if (!selected) return;
