@@ -378,7 +378,7 @@ const golden = await Promise.all([...valid, ...invalid].map(capture));
 // Tamper with one required fragment per routine. Full fingerprints must also
 // reject body changes outside the edited fragments.
 const guards = new Map();
-for (const [, signature, fingerprint, fragment] of up(0).matchAll(/\(\$e2text\$([^$]+)\$e2text\$, (NULL|\$e2text\$[a-f0-9]+\$e2text\$), \$e2text\$([\s\S]*?)\$e2text\$/g)) {
+for (const [, signature, fingerprint, fragment] of up(0).matchAll(/\(\$e2text\$([^$]+)\$e2text\$, (NULL|\$e2text\$[a-f0-9,]+\$e2text\$), \$e2text\$([\s\S]*?)\$e2text\$/g)) {
   if (!guards.has(signature)) guards.set(signature, { fingerprint, fragment });
 }
 assert.equal(guards.size, 22);

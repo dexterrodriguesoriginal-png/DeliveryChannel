@@ -49,6 +49,7 @@ BEGIN
 END;
 $body$;
 
+-- Accepted md5s: repository-built definition, plus live staging where the deployed text differs (read 2026-12-11).
 DO $patch$
 DECLARE
   f record;
@@ -88,13 +89,13 @@ BEGIN
     ($e2text$public._carousel_restock_base(uuid, text)$e2text$, $e2text$7b7e70d22c38950730caa15da1a9e67e$e2text$, $e2text$sum(oi.quantity)::int AS qty$e2text$, $e2text$sum(oi.quantity) AS qty$e2text$, 23),
     ($e2text$private.antibot_process_promotional_checkout_atomic(text, uuid, uuid, uuid, integer, text, text, text, jsonb, text, text, text, text, uuid, boolean)$e2text$, $e2text$906fb87b44fce154222663933b5fbc49$e2text$, $e2text$v_terms.r_name, v_terms.r_stock, p_quantity$e2text$, $e2text$v_terms.r_name, trim_scale(v_terms.r_stock), p_quantity$e2text$, 24),
     ($e2text$public._checkout_order_summary(uuid, boolean)$e2text$, $e2text$48ac1c8329865a8cadc8ecfbd2111e17$e2text$, $e2text$'quantity', oi.quantity$e2text$, $e2text$'quantity', trim_scale(oi.quantity)$e2text$, 25),
-    ($e2text$public.get_my_tab(uuid)$e2text$, $e2text$9819f8f621390e1cba5dc46f887997b2$e2text$, $e2text$'quantity', oi.quantity$e2text$, $e2text$'quantity', trim_scale(oi.quantity)$e2text$, 26),
+    ($e2text$public.get_my_tab(uuid)$e2text$, $e2text$9819f8f621390e1cba5dc46f887997b2,3d93f9d51f68bc17c0f3b5620cfa9c0d$e2text$, $e2text$'quantity', oi.quantity$e2text$, $e2text$'quantity', trim_scale(oi.quantity)$e2text$, 26),
     ($e2text$public.kitchen_list_orders(uuid)$e2text$, $e2text$65e42cb1f2544c257703a4bfab840be5$e2text$, $e2text$'quantity', i.quantity$e2text$, $e2text$'quantity', trim_scale(i.quantity)$e2text$, 27),
-    ($e2text$public.reserve_tab_receipt(uuid, uuid, text)$e2text$, $e2text$92776c62232f555e65061877a58468f7$e2text$, $e2text$'quantity',i.quantity$e2text$, $e2text$'quantity',trim_scale(i.quantity)$e2text$, 28),
-    ($e2text$public.get_promo_offer_performance(uuid, timestamp with time zone, timestamp with time zone)$e2text$, $e2text$642340d8aec0adb16edf7c35ead18cd1$e2text$, $e2text$'redeemed_units', COALESCE(a.redeemed_units, 0)$e2text$, $e2text$'redeemed_units', trim_scale(COALESCE(a.redeemed_units, 0))$e2text$, 29),
-    ($e2text$public.get_tenant_reports_summary(uuid, timestamp with time zone, timestamp with time zone)$e2text$, $e2text$ba80bccfe8f147f54aafbbd4160f42cb$e2text$, $e2text$'quantitySold', qty_sum$e2text$, $e2text$'quantitySold', trim_scale(qty_sum)$e2text$, 30),
-    ($e2text$public.get_upsell_stats(uuid)$e2text$, $e2text$2eafb822faaec6b66391787bbe01870c$e2text$, $e2text$'itemsSold',coalesce((SELECT sum(quantity) FROM sales),0)$e2text$, $e2text$'itemsSold',trim_scale(coalesce((SELECT sum(quantity) FROM sales),0))$e2text$, 31),
-    ($e2text$public.get_upsell_stats(uuid)$e2text$, $e2text$2eafb822faaec6b66391787bbe01870c$e2text$, $e2text$'itemsSold',quantity$e2text$, $e2text$'itemsSold',trim_scale(quantity)$e2text$, 32),
+    ($e2text$public.reserve_tab_receipt(uuid, uuid, text)$e2text$, $e2text$92776c62232f555e65061877a58468f7,79e5e3c1ef502cefdaa0130bb5c37284$e2text$, $e2text$'quantity',i.quantity$e2text$, $e2text$'quantity',trim_scale(i.quantity)$e2text$, 28),
+    ($e2text$public.get_promo_offer_performance(uuid, timestamp with time zone, timestamp with time zone)$e2text$, $e2text$642340d8aec0adb16edf7c35ead18cd1,535794054ab2f033def1d5742169a0b8$e2text$, $e2text$'redeemed_units', COALESCE(a.redeemed_units, 0)$e2text$, $e2text$'redeemed_units', trim_scale(COALESCE(a.redeemed_units, 0))$e2text$, 29),
+    ($e2text$public.get_tenant_reports_summary(uuid, timestamp with time zone, timestamp with time zone)$e2text$, $e2text$ba80bccfe8f147f54aafbbd4160f42cb,50f4188dd3c8f088c0598f1ac64eb640$e2text$, $e2text$'quantitySold', qty_sum$e2text$, $e2text$'quantitySold', trim_scale(qty_sum)$e2text$, 30),
+    ($e2text$public.get_upsell_stats(uuid)$e2text$, $e2text$2eafb822faaec6b66391787bbe01870c,7fab89675d32ba0a4bb19e18d2a66b9e$e2text$, $e2text$'itemsSold',coalesce((SELECT sum(quantity) FROM sales),0)$e2text$, $e2text$'itemsSold',trim_scale(coalesce((SELECT sum(quantity) FROM sales),0))$e2text$, 31),
+    ($e2text$public.get_upsell_stats(uuid)$e2text$, $e2text$2eafb822faaec6b66391787bbe01870c,7fab89675d32ba0a4bb19e18d2a66b9e$e2text$, $e2text$'itemsSold',quantity$e2text$, $e2text$'itemsSold',trim_scale(quantity)$e2text$, 32),
     ($e2text$public.get_customer_order_by_id(uuid)$e2text$, NULL, $e2text$'quantity', oi.quantity$e2text$, $e2text$'quantity', trim_scale(oi.quantity)$e2text$, 33),
     ($e2text$public.export_my_customer_data()$e2text$, NULL, $e2text$'quantity',i.quantity$e2text$, $e2text$'quantity',trim_scale(i.quantity)$e2text$, 34),
     ($e2text$public.get_session_reorder_items(uuid)$e2text$, NULL, $e2text$'quantity',i.quantity$e2text$, $e2text$'quantity',trim_scale(i.quantity)$e2text$, 35),
@@ -103,7 +104,7 @@ BEGIN
     GROUP BY signature, expected_md5
   LOOP
     live := pg_get_functiondef(to_regprocedure(f.signature));
-    IF live IS NULL OR (f.expected_md5 IS NOT NULL AND md5(regexp_replace(live, '[[:blank:]]+$', '', 'gn')) <> f.expected_md5) THEN
+    IF live IS NULL OR (f.expected_md5 IS NOT NULL AND md5(regexp_replace(live, '[[:blank:]]+$', '', 'gn')) <> ALL (string_to_array(f.expected_md5, ','))) THEN
       RAISE EXCEPTION 'PRECONDITION_FAILED: definition of %', f.signature;
     END IF;
     changed := live;
