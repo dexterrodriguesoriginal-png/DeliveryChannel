@@ -46,7 +46,7 @@ async function start() {
   const pwa = createPwaRouter({ resolveStore: resolver, publicDir: isProd ? distDir : path.resolve(process.cwd(), 'public'), splashTestSlugs: resolveSplashTestSlugs(process.env), identityTestSlugs: resolveIdentityTestSlugs(process.env) });
   app.use(pwa);
   app.use((req, res, next) => {
-    if (req.path === '/sw.js') {
+    if (req.path === '/sw.js' || req.path === '/pdv-sw.js') {
       res.setHeader('Cache-Control', 'no-cache');
       res.setHeader('Service-Worker-Allowed', '/');
     } else if (req.path === '/manifest.json' || req.path.endsWith('.webmanifest')) {

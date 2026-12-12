@@ -69,7 +69,8 @@ export function staticAssetCacheControl(filePath: string): string | null {
     base.endsWith('.html') ||
     base === 'manifest.json' ||
     base.endsWith('.webmanifest') ||
-    base === 'sw.js'
+    base === 'sw.js' ||
+    base === 'pdv-sw.js'
   ) {
     return 'no-cache';
   }
