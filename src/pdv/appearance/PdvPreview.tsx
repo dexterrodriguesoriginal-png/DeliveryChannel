@@ -1,3 +1,5 @@
+import { useEffect } from 'react';
+import { SaverView, type Display } from './Saver';
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Monitor, Tablet, Smartphone } from 'lucide-react';
@@ -82,9 +84,16 @@ function Frame({ width, height, children }: { width: number; height: number; chi
     </div>
   );
 }
-export function PdvPreview({ tenant, d }: Pick<Fields, 'tenant' | 'd'>) {
+export function PdvPreview({ tenant, d, items, idle }: Display & { idle: boolean }) {
   const [device, pick] = useState(0);
   const [mode, simulate] = useState(0);
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    setVisible(false);
+    if (!idle || mode !== 0 || d.screensaver.content === 'OFF' || !d.screensaver.timeout_seconds) return;
+    const timer = setTimeout(() => setVisible(true), 3000);
+    return () => clearTimeout(timer);
+  }, [idle, mode, d.screensaver.content, d.screensaver.timeout_seconds]);
   const [, width, height] = sizes[device];
   const { style, attributes } = designToCssVars(d);
   const grid = mode === 3 || (mode === 0 && d.layout.rest_panel === 'PRODUCTS');
@@ -112,27 +121,36 @@ export function PdvPreview({ tenant, d }: Pick<Fields, 'tenant' | 'd'>) {
       />
       <Frame width={width} height={height}>
         <main data-testid="pdv-device" className="sale-frame" inert style={style} {...attributes}>
-          <SaleScreen
-            key={mode + String(grid)}
-            design={d}
-            preview={{ products, grid, item: mode === 2 }}
-            ctx={{
-              tenantId: tenant.id,
-              storeName: tenant.name,
-              deviceName: 'Balcão',
-              logoUrl: tenant.theme.logoUrl ?? null,
-            }}
-            session={{ register: { number: 1, id: '1', name: 'Balcão' } }}
-            operator={{ name: 'Marina' }}
-            online
-            cart={mode === 0 ? { lines: [] } : { lines, selected: mode === 2 ? '2' : '0' }}
-            setCart={() => {}}
-            onLogout={() => {}}
-          />
+          {visible ? (
+            <SaverView tenant={tenant} d={d} items={items} />
+          ) : (
+            <SaleScreen
+              key={mode + String(grid)}
+              design={d}
+              preview={{ products, grid, item: mode === 2 }}
+              ctx={{
+                tenantId: tenant.id,
+                storeName: tenant.name,
+                deviceName: 'Balcão',
+                logoUrl: tenant.theme.logoUrl ?? null,
+              }}
+              session={{ register: { number: 1, id: '1', name: 'Balcão' } }}
+              operator={{ name: 'Marina' }}
+              online
+              cart={mode === 0 ? { lines: [] } : { lines, selected: mode === 2 ? '2' : '0' }}
+              setCart={() => {}}
+              onLogout={() => {}}
+            />
+          )}
         </main>
       </Frame>
       <small>
         {width} × {height} px · Dados de exemplo
+        {idle &&
+          mode === 0 &&
+          d.screensaver.content !== 'OFF' &&
+          !!d.screensaver.timeout_seconds &&
+          ' · Prévia acelerada em 3 s'}
       </small>
     </section>
   );
