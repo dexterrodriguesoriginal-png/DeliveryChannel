@@ -1,3 +1,4 @@
+import { applyIdentity } from './identity';
 import React, { useReducer, useCallback, useEffect, useRef, useState } from 'react';
 import { AlertTriangle, ArrowRight, CheckCircle2, KeyRound, Loader2, LogOut, Monitor, Store, Unplug, UserRound, Wallet } from 'lucide-react';
 import { pdvDeviceApi as defaultApi, normalizePairingInput, type CashSession, type DeviceContext, type MySession, type Operator, type PairedDevice, type PdvDeviceApi } from '../device/pdvDeviceApi';
@@ -26,32 +27,55 @@ export function PdvShell({ api = defaultApi }: { api?: PdvDeviceApi }) {
   }, []);
   const paired = useRef<PairedDevice | null>(null);
 
-  const resolve = useCallback(async (notice?: string) => {
+  const identity = 'ctx' in phase ? phase.ctx : undefined;
+  useEffect(() => applyIdentity(identity), [identity]);
+  const generation = useRef(0);
+  const failure = useCallback((e: unknown) => {
+    const err = toPdvError(e);
+    switch (err.code) {
+      case 'DEVICE_NOT_PAIRED':
+        api.forget();
+        setPhase({ kind: 'revoked', notice: 'Este aparelho foi desconectado pela loja. Peça um código novo ao gerente.' });
+        break;
+      case 'PDV_V2_DISABLED': setPhase({ kind: 'disabled' }); break;
+      case 'FORBIDDEN': setPhase({ kind: 'denied' }); break;
+      default: return false;
+    }
+    return true;
+  }, [api, setPhase]);
+
+  const resolve = useCallback(async (authenticated?: Operator) => {
+    const request = ++generation.current;
+    const commit = (next: Phase) => { if (request === generation.current) setPhase(next); };
     const p = api.loadPaired();
     paired.current = p;
-    if (!p) { setPhase({ kind: 'pair', notice }); return; }
+    if (!p) return commit({ kind: 'pair' });
+    commit({ kind: 'loading' });
     try {
       const ctx = await api.context(p.token);
-      if (ctx.kind === 'CUSTOMER_DISPLAY') { setPhase({ kind: 'display', ctx }); return; }
+      if (ctx.kind === 'CUSTOMER_DISPLAY') return commit({ kind: 'display', ctx });
       const operator = await api.currentOperator();
-      if (!operator) { setPhase({ kind: 'login', ctx }); return; }
-      let info: MySession;
-      try { info = await api.mySession(p.token); }
-      catch (e) {
-        const err = toPdvError(e);
-        if (err.code === 'FORBIDDEN' || err.code === 'UNAUTHENTICATED' || err.code === 'ERROR') { await api.logout(); setPhase({ kind: 'login', ctx }); return; }
-        throw err;
-      }
-      if (info.session) setPhase({ kind: 'ready', ctx, operator, session: info.session });
-      else setPhase({ kind: 'open', ctx, operator, info });
+      if (!operator || (authenticated && operator.userId !== authenticated.userId)) return commit({ kind: 'login', ctx });
+      if (!await api.canSell(ctx.tenantId)) return commit({ kind: 'denied' });
+      const info = await api.mySession(p.token);
+      if (info.session) commit({ kind: 'ready', ctx, operator, session: info.session });
+      else commit({ kind: 'open', ctx, operator, info });
     } catch (e) {
-      const err = toPdvError(e);
-      if (err.code === 'DEVICE_NOT_PAIRED') { api.forget(); setPhase({ kind: 'revoked', notice: 'Este aparelho foi desconectado pela loja. Peça um código novo ao gerente.' }); return; }
-      setPhase({ kind: 'error', message: err.message });
+      if (request !== generation.current || failure(e)) return;
+      commit({ kind: 'error', message: toPdvError(e).message });
     }
-  }, [api]);
+  }, [api, failure, setPhase]);
 
-  useEffect(() => { void resolve(); }, [resolve]);
+  const logout = async () => {
+    ++generation.current;
+    setPhase({ kind: 'loading' });
+    try { await api.logout(); await resolve(); }
+    catch { setPhase({ kind: 'error', message: 'Não foi possível sair. Verifique a conexão.' }); }
+  };
+  useEffect(() => {
+    void resolve();
+    return () => { ++generation.current; };
+  }, [resolve]);
 
   return (
     <main className={shell} data-testid="pdv-device">
@@ -69,6 +93,15 @@ export function PdvShell({ api = defaultApi }: { api?: PdvDeviceApi }) {
         </header>
         <div className="pdv-stage flex flex-1 items-center justify-center py-8">
           {phase.kind === 'loading' && <Loader2 aria-label="Carregando" className="h-8 w-8 animate-spin text-emerald-400" />}
+          {(phase.kind === 'disabled' || phase.kind === 'denied') && (
+            <section className={panel} role="alert">
+              <AlertTriangle className="mb-4 text-amber-300" />
+              <h1 className="text-2xl font-bold">{phase.kind === 'disabled' ? 'PDV desativado nesta loja' : 'Sem permissão para vender'}</h1>
+              <p className="my-4 text-slate-300">Peça ao gerente para verificar o acesso.</p>
+              <button className={primary} onClick={() => void resolve()}>Tentar de novo</button>
+              {phase.kind === 'denied' && <button className={link} onClick={logout}>Trocar operador</button>}
+            </section>
+          )}
           {phase.kind === 'error' && (
             <div className={panel} role="alert">
               <AlertTriangle className="h-8 w-8 text-amber-400" />
@@ -78,13 +111,13 @@ export function PdvShell({ api = defaultApi }: { api?: PdvDeviceApi }) {
             </div>
           )}
           {(phase.kind === 'pair' || phase.kind === 'revoked') && <PairScreen api={api} notice={phase.notice} onPaired={() => void resolve()} />}
-          {phase.kind === 'login' && <LoginScreen api={api} ctx={phase.ctx} onLogged={() => void resolve()}
+          {phase.kind === 'login' && <LoginScreen api={api} ctx={phase.ctx} onLogged={resolve}
             onForget={() => { api.forget(); void resolve(); }} />}
-          {phase.kind === 'open' && <OpenScreen api={api} token={paired.current!.token} ctx={phase.ctx} operator={phase.operator} info={phase.info}
+          {phase.kind === 'open' && <OpenScreen failure={failure} api={api} token={paired.current!.token} ctx={phase.ctx} operator={phase.operator} info={phase.info}
             onOpened={session => dispatch({ type: 'opened', session })}
-            onLogout={async () => { await api.logout(); void resolve(); }} />}
+            onLogout={logout} />}
           {phase.kind === 'ready' && <ReadyScreen session={phase.session} operator={phase.operator}
-            onLogout={async () => { await api.logout(); void resolve(); }} />}
+            onLogout={logout} />}
           {phase.kind === 'display' && (
             <div className={`${panel} text-center`}>
               <p className="text-lg font-semibold">Tela do cliente conectada</p>
@@ -142,7 +175,7 @@ function PairScreen({ api, notice, onPaired }: { api: PdvDeviceApi; notice?: str
   );
 }
 
-function LoginScreen({ api, ctx, onLogged, onForget }: { api: PdvDeviceApi; ctx: DeviceContext; onLogged: () => void; onForget: () => void }) {
+function LoginScreen({ api, ctx, onLogged, onForget }: { api: PdvDeviceApi; ctx: DeviceContext; onLogged: (operator: Operator) => void; onForget: () => void }) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
@@ -151,7 +184,7 @@ function LoginScreen({ api, ctx, onLogged, onForget }: { api: PdvDeviceApi; ctx:
   const submit = async (e: React.FormEvent) => {
     e.preventDefault(); if (busy || !username.trim() || !password) return;
     setBusy(true); setErr(null);
-    try { await api.login(ctx.slug, username.trim().toLowerCase(), password); setPassword(''); onLogged(); }
+    try { const operator = await api.login(ctx.slug, username.trim().toLowerCase(), password); setPassword(''); onLogged(operator); }
     catch (x) { setErr(toPdvError(x).message); setBusy(false); }
   };
   return (
@@ -181,8 +214,8 @@ function LoginScreen({ api, ctx, onLogged, onForget }: { api: PdvDeviceApi; ctx:
 
 const QUICK = [0, 50, 100, 200];
 
-function OpenScreen({ api, token, ctx, operator, info, onOpened, onLogout }: {
-  api: PdvDeviceApi; token: string; ctx: DeviceContext; operator: Operator; info: MySession; onOpened: (s: CashSession) => void; onLogout: () => void;
+function OpenScreen({ failure, api, token, ctx, operator, info, onOpened, onLogout }: {
+  failure: (error: unknown) => boolean; api: PdvDeviceApi; token: string; ctx: DeviceContext; operator: Operator; info: MySession; onOpened: (s: CashSession) => void; onLogout: () => void;
 }) {
   const [amount, setAmount] = useState('');
   const [registerId, setRegisterId] = useState<string | null>(ctx.register?.id ?? info.registers?.find(r => !r.busy)?.id ?? null);
@@ -195,7 +228,7 @@ function OpenScreen({ api, token, ctx, operator, info, onOpened, onLogout }: {
     e.preventDefault(); if (!valid || busy) return;
     setBusy(true); setErr(null);
     try { onOpened(await api.openSession(token, value!, ctx.register ? null : registerId)); }
-    catch (x) { setErr(toPdvError(x).message); setBusy(false); }
+    catch (x) { if (failure(x)) return; setErr(toPdvError(x).message); setBusy(false); }
   };
   const first = operator.name.split(' ')[0];
   return (

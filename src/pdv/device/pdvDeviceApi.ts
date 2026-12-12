@@ -29,6 +29,7 @@ export interface PdvDeviceApi {
   forget(): void;
   redeem(code: string, deviceName?: string): Promise<PairedDevice>;
   context(token: string): Promise<DeviceContext>;
+  canSell(tenant: string): Promise<boolean>;
   currentOperator(): Promise<Operator | null>;
   login(slug: string, username: string, password: string): Promise<Operator>;
   logout(): Promise<void>;
@@ -86,6 +87,7 @@ export const pdvDeviceApi: PdvDeviceApi = {
     return paired;
   },
   async context(token) { return mapContext(await rpc('pdv_device_context', { p_token: token })); },
+  canSell: tenant => rpc<boolean>('has_store_permission', { p_tenant: tenant, p_perm: 'pdv_sell' }),
   async currentOperator() {
     const { data } = await pdvClient().auth.getSession();
     const u = data.session?.user;

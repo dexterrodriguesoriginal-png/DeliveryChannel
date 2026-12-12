@@ -15,6 +15,7 @@ beforeEach(() => {
   api = {
     loadPaired: vi.fn().mockReturnValue({ token: TOKEN, deviceId: 'd1', tenantId: 't1', slug: 'adegaze', storeName: 'Adega do Zé', kind: 'POS' }),
     forget: vi.fn(), redeem: vi.fn(), context: vi.fn().mockResolvedValue(ctx),
+    canSell: vi.fn().mockResolvedValue(true),
     currentOperator: vi.fn().mockResolvedValue({ userId: 'u1', name: 'Bia Souza' }),
     login: vi.fn().mockResolvedValue({ userId: 'u1', name: 'Bia Souza' }), logout: vi.fn().mockResolvedValue(undefined),
     mySession: vi.fn().mockResolvedValue({ session: null, canOpen: true, registerBusyBy: null, registers: null }),
