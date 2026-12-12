@@ -38,3 +38,9 @@ Consulte [teclas, som, cache e RPCs da E10](../../docs/pdv/codex/E10_screensaver
 ## E11 · Aparência do PDV
 
 Em **Ferramentas → PDV / Caixa → Aparência do PDV**, o dono ou gerente com `pdv_manage_design` e `pdv_v2` ativo pode simular o Clássico e testar o protetor. Publicar aplica o rascunho. A lista de mídia tem gravação própria e imediata. Consulte o [guia do editor](../../docs/pdv/codex/E11_appearance_editor.md).
+
+## E12 · Ver produtos
+
+F9 abre a grade em **Todos**. As abas acompanham o catálogo automaticamente.
+A busca consulta todas as categorias e recupera a aba anterior ao limpar o campo.
+Veja [fotos, navegação e limites da grade](../../docs/pdv/codex/E12_product_grid.md).

@@ -18,6 +18,10 @@ const bread: Product = {
   priceCents: 1000,
   sku: 'P1',
   codes: ['789'],
+  categoryId: '1',
+  categoryOrder: 0,
+  categoryImage: null,
+  categoryColor: null,
   photo: null,
   soldByWeight: true,
   groups: [],
@@ -28,6 +32,9 @@ const milk = {
   id: 'm',
   sku: 'L1',
   name: 'Leite',
+  category: 'Bebidas',
+  categoryId: '2',
+  categoryOrder: 1,
   codes: ['123456'],
   soldByWeight: false,
   unit: 'un',
@@ -183,4 +190,86 @@ it('navega nas sugestões e exige a opção obrigatória antes de inserir', asyn
   click('Confirmar');
   expect(screen.getByText(/1 × Cacau/)).toBeTruthy();
   expect(document.querySelector('.sale-total')?.textContent).toContain('11,00');
+});
+
+const selectedTab = () => screen.getByRole('tab', { selected: true });
+
+it('navega pelas categorias e recupera a aba depois de buscar em todas', async () => {
+  await mount();
+  key('F9');
+  expect(selectedTab().textContent).toContain('Todos');
+  key('End', selectedTab());
+  expect(selectedTab().textContent).toContain('Bebidas');
+  expect(document.activeElement).toBe(selectedTab());
+  key('ArrowLeft', selectedTab());
+  expect(screen.queryByText('Leite')).toBeNull();
+  key('Home', selectedTab());
+  key('ArrowRight', selectedTab());
+  expect(selectedTab().textContent).toContain('Padaria');
+  input().focus();
+  type(input(), 'lei');
+  expect(screen.getByText('Buscando em todas as categorias')).toBeTruthy();
+  expect(screen.getByText('Leite')).toBeTruthy();
+  type(input(), '');
+  expect(selectedTab().textContent).toContain('Padaria');
+  expect(screen.queryByText('Leite')).toBeNull();
+  scan('123456');
+  expect(screen.getByText(/1 un ×/)).toBeTruthy();
+  key('F9');
+  expect(screen.queryByRole('tablist')).toBeNull();
+});
+
+it('preserva a aba ao atualizar e volta a Todos se ela sumir', async () => {
+  await mount();
+  click('Ver produtos');
+  click('Padaria');
+  expect(document.activeElement).toBe(input());
+  fireEvent.click(screen.getByLabelText('Atualizar catálogo'));
+  await screen.findByText('Padaria');
+  expect(selectedTab().textContent).toContain('Padaria');
+  vi.mocked(loadCatalog).mockResolvedValueOnce([milk]);
+  fireEvent.click(screen.getByLabelText('Atualizar catálogo'));
+  await screen.findByText('Leite');
+  expect(selectedTab().textContent).toContain('Todos');
+});
+
+it('substitui fotos com erro e adiciona apenas uma unidade por toque', async () => {
+  vi.mocked(loadCatalog).mockResolvedValueOnce([bread, {
+    ...milk, photo: 'https://example.org/leite', categoryImage: 'https://example.org/bebidas',
+  }]);
+  await mount();
+  key('F9');
+  const photo = () => document.querySelector<HTMLImageElement>('.sale-photo img')!;
+  expect(screen.getByText('Pão').closest('button')?.querySelector('.sale-photo svg')).toBeTruthy();
+  expect(photo().src).toBe('https://example.org/leite');
+  fireEvent.error(photo());
+  expect(photo().src).toBe('https://example.org/bebidas');
+  fireEvent.error(photo());
+  expect(photo()).toBeNull();
+  expect(screen.getByText('B')).toBeTruthy();
+  click('Leite');
+  expect(screen.getByText(/1 un ×/)).toBeTruthy();
+});
+
+it('orienta a busca sem resultado e o cadastro no catálogo vazio', async () => {
+  await mount();
+  key('F9');
+  type(input(), 'uva');
+  expect(screen.getByText('Nenhum produto encontrado para “uva”')).toBeTruthy();
+  vi.mocked(loadCatalog).mockResolvedValueOnce([]);
+  fireEvent.click(screen.getByLabelText('Atualizar catálogo'));
+  await screen.findByText('Nenhum produto cadastrado.');
+  expect(screen.getByText('Cadastre produtos no painel da loja.')).toBeTruthy();
+});
+
+it('abre os adicionais pelo cartão antes de inserir', async () => {
+  vi.mocked(loadCatalog).mockResolvedValueOnce([{ ...milk, groups: [{
+    id: 'g', active: true, name: 'Sabor', minSelect: 1, maxSelect: 1,
+    options: [{ id: 'a', active: true, name: 'Cacau', extraPriceCents: 100 }],
+  } as Product['groups'][number]] }]);
+  await mount();
+  key('F9');
+  click('Leite');
+  expect(screen.getByRole('dialog', { name: 'Adicionais' })).toBeTruthy();
+  expect(screen.getByText('Pedido vazio')).toBeTruthy();
 });

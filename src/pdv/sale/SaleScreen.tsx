@@ -5,7 +5,7 @@ import { ProductOptionsSelector } from '../../components/client/customer/Product
 import { validateOptionSelection } from '../../lib/addons';
 import { useCoupon } from './useCoupon';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ScanBarcode, ShoppingBasket, RefreshCw, Store, Package, ReceiptText } from 'lucide-react';
+import { SearchX, ScanBarcode, ShoppingBasket, RefreshCw, Store, Package, ReceiptText } from 'lucide-react';
 import type { CashSession, Operator, DeviceContext } from '../device/pdvDeviceApi';
 import { formatBRL } from '../pdvErrors';
 import { loadCatalog, type Product } from './pdvCatalogApi';
@@ -13,6 +13,9 @@ import { add, edit, remove, subtotal, lineCents, unitCents, emptyCart, type Cart
 import { newSaleKey } from './saleInput';
 import { quantity, displayQty } from './quantity';
 import { indexCatalog } from './search';
+import { buildTabs, filterByTab } from './categories';
+import { CategoryTabs } from './CategoryTabs';
+import { ProductGrid } from './ProductGrid';
 import './sale.css';
 
 const labels = {
@@ -75,7 +78,9 @@ export function SaleScreen({ preview, covered, delivery, onSaleEnded, design, ct
   const dialog = useRef<HTMLDialogElement>(null);
   const selected = cart.lines.find((l) => l.key === cart.selected);
   const index = useMemo(() => indexCatalog(products), [products]);
-  const { term, prefix, matches, exact, ambiguous } = index(query, grid ? category : '');
+  const tabs = useMemo(() => buildTabs(products), [products]);
+  const { term, prefix, matches: allMatches, exact, ambiguous } = index(query);
+  const matches = grid && !term ? filterByTab(allMatches, category) : allMatches;
   const results = grid ? matches : term ? matches.slice(0, 8) : [];
   const coupon = useCoupon(ctx.tenantId, cart, online && !preview);
   const total = subtotal(cart) - coupon.discount;
@@ -87,7 +92,9 @@ export function SaleScreen({ preview, covered, delivery, onSaleEnded, design, ct
     setProducts([]);
     loadCatalog(ctx.tenantId)
       .then((data) => {
-        if (live) setProducts(data);
+        if (!live) return;
+        setProducts(data);
+        setCategory(key => filterByTab(data, key).length ? key : '');
       })
       .catch((e) => {
         if (live)
@@ -314,7 +321,7 @@ export function SaleScreen({ preview, covered, delivery, onSaleEnded, design, ct
     );
   }
   return (
-    <section className="sale" data-testid="pdv-ready">
+    <section className="sale" data-motion={design?.motion} data-testid="pdv-ready">
       <aside className="sale-find">
         {!grid && !term && (
           <div className="sale-logo">
@@ -351,7 +358,6 @@ export function SaleScreen({ preview, covered, delivery, onSaleEnded, design, ct
             disabled={loading}
             onClick={() => {
               setReload(reload + 1);
-              setCategory('');
               search('');
             }}
           >
@@ -378,26 +384,35 @@ export function SaleScreen({ preview, covered, delivery, onSaleEnded, design, ct
           </div>
         ) : (
           <>
-            {grid && (
-              <div className="sale-tabs">
-                {['', ...new Set(products.map((p) => p.category))].map((c) => (
-                  <button
-                    className="tile"
-                    key={c}
-                    aria-pressed={category === c}
-                    onClick={() => {
-                      setCategory(c);
-                      search('');
-                      input.current?.focus();
-                    }}
-                  >
-                    {c || 'Todos'}
-                  </button>
-                ))}
-              </div>
+            {term && products.length > 0 && (
+              <small aria-live="polite">Buscando em todas as categorias</small>
             )}
-            {(term || grid) && (
-              <div className={grid ? 'sale-grid' : 'sale-list'}>
+            {grid && products.length > 0 && (
+              <CategoryTabs tabs={tabs} active={term ? '' : category} onSelect={key => {
+                setCategory(key);
+                search('');
+              }} />
+            )}
+            {(grid || term) && !results.length ? (
+              <div className="sale-empty sale-no-results" id="sale-products" aria-live="polite">
+                {!products.length ? (
+                  <>
+                    <Package size={40} />
+                    <b>Nenhum produto cadastrado.</b>
+                    <span>Cadastre produtos no painel da loja.</span>
+                  </>
+                ) : (
+                  <>
+                    <SearchX size={40} />
+                    <b>Nenhum produto encontrado para “{query.trim()}”</b>
+                    <span>Confira o código ou tente parte do nome.</span>
+                  </>
+                )}
+              </div>
+            ) : grid ? (
+              <ProductGrid key={term || category} products={results} cursor={cursor} choose={choose} money={money} />
+            ) : term && (
+              <div className="sale-list">
                 {results.map((p, i) => (
                   <button
                     id={'suggestion-' + i}
@@ -406,7 +421,6 @@ export function SaleScreen({ preview, covered, delivery, onSaleEnded, design, ct
                     aria-pressed={cursor === i}
                     onClick={() => choose(p)}
                   >
-                    {grid && (p.photo ? <img loading="lazy" src={p.photo} alt="" /> : <Package size={36} />)}
                     <span>
                       {p.name}
                       <small>{p.sku || p.codes[0]}</small>
@@ -416,7 +430,6 @@ export function SaleScreen({ preview, covered, delivery, onSaleEnded, design, ct
                     </strong>
                   </button>
                 ))}
-                {!results.length && !notice && 'Nenhum produto encontrado.'}
               </div>
             )}
           </>

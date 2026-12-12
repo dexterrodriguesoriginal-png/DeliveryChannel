@@ -7,6 +7,16 @@ import { SaleScreen } from '../sale/SaleScreen';
 import { designToCssVars } from '../design/cssVars';
 import { Choice } from './Controls';
 import '../shell/shell.css';
+const categories = [
+  { category: 'Cafeteria', categoryColor: '#744331' },
+  { category: 'Padaria', categoryColor: '#F5C16A' },
+  { category: 'Bebidas', categoryColor: '#14766B' },
+].map((category, i) => ({ ...category, categoryId: String(i), categoryOrder: i }));
+const photos: Record<number, string> = {
+  0: 'photo-1495474472287-4d71bcdd2085',
+  2: 'photo-1555507036-ab1f4038808a',
+  3: 'photo-1600271886742-f049cd451bba',
+};
 const products = [
   'Café coado',
   'Pão de queijo',
@@ -24,8 +34,9 @@ const products = [
   unit: 'un',
   soldByWeight: false,
   codes: [],
-  category: 'Cafeteria',
-  photo: null,
+  ...categories[[0, 1, 1, 2, 0, 1, 0, 2][i]],
+  categoryImage: null,
+  photo: photos[i] ? 'https://images.unsplash.com/' + photos[i] + '?w=360&fit=crop' : null,
   groups: [],
 }));
 const lines = products
