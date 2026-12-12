@@ -66,7 +66,10 @@ function serializeItem(item: PdvCatalogItem | PdvCustomItem) {
   }
   if (item.kind === 'CUSTOM') return item;
   const { kind, soldByWeight, ...line } = item;
-  return line;
+  if (!line.options) return line;
+  return { ...line, options: line.options.map(({ groupId, optionId, qty, fraction }) => ({
+    group_id: groupId, option_id: optionId, qty, fraction: fraction ?? null,
+  })) };
 }
 
 export async function createPdvSale(input: PdvSaleInput, client = supabase): Promise<PdvSaleSummary> {

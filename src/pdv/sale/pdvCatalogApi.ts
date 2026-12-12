@@ -65,6 +65,7 @@ export async function loadCatalog(tenantId: string) {
       )
       .eq('tenant_id', tenantId)
       .eq('is_active', true)
+      .eq('carousel_only', false)
       .order('name')
       .order('id')
       .range(start, start + 499);
