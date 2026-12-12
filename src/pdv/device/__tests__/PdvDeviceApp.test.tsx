@@ -12,6 +12,7 @@ const session = { id: 's1', status: 'OPEN' as const, register: { id: 'r1', numbe
 let api: { [K in keyof PdvDeviceApi]: ReturnType<typeof vi.fn> };
 
 beforeEach(() => {
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ json: async () => ({}) }));
   api = {
     loadPaired: vi.fn().mockReturnValue({ token: TOKEN, deviceId: 'd1', tenantId: 't1', slug: 'adegaze', storeName: 'Adega do Zé', kind: 'POS' }),
     forget: vi.fn(), redeem: vi.fn(), context: vi.fn().mockResolvedValue(ctx),
@@ -24,7 +25,7 @@ beforeEach(() => {
     openSession: vi.fn().mockResolvedValue(session),
   };
 });
-afterEach(cleanup);
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 const mount = () => render(<PdvDeviceApp api={api as unknown as PdvDeviceApi} />);
 
 describe('PdvDeviceApp (/pdv)', () => {
@@ -133,4 +134,39 @@ describe('PdvDeviceApp (/pdv)', () => {
   it('normaliza o código', () => {
     expect(normalizePairingInput(' ab-cd efgh ij')).toBe('ABCDEFGH');
   });
+});
+
+it.each([
+  [{ ok: false, reason: 'INVALID' }, /PIN incorreto/],
+  [{ ok: false, reason: 'LOCKED' }, /PIN bloqueado/],
+  [{ ok: false, reason: 'RATE_LIMITED' }, /Muitas tentativas/],
+  [{ ok: true, user_id: 'outro' }, /PIN incorreto/],
+] as const)('recusa %j e permite senha do próprio usuário', async (result, message) => {
+  api.verifyPin.mockResolvedValue(result);
+  mount();
+  fireEvent.change(await screen.findByLabelText('PIN'), { target: { value: '4827' } });
+  fireEvent.click(screen.getByText('Desbloquear'));
+  expect((await screen.findByRole('alert')).textContent).toMatch(message);
+  expect(api.mySession).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByText(/Sem PIN/));
+  fireEvent.change(screen.getByLabelText('Senha'), { target: { value: 'teste' } });
+  fireEvent.click(screen.getByText('Desbloquear'));
+  expect(await screen.findByLabelText('Fundo de troco')).toBeTruthy();
+  expect(api.login).toHaveBeenCalledWith('adegaze', 'bia', 'teste');
+  fireEvent.click(screen.getByText('Bloquear'));
+  expect(screen.getByLabelText('PIN')).toBeTruthy();
+});
+
+it('nega acesso antes de consultar o caixa', async () => {
+  api.canSell.mockResolvedValue(false);
+  mount();
+  expect(await screen.findByText('Sem permissão para vender')).toBeTruthy();
+  expect(api.mySession).not.toHaveBeenCalled();
+});
+
+it('distingue interruptor desligado de revogação', async () => {
+  api.context.mockRejectedValue(new PdvError('Desativado', 'PDV_V2_DISABLED'));
+  mount();
+  expect(await screen.findByText(/PDV desativado/)).toBeTruthy();
+  expect(api.forget).not.toHaveBeenCalled();
 });
