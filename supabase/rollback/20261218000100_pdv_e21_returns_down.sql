@@ -6,6 +6,10 @@ DECLARE stmt text;
 BEGIN
  IF EXISTS(SELECT FROM public.pdv_returns) OR EXISTS(SELECT FROM public.pdv_approvals WHERE action='RETURN')
  OR EXISTS(SELECT FROM public.store_role_permissions WHERE permission='pdv_return')
+ OR EXISTS(SELECT FROM private.pdv_e21_restore r WHERE r.fingerprint IS NULL OR r.fingerprint IS DISTINCT FROM md5(r.original||'|'||CASE WHEN r.name LIKE 'public.%' THEN
+  (SELECT pg_get_functiondef(p.oid)||coalesce(p.proacl::text,'') FROM pg_proc p WHERE p.oid=to_regprocedure(r.name))
+ ELSE (SELECT pg_get_constraintdef(c.oid) FROM pg_constraint c WHERE c.conrelid=('public.'||r.name)::regclass
+ AND c.conname IN ('store_role_permissions_permission_check','pdv_approvals_action_check')) END))
  OR (SELECT count(*) FROM private.pdv_e21_restore)<>6
  THEN RAISE EXCEPTION 'ROLLBACK_REFUSED: uso ou backup incompleto da E21'; END IF;
  FOR stmt IN SELECT original FROM private.pdv_e21_restore LOOP EXECUTE stmt; END LOOP;

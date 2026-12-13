@@ -66,7 +66,6 @@ await db.exec('CREATE PUBLICATION supabase_realtime FOR TABLE public.pdv_cash_se
 const e17 = read(migrations + '20261215000100_pdv_e17_cash_reconcile.sql');
 await db.exec(e17);
 const e15 = read(migrations + '20261216000100_pdv_e15_pix.sql');
-const down = read('supabase/rollback/20261216000100_pdv_e15_pix_down.sql');
 const resetError = async (sql, match) => {
   await assert.rejects(db.exec(sql), match);
   await db.exec('ROLLBACK');
@@ -104,7 +103,6 @@ for (const name of [
 ]) {
   await db.exec(source.split('\n').find((line) => line.startsWith('CREATE TRIGGER ' + name + ' ')));
 }
-const confirm = fixture('E15', 'confirm_order_payment');
 const patched = [
   '_pdv_cash_expected',
   '_pdv_e17_card',
@@ -115,7 +113,7 @@ const patched = [
   'confirm_order_payment',
 ];
 for (const fn of patched) {
-  await db.exec(fixture('E15', fn).replaceAll('\n', '\n'));
+  await db.exec(fixture('E15', fn));
 }
 await db.exec(
   'REVOKE ALL ON FUNCTION confirm_order_payment(uuid,jsonb,uuid) FROM PUBLIC; GRANT EXECUTE ON FUNCTION confirm_order_payment(uuid,jsonb,uuid) TO service_role',
@@ -127,7 +125,6 @@ const save = (uid, number, name, tenant = T) =>
   ).then((r) => r.rows[0].id);
 const R1 = await save(OWNER, 1, 'Caixa 1');
 const R2 = await save(OWNER, 2, 'Caixa 2');
-const R3 = await save(OWNER, 3, 'Caixa 3');
 const RO = await save(OTHER_OWNER, 1, 'Caixa da Outra', O);
 let ipN = 1;
 const pair = async (uid, reg, kind = 'POS', tenant = T) => {
@@ -154,7 +151,6 @@ const pair = async (uid, reg, kind = 'POS', tenant = T) => {
 const P1 = await pair(OWNER, R1);
 const P2 = await pair(OWNER, R2);
 
-const PDISPLAY = await pair(OWNER, R3, 'CUSTOMER_DISPLAY');
 const PO = await pair(OTHER_OWNER, RO, 'POS', O);
 const open = (uid, token, amount, reg = null) =>
   as('authenticated', uid, () =>
@@ -227,15 +223,25 @@ alter table inventory_movements add column lot_id uuid;
     `
 create or replace trigger stock_movement_prepare before insert on inventory_movements for each row execute function _stock_prepare_movement();`,
 );
+const definitions = (
+  await q(
+    "select pg_get_functiondef(oid) def from pg_proc where pronamespace='public'::regnamespace and proname in ('_pdv_e17_card','pdv_cash_session_detail','pdv_grant_approval','_store_role_defaults')",
+  )
+).rows;
+assert.equal(definitions.length, 4);
 const original = (await one(q(defaults))).def;
 await db.exec(original.replace('OWNER', 'DRIFT'));
 const drift = await snapshot();
 await resetError(e21, /PRECONDITION_FAILED/);
 assert.deepEqual(await snapshot(), drift);
 for (const ending of ['\n', '\r\n']) {
-  await db.exec(original.replaceAll('\n', ending));
+  for (const { def } of definitions) await db.exec(def.replaceAll('\r', '').replaceAll('\n', ending));
   const before = await snapshot();
   await db.exec(e21);
+  const current = (await one(q(defaults))).def;
+  await db.exec(current.replace('OWNER', 'DRIFT'));
+  await resetError(rollback, /ROLLBACK_REFUSED/);
+  await db.exec(current);
   await db.exec(rollback);
   assert.deepEqual(await snapshot(), before);
 }

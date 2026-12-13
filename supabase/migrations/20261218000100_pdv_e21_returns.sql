@@ -16,7 +16,7 @@ BEGIN
  THEN RAISE EXCEPTION 'PRECONDITION_FAILED: dependências ou objetos E21'; END IF;
 END $$;
 
-CREATE TABLE private.pdv_e21_restore(name text PRIMARY KEY, original text NOT NULL);
+CREATE TABLE private.pdv_e21_restore(name text PRIMARY KEY, original text NOT NULL, fingerprint text);
 CREATE TABLE public.pdv_returns(
  id uuid PRIMARY KEY, tenant_id uuid NOT NULL REFERENCES public.tenants,
  order_id uuid NOT NULL REFERENCES public.orders, session_id uuid NOT NULL REFERENCES public.pdv_cash_sessions,
@@ -99,7 +99,7 @@ BEGIN
   raw:=pg_get_functiondef(to_regprocedure(f.sig));
   src:=replace(raw,E'\r','');
   IF md5(src) IS DISTINCT FROM f.digest THEN RAISE EXCEPTION 'PRECONDITION_FAILED: %',f.sig; END IF;
-  INSERT INTO private.pdv_e21_restore VALUES(f.sig,raw);
+  INSERT INTO private.pdv_e21_restore(name,original) VALUES(f.sig,raw);
   patched:=CASE split_part(f.sig,'(',1)
    WHEN 'public.pdv_grant_approval' THEN replace(replace(src,$a$CASE WHEN p_action=$a$,$a$CASE WHEN p_action='RETURN' THEN 'pdv_sell' WHEN p_action=$a$),
      $a$'WITHDRAWAL','CLOSE_DIFFERENCE'$a$,$a$'WITHDRAWAL','CLOSE_DIFFERENCE','RETURN'$a$)
@@ -117,7 +117,7 @@ BEGIN
  LOOP
   SELECT pg_get_constraintdef(oid) INTO raw FROM pg_constraint WHERE conrelid=('public.'||f.tbl)::regclass AND conname=f.ck;
   IF raw IS DISTINCT FROM f.expected THEN RAISE EXCEPTION 'PRECONDITION_FAILED: %',f.ck; END IF;
-  INSERT INTO private.pdv_e21_restore VALUES(f.tbl,format('ALTER TABLE public.%I DROP CONSTRAINT %I, ADD CONSTRAINT %I %s',f.tbl,f.ck,f.ck,raw));
+  INSERT INTO private.pdv_e21_restore(name,original) VALUES(f.tbl,format('ALTER TABLE public.%I DROP CONSTRAINT %I, ADD CONSTRAINT %I %s',f.tbl,f.ck,f.ck,raw));
   EXECUTE format('ALTER TABLE public.%I DROP CONSTRAINT %I, ADD CONSTRAINT %I %s',f.tbl,f.ck,f.ck,
     replace(raw,']',format(', %L::text]',f.extra)));
  END LOOP;
@@ -272,5 +272,9 @@ REVOKE ALL ON FUNCTION public.pdv_find_sale_for_return(text,text),public.pdv_cre
  public.pdv_list_returns(text) FROM PUBLIC,anon,authenticated,service_role;
 GRANT EXECUTE ON FUNCTION public.pdv_find_sale_for_return(text,text),public.pdv_create_return(text,uuid,jsonb,text,text,jsonb,text,uuid),
  public.pdv_list_returns(text) TO authenticated;
+UPDATE private.pdv_e21_restore r SET fingerprint=md5(r.original||'|'||CASE WHEN r.name LIKE 'public.%' THEN
+  (SELECT pg_get_functiondef(p.oid)||coalesce(p.proacl::text,'') FROM pg_proc p WHERE p.oid=to_regprocedure(r.name))
+ ELSE (SELECT pg_get_constraintdef(c.oid) FROM pg_constraint c WHERE c.conrelid=('public.'||r.name)::regclass
+ AND c.conname IN ('store_role_permissions_permission_check','pdv_approvals_action_check')) END);
 NOTIFY pgrst,'reload schema';
 COMMIT;
