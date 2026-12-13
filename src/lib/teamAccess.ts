@@ -6,6 +6,7 @@ export const TEAM_ROLE_LABELS: Partial<Record<RoleId, string>> = {
   OPERATOR: 'Estoque/Separação', DELIVERY_MANAGER: 'Coordenador de Entregas', DRIVER: 'Entregador',
 };
 export const STORE_PERMISSION_LABELS: Record<string, string> = {
+  pdv_return: 'Devolver no PDV sem autorização de outro gerente',
   view_dashboard: 'Painel da operação', view_orders: 'Ver pedidos', manage_orders: 'Gerenciar pedidos',
   manage_catalog: 'Cardápio e produtos', manage_team: 'Gerenciar equipe', view_reports: 'Relatórios',
   view_finances: 'Financeiro sensível', manage_subscription: 'Assinatura', manage_cashier: 'Caixa e recebimentos',
