@@ -14,7 +14,17 @@ const periods = {
   last: 'Mês passado',
   custom: 'Personalizado',
 };
-const keys = Object.keys(labels) as (keyof Filters)[];
+import { cashMethods, statuses } from '../../repositories/cashReport';
+const cashLabels = {
+  register_id: labels.register_id,
+  operator_id: labels.operator_id,
+  cash_session_id: labels.cash_session_id,
+  payment_method: labels.payment_method,
+  status: 'Situação',
+};
+type Key = keyof Filters | 'status';
+const filterKeys = (cash: boolean) =>
+  Object.keys(cash ? cashLabels : labels) as Key[];
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 const shift = (day: string, n: number) =>
   iso(new Date(Date.parse(day) + n * 86400000));
@@ -59,10 +69,13 @@ export function readFilters(params: URLSearchParams, now = new Date()) {
     if (a && valid(a)) start = a;
     if (b && valid(b)) end = b;
   }
-  const filters: Filters = {};
+  const cash = params.get('report') === 'cash';
+  const keys = filterKeys(cash);
+  const filters: Filters & { status?: string } = {};
   for (const k of keys) if (params.get(k)) filters[k] = params.get(k)!;
   const query = { from: midnight(start), to: midnight(shift(end, 1)), filters };
   return {
+    cash,
     start,
     end,
     period,
@@ -113,11 +126,14 @@ export function FilterBar({
     end,
     query: { filters },
   } = state;
+  const keys = filterKeys(state.cash);
+  const names = { ...labels, ...cashLabels };
   const lists = {
     ...options,
     channel: channels,
-    payment_method: methods,
-  } as SalesReport['options'];
+    payment_method: state.cash ? cashMethods : methods,
+    status: statuses,
+  } as Partial<Record<Key, Record<string, string> | null>>;
   const control =
     'block w-full min-w-0 min-h-11 rounded-xl border border-slate-200 bg-white px-3 text-sm dark:bg-slate-900 dark:border-slate-700';
   return (
@@ -163,7 +179,7 @@ export function FilterBar({
         )}
         {keys.map((k) => (
           <label key={k} className="min-w-0">
-            {labels[k]}
+            {names[k]}
             <select
               className={control}
               value={filters[k] || ''}
@@ -201,7 +217,7 @@ export function FilterBar({
               className="min-h-11 max-w-full break-words rounded-full bg-teal-50 px-3 text-teal-900"
               onClick={() => change({ [k]: '' })}
             >
-              {labels[k]} · {lists[k]?.[filters[k]!] ?? filters[k]}{' '}
+              {names[k]} · {lists[k]?.[filters[k]!] ?? filters[k]}{' '}
               <span className="print:hidden">×</span>
             </button>
           ))}

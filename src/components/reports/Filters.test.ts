@@ -29,3 +29,18 @@ it('uses São Paulo calendar boundaries', () => {
       ).start,
     ).toBe(start);
 });
+it('round trips cash status without leaking sales-only keys', () => {
+  const p = updateParams(new URLSearchParams('channel=MESA'), {
+    report: 'cash',
+    status: 'PENDING',
+    payment_method: 'DEBIT',
+  });
+  expect(readFilters(new URLSearchParams(p.toString())).query.filters).toEqual({
+    status: 'PENDING',
+    payment_method: 'DEBIT',
+  });
+  expect(
+    readFilters(updateParams(p, { report: 'sales', payment_method: '' })).query
+      .filters,
+  ).toEqual({ channel: 'MESA' });
+});
