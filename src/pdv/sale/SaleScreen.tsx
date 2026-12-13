@@ -1,3 +1,5 @@
+import {PixPanel,type PixAttempt} from '../payment/PixPanel';
+import {pixApi} from '../payment/pixRepository';
 import { CashDrawer } from '../cash/CashDrawer';
 import { PaymentScreen, type Attempt } from '../payment/PaymentScreen';
 import { SaleDone, type Receipt } from '../payment/SaleDone';
@@ -43,7 +45,7 @@ type Props = {
   onClosed?: () => void;
   design?: PdvDesignResolved;
   preview?: { products: Product[]; grid: boolean; item: boolean };
-  ctx: Pick<DeviceContext, 'tenantId' | 'storeName' | 'deviceName' | 'logoUrl'>;
+  ctx: Partial<Pick<DeviceContext,'slug'>> & Pick<DeviceContext, 'tenantId' | 'storeName' | 'deviceName' | 'logoUrl'>;
   session: Pick<CashSession, 'register'>;
   operator: Pick<Operator, 'name'>;
   online: boolean;
@@ -87,7 +89,33 @@ export function SaleScreen({ attempt: saved, deviceToken, onClosed, preview, cov
   const [paying, setPaying] = useState(() => !!attempt.current);
   const [receipt, setReceipt] = useState<Receipt>();
   const [cashOpen, setCashOpen] = useState(false);
-  const checkingOut = paying || !!receipt || cashOpen;
+  const [pix,setPix]=useState<PixAttempt>();
+  const [reviews,setReviews]=useState(0);
+  const [renew,setRenew]=useState(false);
+  const pixKey='pdv-pix:'+session.id;
+  useEffect(()=>{
+    if(!online||!deviceToken||preview||pix||paying||receipt||cashOpen)return;
+    let live=true;
+    async function resume(){
+      if(document.hidden)return;
+      try{
+        const result=await pixApi.resume(deviceToken!);
+        if(!live)return;
+        setReviews(result.reviews);
+        if(result.sale){
+          setPix({sale:result.sale});
+          try{
+            const saved=JSON.parse(sessionStorage.getItem(pixKey)??'null');
+            if(saved?.order===result.sale.order_id)setCart(saved.cart);
+          }catch{/* O resumo no servidor continua disponível. */}
+        }
+      }catch{/* Repete quando o aparelho estiver conectado. */}
+    }
+    void resume();
+    const timer=setInterval(resume,15000);
+    return ()=>{live=false;clearInterval(timer);};
+  },[pixKey,deviceToken,online,preview,!!pix,paying,!!receipt,cashOpen]);
+  const checkingOut = !!pix || paying || !!receipt || cashOpen;
   function openDrawer() {
     if (!deviceToken || preview || checkingOut || !online) return;
     if (cart.lines.length || attempt.current) return setNotice('Conclua ou descarte a venda antes de acessar o caixa.');
@@ -412,6 +440,7 @@ export function SaleScreen({ attempt: saved, deviceToken, onClosed, preview, cov
           {shortcut('F2')}
           {shortcut('F9')}
         </div>
+        {!!reviews&&<p role="alert" className="pix-review">PIX recebido de venda cancelada — confira ({reviews})</p>}
         {!panel && notice && <p role="status">{notice}</p>}
         {loading ? (
           <div
@@ -574,12 +603,28 @@ export function SaleScreen({ attempt: saved, deviceToken, onClosed, preview, cov
       </div>
       {cashOpen && deviceToken && <CashDrawer device={deviceToken} dismiss={() => setCashOpen(false)}
         onClosed={() => { setCashOpen(false); onClosed?.(); }} />}
-      {paying && deviceToken && <PaymentScreen attempt={attempt} deviceToken={deviceToken} cart={cart} online={online}
+      {pix&&deviceToken&&<PixPanel attempt={pix} slug={ctx.slug??''} store={ctx.storeName} token={deviceToken} online={online}
+        paid={paymentId=>{
+          setReceipt({sale:{...pix.sale,payment_status:'PAID'},paymentId,lines:cart.lines,date:new Date(),store:ctx.storeName,
+            device:[ctx.deviceName,'Caixa '+session.register.number].filter(Boolean).join(' · '),operator:operator.name});
+          setPix(undefined);reset();
+          try{sessionStorage.removeItem(pixKey);}catch{}
+        }}
+        leave={again=>{
+          setPix(undefined);
+          try{sessionStorage.removeItem(pixKey);}catch{}
+          if(cart.lines.length){setCart({...cart,idempotencyKey:newSaleKey()});setRenew(again);setPaying(true);}
+          else setNotice('PIX cancelado. Registre os itens novamente.');
+        }}/>}
+      {paying && deviceToken && <PaymentScreen slug={ctx.slug??''} renew={renew} startPix={a=>{
+        try{sessionStorage.setItem(pixKey,JSON.stringify({order:a.sale.order_id,cart}));}catch{}
+        setRenew(false);setPix(a);setPaying(false);
+      }} attempt={attempt} deviceToken={deviceToken} cart={cart} online={online}
         total={total} coupon={coupon} removeCoupon={() => setCart({ ...cart, couponCode: undefined })}
         closed={() => { setPaying(false); onClosed?.(); }}
         back={(message = '', refresh = false) => {
           setPaying(false);
-          setNotice(message);
+          setRenew(false);setNotice(message);
           if (refresh) {
             reprice.current = true;
             setReload(n => n + 1);

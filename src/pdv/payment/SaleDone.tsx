@@ -11,6 +11,7 @@ import { useCheckoutDialog } from './useCheckoutDialog';
 import './receipt.css';
 
 export type Receipt = {
+  paymentId?: string;
   sale: PdvSaleSummary;
   lines: Line[];
   date: Date;
@@ -50,6 +51,7 @@ export function SaleDone({ receipt, close }: { receipt: Receipt; close: () => vo
     <strong>{formatBRL(sale.total_amount)}</strong>
     {sale.payment_status === 'PENDING' && <span>Pagamento pendente de confirmação.</span>}
     {payments}
+      {receipt.paymentId && <p style={{overflowWrap:"anywhere"}}>PIX · {receipt.paymentId}</p>}
     {change > 0 && <strong className="pay-change">Troco {money(change)}</strong>}
     {failure && <span role="alert">Não foi possível abrir a impressão. Use Ctrl+P.</span>}
     <button data-start="" className="pay-main" onClick={close}>Nova venda <kbd>F2 / Enter</kbd></button>
@@ -74,6 +76,7 @@ export function SaleDone({ receipt, close }: { receipt: Receipt; close: () => vo
       {!!sale.discount && <p>Desconto {sale.coupon?.code} <b>− {formatBRL(sale.discount)}</b></p>}
       <h3>Total {formatBRL(sale.total_amount)}</h3>
       {payments}
+      {receipt.paymentId && <p style={{overflowWrap:"anywhere"}}>PIX · {receipt.paymentId}</p>}
       <p>Troco <b>{money(change)}</b></p>
       {sale.payment_status === 'PENDING' && 'Pagamento pendente de confirmação.'}
       <hr/>
