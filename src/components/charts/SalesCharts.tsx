@@ -38,7 +38,9 @@ function Plot({
   const summary =
     points.length <= 6
       ? points.map((_, i) => describe(i)).join(', ')
-      : points.length + ' períodos, pico em ' + describe(values.indexOf(max));
+      : points.length +
+        ' períodos, pico em ' +
+        describe(values.indexOf(Math.max(...values)));
   return (
     <figure className="relative min-w-0">
       <svg
@@ -197,20 +199,36 @@ export const Donut = (p: Props) => <Plot {...p} kind="donut" />;
 export const Sparkline = (p: Props) => <Plot {...p} kind="spark" />;
 export function Indicator({
   metric,
+  title,
+  tone,
+  count,
+  inverse,
   value,
   delta,
   children,
 }: {
-  metric: Metric;
+  metric?: Metric;
+  title?: string;
+  tone?: string;
+  count?: boolean;
+  inverse?: boolean;
   value: number;
   delta: number | null;
   children?: React.ReactNode;
 }) {
   return (
     <article className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-900">
-      <h3 className="text-sm font-medium">{metrics[metric]}</h3>
-      <strong className="my-2 block break-words text-2xl tracking-tight tabular-nums">
-        {['orders', 'customers', 'items_per_sale'].includes(metric)
+      <h3 className="text-sm font-medium">
+        {title ?? (metric && metrics[metric])}
+      </h3>
+      <strong
+        className={
+          'my-2 block break-words text-2xl tracking-tight tabular-nums ' +
+          (tone ?? '')
+        }
+      >
+        {count ||
+        ['orders', 'customers', 'items_per_sale'].includes(metric ?? '')
           ? decimal(value)
           : money(value)}
       </strong>
@@ -218,7 +236,7 @@ export function Indicator({
         className={
           delta == null || delta === 0
             ? 'text-xs'
-            : delta > 0 !== (metric === 'returns')
+            : delta > 0 !== (inverse || metric === 'returns')
               ? 'text-sm text-emerald-700 dark:text-emerald-400'
               : 'text-sm text-rose-700 dark:text-rose-400'
         }
