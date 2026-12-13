@@ -405,3 +405,37 @@ body:has(.ca-drawer[open]) {
     font-size: 16px;
   }
 }
+
+.ca-scale { margin-top: 20px; }
+.scale-pattern {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-block: 12px;
+  font: 700 clamp(14px, 4cqi, 24px) monospace;
+}
+.scale-pattern b {
+  background: var(--wash);
+  border-radius: 8px;
+  padding: 6px;
+}
+.scale-pattern b:nth-child(2) { background: var(--mint); color: var(--green); }
+.scale-pattern b:nth-child(3) { background: var(--cream); color: var(--gold); }
+.scale-pattern b:last-child { color: var(--red); }
+.scale-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 165px), 1fr));
+  gap: 12px;
+  margin-block: 20px;
+}
+.ca-scale label { display: grid; gap: 6px; min-width: 0; }
+.ca-scale input, .ca-scale select { width: 100%; min-width: 0; }
+.ca-scale output {
+  display: block;
+  margin-top: 12px;
+  padding: 14px;
+  background: var(--wash);
+  border-inline-start: 4px solid var(--green);
+  border-radius: 8px;
+  font-variant-numeric: tabular-nums;
+}

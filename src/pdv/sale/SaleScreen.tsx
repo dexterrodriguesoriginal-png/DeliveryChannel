@@ -1,3 +1,7 @@
+import { WeightPanel, kilos } from './WeightPanel';
+import { scaleApi } from '../../repositories/pdvScaleRepository';
+import { parseScaleLabel, type ScaleFormat } from './scaleLabel';
+import { scaleItem } from './scaleItem';
 import {PixPanel,type PixAttempt} from '../payment/PixPanel';
 import {pixApi} from '../payment/pixRepository';
 import { CashDrawer } from '../cash/CashDrawer';
@@ -71,6 +75,26 @@ function Clock() {
 export function SaleScreen({ attempt: saved, deviceToken, onClosed, preview, covered, delivery, onSaleEnded, design, ctx, session, operator, online, cart, setCart, onLogout }: Props) {
   const logo = (design?.colors.mode === 'DARK' && design.brand.logo_dark) || design?.brand.logo || ctx.logoUrl;
   const [products, setProducts] = useState<Product[]>(preview?.products ?? []);
+  const [scale, setScale] = useState<ScaleFormat>();
+  const formatRequest = useRef<{ token: string; session?: string; result: Promise<ScaleFormat> }>(null);
+  useEffect(() => {
+    setScale(undefined);
+    if (!deviceToken || preview || !online) return;
+    let live = true;
+    if (!formatRequest.current || formatRequest.current.session !== session.id || formatRequest.current.token !== deviceToken) {
+      formatRequest.current = { token: deviceToken, session: session.id, result: scaleApi.device(deviceToken) };
+    }
+    formatRequest.current.result.then(
+      format => { if (live) setScale(format); },
+      () => {
+        if (live) {
+          formatRequest.current = null;
+          setNotice('Etiquetas indisponíveis. Digite o peso manualmente.');
+        }
+      },
+    );
+    return () => { live = false; };
+  }, [deviceToken, session.id, !!preview, online]);
   const [reload, setReload] = useState(0);
   const [loading, setLoading] = useState(!preview);
   const [failure, setFailure] = useState('');
@@ -81,6 +105,7 @@ export function SaleScreen({ attempt: saved, deviceToken, onClosed, preview, cov
   const [recent, setRecent] = useState(false);
   const [panel, setPanel] = useState<Panel | null>(null);
   const [value, setValue] = useState('');
+  const [grams, setGrams] = useState(false);
   const [choices, setChoices] = useState<SelectedProductOption[]>([]);
   const [pendingQty, setPendingQty] = useState(1);
   const [pending, setPending] = useState<Product>();
@@ -230,6 +255,7 @@ export function SaleScreen({ attempt: saved, deviceToken, onClosed, preview, cov
     try {
       if (product.soldByWeight && prefix === undefined) {
         setPending(product);
+        setGrams(false);
         setPanel('Peso');
         setValue('');
         setNotice('');
@@ -243,6 +269,22 @@ export function SaleScreen({ attempt: saved, deviceToken, onClosed, preview, cov
   }
   function submit() {
     if (ambiguous && cursor < 0) return setNotice('Mais de um produto com este SKU. Escolha na lista.');
+    if (cursor < 0 && !exact && scale?.enabled && !loading) {
+      try {
+        const label = parseScaleLabel(term, scale);
+        if (label) {
+          const item = scaleItem(label, products);
+          insert(item.product, item.qty);
+          if (label.cents && label.cents !== item.subtotal)
+            setNotice(`Valor recalculado pelo preço atual: ${money(item.subtotal)} (etiqueta ${money(label.cents)})`);
+          return;
+        }
+      } catch (error) {
+        setNotice((error as Error).message);
+        input.current?.select();
+        return;
+      }
+    }
     const product = cursor >= 0 ? results[cursor] : (exact ?? results[0]);
     if (!term && cursor < 0) return;
     if (!product) {
@@ -267,7 +309,7 @@ export function SaleScreen({ attempt: saved, deviceToken, onClosed, preview, cov
         if (!validateOptionSelection(pending.groups, choices).valid) return;
         return insert(pending, pendingQty);
       }
-      if (panel === 'Peso' && pending) return insert(pending, quantity(value, true));
+      if (panel === 'Peso' && pending) return insert(pending, kilos(value, grams));
       if (panel === 'Quantidade' && selected) setCart(edit(cart, selected.key, value));
       if (panel === 'Excluir item' && selected) {
         if (cart.lines.length === 1) setGrid(undefined);
@@ -667,7 +709,11 @@ export function SaleScreen({ attempt: saved, deviceToken, onClosed, preview, cov
             {panel === 'Sair' && 'Descartar a venda e sair? O caixa continuará aberto.'}
             {panel === 'Nova venda' && 'Descartar os itens deste pedido?'}
             {panel === 'Excluir item' && 'Excluir ' + selected?.product.name + ' do pedido?'}
-            {(panel === 'Quantidade' || panel === 'Peso' || panel === 'Cupom') && (
+            {panel === 'Peso' && pending && (
+              <WeightPanel name={pending.name} price={pending.priceCents} value={value} grams={grams}
+                unit={setGrams} change={text => { setValue(text); setNotice(''); }} />
+            )}
+            {(panel === 'Quantidade' || panel === 'Cupom') && (
               <label>
                 {panel === 'Cupom' ? 'Código do cupom' : (pending ?? selected?.product)?.name}
                 <input

@@ -15,7 +15,7 @@ export function CurrentItem({ line, orderSubtotal, money }: Props) {
   return (
     <section className="sale-current" aria-label="Item atual">
       <div className="sr-only" aria-live="polite" aria-atomic="true">
-        {item.name}, {item.qty} {item.unit}, subtotal {money(item.subtotalCents)}
+        {item.name}, {item.qty} {item.soldByWeight ? "kg" : item.unit}, subtotal {money(item.subtotalCents)}
       </div>
       <header>
         <b>Item atual</b>
@@ -27,9 +27,9 @@ export function CurrentItem({ line, orderSubtotal, money }: Props) {
           <h1>{item.name}</h1>
           {extras && <p title={extras}>{extras}</p>}
           <div className="sale-current-price">
-            <span><small>Quantidade</small>{item.qty} {item.unit}</span>
+            <span><small>Quantidade</small>{item.qty} {item.soldByWeight ? "kg" : item.unit}</span>
             <span><small>Preço unitário {promo && <s>{money(item.listUnitCents)}</s>}</small>
-              {money(item.unitCents)}
+              {money(item.unitCents)}{item.soldByWeight && "/kg"}
             </span>
           </div>
           {promo && <div className="sale-saving">
