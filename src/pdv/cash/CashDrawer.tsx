@@ -1,0 +1,89 @@
+import React,{useEffect,useState,useLayoutEffect,useRef} from 'react'
+import {ArrowDownLeft,ArrowUpRight,ArrowLeft,X,Wallet,CheckCircle2} from 'lucide-react'
+import {createCashMovement,getMyCashSummary,type Summary,type Movement,type Kind,type Reason} from '../../repositories/pdvCashRepository'
+import {formatBRL,toPdvError} from '../pdvErrors'
+import {parseMoney} from '../payment/payment'
+import {MoneyPad} from '../payment/MoneyPad'
+import {useCheckoutDialog} from '../payment/useCheckoutDialog'
+import {newSaleKey} from '../sale/saleInput'
+
+const labels={SUPPLY:'Suprimento',WITHDRAWAL:'Sangria'}
+const reasons:Record<Reason,string>={COFRE:'Cofre',DEPOSITO_BANCO:'Depósito bancário',PAGAMENTO_FORNECEDOR:'Pagamento de fornecedor',TROCO_OUTRO_CAIXA:'Troco para outro caixa',REFORCO_TROCO:'Reforço de troco',OUTRO:'Outro'}
+const time=(iso:string)=>new Date(iso).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})
+
+function Overview({summary:s,choose}:{summary:Summary;choose:(kind:Kind)=>void}){
+return <>
+<div className="cash-hero"><Wallet/><div><strong>{s.register}</strong><p>{s.operator} · Desde {time(s.opened_at)}</p></div></div>
+<div className="cash-pair"><article>Fundo de abertura<strong>{formatBRL(s.opening_float)}</strong></article><article>Vendas no turno<strong>{s.sale_count}</strong></article></div>
+<div className="cash-pair"><button onClick={()=>choose('SUPPLY')}><ArrowDownLeft/>Suprimento</button><button onClick={()=>choose('WITHDRAWAL')}><ArrowUpRight/>Sangria</button></div>
+<h3>Últimas vendas</h3>
+{!s.sales.length&&<p>Nenhuma venda neste turno.</p>}
+{s.sales.map((v,i)=><div className="cash-line" key={i}><b>Venda #{v.number}</b>{!s.pdv_blind_close&&v.amount!=null&&formatBRL(v.amount)}<time>{time(v.created_at)}</time></div>)}
+<h3>Movimentos</h3>
+{!s.movements.length&&<p>Nenhuma entrada ou retirada manual.</p>}
+{s.movements.map((m,i)=><div className="cash-line" key={i}><div><b>{labels[m.kind]} · {time(m.created_at)}</b><p>{m.reason}</p></div><strong>{m.kind==='SUPPLY'?'+':'−'} {formatBRL(m.amount)}</strong></div>)}
+</>
+}
+
+export function CashDrawer({device,dismiss,onClosed}:{device:string;dismiss:()=>void;onClosed:()=>void}){
+const [summary,setSummary]=useState<Summary>()
+const [version,reload]=useState(0)
+const [kind,setKind]=useState<Kind>()
+const [reason,setReason]=useState<Reason>('COFRE')
+const [detail,setDetail]=useState('')
+const [raw,setRaw]=useState('')
+const [busy,setBusy]=useState(false)
+const [error,setError]=useState('')
+const [movement,setMovement]=useState<Movement>()
+const key=useRef('')
+const cents=parseMoney(raw)
+useEffect(()=>{
+ let active=true
+ getMyCashSummary(device).then(s=>{if(active)setSummary(s)}).catch(e=>{if(active)setError(toPdvError(e).message)})
+ return ()=>{active=false}
+},[device,version])
+function choose(value:Kind){
+ setKind(value);setReason(value==='SUPPLY'?'REFORCO_TROCO':'COFRE');setRaw('');setDetail('');key.current=newSaleKey()
+}
+function back(){
+ if(busy)return
+ setError('')
+ if(movement){setMovement(undefined);setSummary(undefined);reload(v=>v+1)}
+ if(kind)setKind(undefined)
+ else dismiss()
+}
+async function submit(token?:string){
+ if(busy||!kind||movement)return
+ if(!cents||cents>10000000)return setError('Informe de R$ 0,01 a R$ 100.000,00.')
+ if(reason==='OUTRO'&&detail.trim().length<3)return setError('Descreva o motivo em pelo menos 3 caracteres.')
+ setError('');setBusy(true)
+ try{setMovement(await createCashMovement(device,kind,cents,reason,reason==='OUTRO'?detail:'',key.current,token))}
+ catch(e){setError(toPdvError(e).message)}
+ finally{setBusy(false)}
+}
+const ref=useCheckoutDialog(e=>{
+ if(e.key==='Escape'){back();return true}
+ if(e.key==='Enter'&&!(e.target instanceof HTMLButtonElement)){if(!e.repeat)void submit();return true}
+ return false
+})
+const title=movement?'Movimento registrado':kind?labels[kind]:'Caixa'
+useLayoutEffect(()=>{
+ const dialog=ref.current!
+ dialog.scrollTop=0
+ dialog.querySelector<HTMLElement>('input, [data-focus]')?.focus()
+},[title,summary])
+return <dialog className="cash-drawer" ref={ref} aria-label={title} onCancel={e=>{e.preventDefault();back()}}>
+<header><button aria-label={kind?'Voltar':'Sair do caixa'} disabled={busy} onClick={back}>{kind?<ArrowLeft/>:<X/>}</button><h2>{title}</h2></header>
+<fieldset disabled={busy}>
+{movement?<><CheckCircle2/><h3>{labels[movement.kind]} · {formatBRL(movement.amount)}</h3><p>{movement.reason}</p><button data-focus onClick={back}>Voltar ao caixa</button></>:kind?<>
+<label>Valor (R$)<input inputMode="decimal" value={raw} onChange={e=>setRaw(e.target.value)}/></label>
+<MoneyPad pad={k=>setRaw(v=>k==='C'?'':k==='⌫'?v.slice(0,-1):v+(k===','&&!v?'0,':k))}/>
+<h3>Motivo</h3>
+<div className="cash-chips">{(Object.keys(reasons) as Reason[]).filter(r=>r==='OUTRO'||(r==='REFORCO_TROCO')===(kind==='SUPPLY')).map(r=><button key={r} aria-pressed={reason===r} onClick={()=>setReason(r)}>{reasons[r]}</button>)}</div>
+{reason==='OUTRO'&&<label>Descreva o motivo<input maxLength={293} value={detail} onChange={e=>setDetail(e.target.value)}/></label>}
+<button className="cash-primary" onClick={()=>void submit()}>Confirmar {labels[kind].toLowerCase()}</button>
+</>:summary?<Overview summary={summary} choose={choose}/>:error?<button onClick={()=>{setError('');reload(v=>v+1)}}>Tentar novamente</button>:<p>Consultando o turno…</p>}
+{error&&<p role="alert">{error}</p>}
+</fieldset>
+</dialog>
+}

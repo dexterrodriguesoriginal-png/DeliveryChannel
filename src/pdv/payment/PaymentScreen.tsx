@@ -1,6 +1,7 @@
+import { MoneyPad } from './MoneyPad';
 import './payment.css';
 import React, { useLayoutEffect, useRef, useState } from 'react';
-import { ArrowLeft, Banknote, CreditCard, Delete, Landmark, LoaderCircle, Plus, QrCode, Trash2, Wallet } from 'lucide-react';
+import { ArrowLeft, Banknote, CreditCard, Landmark, LoaderCircle, Plus, QrCode, Trash2, Wallet } from 'lucide-react';
 import { createPdvSale, type PdvSaleInput, type PdvSaleSummary } from '../../repositories/pdvSaleRepository';
 import { pdvClient } from '../device/pdvDeviceApi';
 import type { Cart } from '../sale/cart';
@@ -184,10 +185,7 @@ export function PaymentScreen({ attempt, cart, deviceToken, total: currentTotal,
             {i ? money(value) : 'Exato'}
           </button>)}
         </div>}
-        <div className="pay-pad" onMouseDown={e => e.preventDefault()}>
-          {'123⌫456C789,0'.split('').map(key => <button key={key} aria-label={key === '⌫' ? 'Apagar dígito' : key === 'C' ? 'Limpar valor' : key}
-            onClick={() => pad(key)}>{key === '⌫' ? <Delete/> : key}</button>)}
-        </div>
+        <MoneyPad pad={pad} />
         <label>Observação do pagamento<input maxLength={120} placeholder="Opcional" value={line.reference ?? ''}
           onChange={e => update({ ...line, reference: e.target.value })}/></label>
       </fieldset>
