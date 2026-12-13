@@ -27,6 +27,7 @@ export type Attempt = {
   request: Promise<PdvSaleSummary>;
 };
 type Props = {
+  phone?: boolean;
   slug: string; startPix:(a:PixAttempt)=>void; renew?:boolean;
   attempt: React.RefObject<Attempt | null>;
   cart: Cart;
@@ -42,7 +43,7 @@ type Props = {
 
 const decimal = (value: number) => (value / 100).toFixed(2).replace('.', ',');
 
-export function PaymentScreen({ slug, startPix, renew, attempt, cart, deviceToken, total: currentTotal, online, coupon, removeCoupon, back, closed, done }: Props) {
+export function PaymentScreen({ phone, slug, startPix, renew, attempt, cart, deviceToken, total: currentTotal, online, coupon, removeCoupon, back, closed, done }: Props) {
   const [request, setRequest] = useState(() => attempt.current?.request);
   const [draft, setDraft] = useState<PaymentLine[] | undefined>(() => attempt.current?.lines ?? (renew ? [{method:'PIX',amount:currentTotal}] : undefined));
   const total = attempt.current?.total ?? currentTotal;
@@ -173,11 +174,16 @@ export function PaymentScreen({ slug, startPix, renew, attempt, cart, deviceToke
     return true;
   });
 
+  const primaryAction = error?.action === 'session' ? <button className="pay-main" onClick={closed}>Abrir caixa</button> :
+          <button className="pay-main" disabled={disabled} onClick={finish}>
+            {busy ? <><LoaderCircle className="animate-spin"/> Finalizando…</> :
+              retry ? 'Tentar de novo' : pix ? <>Gerar PIX <kbd>F5</kbd></> : pending && online ? 'Validando cupom…' : <>Finalizar venda <kbd>Enter</kbd></>}
+          </button>;
   return <dialog ref={dialog} className="pdv-pay" role="dialog" aria-modal="true" aria-label="Pagamento"
     aria-busy={busy} onCancel={e => e.preventDefault()}>
     <header>
       <button disabled={locked} onClick={() => back()}><ArrowLeft/> Voltar · Esc</button>
-      <div>Total a pagar<strong>{money(total)}</strong></div>
+      {phone ? <div>3 · Pagamento / 3</div> : <div>Total a pagar<strong>{money(total)}</strong></div>}
       <b aria-live="polite">{due > 0 ? 'Faltam ' + money(due) : 'Pago ' + money(total - due)}</b>
     </header>
     <div className="pay-layout">
@@ -243,12 +249,13 @@ export function PaymentScreen({ slug, startPix, renew, attempt, cart, deviceToke
           setDraft(undefined);
           activate(0, { method:'CASH', amount:0 });
         }}>Continuar sem cupom</button>}
-        {error?.action === 'session' ? <button className="pay-main" onClick={closed}>Abrir caixa</button> :
-          <button className="pay-main" disabled={disabled} onClick={finish}>
-            {busy ? <><LoaderCircle className="animate-spin"/> Finalizando…</> :
-              retry ? 'Tentar de novo' : pix ? <>Gerar PIX <kbd>F5</kbd></> : pending && online ? 'Validando cupom…' : <>Finalizar venda <kbd>Enter</kbd></>}
-          </button>}
+        {!phone && primaryAction}
       </aside>
     </div>
+    {phone && <footer className="phone-total">
+      <div><small>{cart.lines.length} {cart.lines.length === 1 ? 'item' : 'itens'} · Total</small>
+        <strong>{money(total)}</strong></div>
+      {primaryAction}
+    </footer>}
   </dialog>;
 }

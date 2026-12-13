@@ -90,7 +90,11 @@ async function mount() {
   render(<PdvShell api={api} />);
   await unlock();
 }
+function viewport(width: number) {
+  (window as unknown as { happyDOM: { setViewport: (size: { width: number }) => void } }).happyDOM.setViewport({ width });
+}
 beforeEach(() => {
+  viewport(1366);
   vi.clearAllMocks();
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ json: async () => ({}) }));
   vi.mocked(loadCatalog).mockResolvedValue([bread, milk]);
@@ -750,4 +754,56 @@ it('configura, testa, bloqueia Enter instável e confirma peso da porta', async 
     Reflect.deleteProperty(navigator,'serial');
     localStorage.removeItem('dc:pdv:scale:d');
   }
+});
+
+it('keeps desktop shortcuts and exposes every F button on tablet', async () => {
+  await mount();
+  expect(screen.getByTestId('pdv-ready').dataset.pdvLayout).toBe('desktop');
+  expect(screen.queryByLabelText('Câmera')).toBeNull();
+  act(() => viewport(1024));
+  expect(screen.getByTestId('pdv-ready').dataset.pdvLayout).toBe('tablet');
+  for (let i = 1; i <= 11; i++) expect(screen.getByText('F' + i).closest('button')).toBeTruthy();
+  click('Balança');
+  expect(screen.getByText(/Chrome ou Edge do computador/)).toBeTruthy();
+});
+it('preserves phone search and order on back and opens the menu', async () => {
+  viewport(360);
+  await mount();
+  expect(screen.getByTestId('pdv-ready').dataset.pdvLayout).toBe('phone');
+  scan('123456');
+  type(input(), 'Pão');
+  expect(document.querySelector('.phone-total')?.textContent).toContain('1 item');
+  click('Ver carrinho');
+  expect(document.querySelector('.sale-line')?.textContent).toContain('Leite');
+  click('Voltar');
+  expect(input().value).toBe('Pão');
+  fireEvent.click(screen.getByLabelText('Menu'));
+  expect(screen.getByRole('dialog', { name: 'Menu da venda' })).toBeTruthy();
+  click('Fechar menu');
+  click('Ver carrinho');
+  click('Pagar');
+  expect(screen.getByRole('dialog', { name: 'Pagamento' })).toBeTruthy();
+});
+it('submits E18 camera labels and stops tracks when leaving products', async () => {
+  viewport(360);
+  vi.mocked(loadCatalog).mockResolvedValueOnce([{ ...bread, scalePlu: '0123' }]);
+  const stop = vi.fn();
+  const stream = new MediaStream();
+  Object.assign(stream, { getTracks: () => [{ stop }] });
+  const getUserMedia = vi.fn(async () => stream);
+  vi.stubGlobal('isSecureContext', true);
+  vi.stubGlobal('BarcodeDetector', class {
+    static getSupportedFormats = async () => ['ean_13','ean_8','code_128','qr_code'];
+    detect = async () => [{ rawValue: '2001230003500' }];
+  });
+  vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue();
+  vi.stubGlobal('navigator', { mediaDevices: { getUserMedia }, onLine: true });
+  await mount();
+  expect(getUserMedia).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByLabelText('Câmera'));
+  await screen.findByText('Código lido');
+  click('Ver carrinho');
+  expect(stop).toHaveBeenCalledOnce();
+  expect(document.querySelector('.sale-line')?.textContent).toContain('0,350 kg');
+  vi.restoreAllMocks();
 });
