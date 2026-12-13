@@ -1,4 +1,6 @@
 // @vitest-environment happy-dom
+import {pixApi} from '../payment/pixRepository';
+vi.mock('../payment/pixRepository',()=>({pixApi:{provider:vi.fn(async()=>undefined),resume:vi.fn(async()=>({sale:null,reviews:null})),charge:vi.fn(),confirm:vi.fn(),cancel:vi.fn()}}));
 import { SaleScreen } from './SaleScreen';
 import { add, emptyCart } from './cart';
 import { createPdvSale, type PdvSaleSummary } from '../../repositories/pdvSaleRepository';
@@ -354,7 +356,7 @@ it('avisa sem itens, prende o foco, divide e devolve o foco à referência', asy
   expect(screen.getByText(/Adicione itens antes/)).toBeTruthy();
   scan('123456');
   click('Fechamento');
-  expect(screen.getByText(/PIX · em breve/).closest('button')?.disabled).toBe(true);
+  expect(screen.getByText(/^PIX$/).closest('button')?.disabled).toBe(true);
   expect((screen.getByLabelText('Valor recebido') as HTMLInputElement).value).toContain('10,00');
   type(screen.getByLabelText('Valor recebido'), '9');
   expect(screen.getByText(/recebido é menor/)).toBeTruthy();
@@ -580,4 +582,58 @@ it('autoriza o fechamento com a contagem sem consultar a diferença', async () =
   expect(vi.mocked(cash.grantApproval).mock.calls[1].slice(1,3)).toEqual(['CLOSE_DIFFERENCE',20000]);
   expect(vi.mocked(cash.closeCashSession).mock.calls[1][3]).toBe('private-value');
   expect(document.body.textContent).not.toContain('Esperado');
+});
+
+const pixSale = {...summary,order_id:'order',payment_status:'PENDING' as const,
+  payments:[{method:'PIX' as const,amount:10,received:null,change:0}]};
+const manual = {id:'receipt',orderId:'order',amount:10,provider:'manual_pix' as const,method:'pix' as const,
+  brcode:'teste',manualConfirmation:true,canConfirm:true,checkoutUrl:null,expiresAt:null,status:'awaiting_confirmation'};
+it('substitui as parcelas e só emite comprovante após PIX manual confirmado',async()=>{
+  vi.mocked(pixApi.provider).mockResolvedValueOnce('manual_pix');
+  vi.mocked(pixApi.charge).mockResolvedValueOnce(null).mockResolvedValueOnce(manual).mockResolvedValue({...manual,status:'paid'});
+  vi.stubGlobal('confirm',vi.fn().mockReturnValue(true));
+  sell.mockResolvedValueOnce(pixSale);
+  await checkout();
+  type(screen.getByLabelText('Valor a pagar'),'4');
+  click('Adicionar outra forma');
+  await waitFor(()=>expect((screen.getByText('PIX').closest('button') as HTMLButtonElement).disabled).toBe(false));
+  click('PIX');
+  key('F5');
+  await screen.findByText('Confirmar recebimento');
+  expect(sell.mock.calls[0][0].payments).toEqual([{method:'PIX',amount:10}]);
+  key('Escape');key('F5');
+  expect(screen.queryByText('Venda concluída')).toBeNull();
+  click('Confirmar recebimento');
+  await screen.findByText('✓ PIX recebido');
+  expect(pixApi.confirm).toHaveBeenCalledWith('order');
+  await screen.findByText('Venda concluída',{}, {timeout:3000});
+  expect(document.querySelector('.pdv-receipt')?.textContent).toContain('PIX · receipt');
+});
+it('retoma o PIX e permite cancelar sem emitir recibo',async()=>{
+  vi.mocked(pixApi.resume).mockResolvedValueOnce({sale:pixSale,reviews:'#42'});
+  vi.mocked(pixApi.charge).mockResolvedValue(manual);
+  await mount();
+  await screen.findByText('Cancelar PIX');
+  click('Cancelar PIX');
+  await waitFor(()=>expect(pixApi.cancel).toHaveBeenCalled());
+  expect(sell).not.toHaveBeenCalled();
+  expect(document.querySelector('.pdv-receipt')).toBeNull();
+});
+it('expiração cancela a venda antes de oferecer outro QR', async()=>{
+  vi.mocked(pixApi.resume).mockResolvedValueOnce({sale:pixSale,reviews:null});
+  vi.mocked(pixApi.charge).mockResolvedValue({...manual,expiresAt:new Date(0).toISOString()});
+  await mount();
+  await screen.findByText('Gerar novo PIX');
+  expect(pixApi.cancel).toHaveBeenCalledWith('device','order','Expirado');
+  expect(screen.queryByText('Venda concluída')).toBeNull();
+});
+it('pede documento apenas no PagBank e impede envio inválido',async()=>{
+  vi.mocked(pixApi.provider).mockResolvedValueOnce('pagbank');
+  await checkout();
+  await waitFor(()=>expect((screen.getByText('PIX').closest('button') as HTMLButtonElement).disabled).toBe(false));
+  click('PIX');
+  type(screen.getByLabelText('CPF/CNPJ do cliente'),'1234');
+  key('F5');
+  expect(sell).not.toHaveBeenCalled();
+  expect(screen.getByText(/CNPJ válido/)).toBeTruthy();
 });

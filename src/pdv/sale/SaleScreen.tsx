@@ -46,7 +46,7 @@ type Props = {
   design?: PdvDesignResolved;
   preview?: { products: Product[]; grid: boolean; item: boolean };
   ctx: Partial<Pick<DeviceContext,'slug'>> & Pick<DeviceContext, 'tenantId' | 'storeName' | 'deviceName' | 'logoUrl'>;
-  session: Pick<CashSession, 'register'>;
+  session: Pick<CashSession, 'register'> & Partial<Pick<CashSession,'id'>>;
   operator: Pick<Operator, 'name'>;
   online: boolean;
   covered?: boolean;
@@ -90,7 +90,7 @@ export function SaleScreen({ attempt: saved, deviceToken, onClosed, preview, cov
   const [receipt, setReceipt] = useState<Receipt>();
   const [cashOpen, setCashOpen] = useState(false);
   const [pix,setPix]=useState<PixAttempt>();
-  const [reviews,setReviews]=useState(0);
+  const [reviews,setReviews]=useState<string|null>(null);
   const [renew,setRenew]=useState(false);
   const pixKey='pdv-pix:'+session.id;
   useEffect(()=>{
@@ -106,7 +106,7 @@ export function SaleScreen({ attempt: saved, deviceToken, onClosed, preview, cov
           setPix({sale:result.sale});
           try{
             const saved=JSON.parse(sessionStorage.getItem(pixKey)??'null');
-            if(saved?.order===result.sale.order_id)setCart(saved.cart);
+            if(saved?.order===result.sale.order_id && Array.isArray(saved.cart?.lines))setCart(saved.cart);
           }catch{/* O resumo no servidor continua disponível. */}
         }
       }catch{/* Repete quando o aparelho estiver conectado. */}
@@ -603,7 +603,7 @@ export function SaleScreen({ attempt: saved, deviceToken, onClosed, preview, cov
       </div>
       {cashOpen && deviceToken && <CashDrawer device={deviceToken} dismiss={() => setCashOpen(false)}
         onClosed={() => { setCashOpen(false); onClosed?.(); }} />}
-      {pix&&deviceToken&&<PixPanel attempt={pix} slug={ctx.slug??''} store={ctx.storeName} token={deviceToken} online={online}
+      {pix&&deviceToken&&<PixPanel volume={design?.screensaver.sound==='ON'?design.screensaver.volume:0} attempt={pix} slug={ctx.slug??''} store={ctx.storeName} token={deviceToken} online={online}
         paid={paymentId=>{
           setReceipt({sale:{...pix.sale,payment_status:'PAID'},paymentId,lines:cart.lines,date:new Date(),store:ctx.storeName,
             device:[ctx.deviceName,'Caixa '+session.register.number].filter(Boolean).join(' · '),operator:operator.name});

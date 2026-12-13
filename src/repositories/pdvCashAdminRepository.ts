@@ -37,7 +37,7 @@ export interface CashCard {
   difference: Totals | null;
 }
 export interface CashDetail extends CashCard {
-  pix_reviews?: number;
+  pix_reviews?: string | null;
   counted: Totals | null;
   notes: string | null;
   reconciler: string | null;

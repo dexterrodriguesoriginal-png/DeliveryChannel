@@ -44,7 +44,7 @@ const decimal = (value: number) => (value / 100).toFixed(2).replace('.', ',');
 
 export function PaymentScreen({ slug, startPix, renew, attempt, cart, deviceToken, total: currentTotal, online, coupon, removeCoupon, back, closed, done }: Props) {
   const [request, setRequest] = useState(() => attempt.current?.request);
-  const [draft, setDraft] = useState<PaymentLine[] | undefined>(() => attempt.current?.lines);
+  const [draft, setDraft] = useState<PaymentLine[] | undefined>(() => attempt.current?.lines ?? (renew ? [{method:'PIX',amount:currentTotal}] : undefined));
   const total = attempt.current?.total ?? currentTotal;
   const [index, select] = useState(0);
   const [field, setField] = useState<Field>('received');
@@ -61,10 +61,10 @@ export function PaymentScreen({ slug, startPix, renew, attempt, cart, deviceToke
   React.useEffect(()=>{
     let live=true;
     if(online&&slug) void pixApi.provider(slug).then(p=>{
-      if(live){setProvider(p);if(renew&&p)setDraft([{method:'PIX',amount:total}]);}
+      if(live)setProvider(p);
     }).catch(()=>{});
     return ()=>{live=false;};
-  },[slug,online,renew,total]);
+  },[slug,online]);
   const due = remaining(total, lines);
   const result = validate(total, lines);
   const retry = error?.action === 'retry';
@@ -191,7 +191,7 @@ export function PaymentScreen({ slug, startPix, renew, attempt, cart, deviceToke
               <Icon/><span>{labels[method]}</span><kbd>{i + 1}</kbd>
             </button>;
           })}
-          <button disabled={!provider} aria-pressed={pix} title={provider?'PIX':'Conecte uma conta PIX em Configurações → Pagamentos online'}
+          <button disabled={!provider || !online} data-start={pix ? '' : undefined} aria-pressed={pix} title={provider?'PIX':'Conecte uma conta PIX em Configurações → Pagamentos online'}
            onClick={()=>{const item={method:'PIX' as const,amount:total};activate(0,item);setDraft([item]);setError(undefined);}}><QrCode/> PIX</button>
         </div>
         {pix?<div className="pay-fields"><p>Pagamento integral via PIX</p>
@@ -246,7 +246,7 @@ export function PaymentScreen({ slug, startPix, renew, attempt, cart, deviceToke
         {error?.action === 'session' ? <button className="pay-main" onClick={closed}>Abrir caixa</button> :
           <button className="pay-main" disabled={disabled} onClick={finish}>
             {busy ? <><LoaderCircle className="animate-spin"/> Finalizando…</> :
-              retry ? 'Tentar de novo' : pending && online ? 'Validando cupom…' : <>Finalizar venda <kbd>Enter</kbd></>}
+              retry ? 'Tentar de novo' : pix ? <>Gerar PIX <kbd>F5</kbd></> : pending && online ? 'Validando cupom…' : <>Finalizar venda <kbd>Enter</kbd></>}
           </button>}
       </aside>
     </div>
