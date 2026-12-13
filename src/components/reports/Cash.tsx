@@ -1,3 +1,4 @@
+import { CashExport } from './CashExport';
 import { CashDialog } from './CashDetail';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
@@ -38,8 +39,12 @@ function CashPage({ tenant, params, change, store, logo }: Props) {
   return (
     <section
       aria-label="Relatório de caixa"
-      className="min-w-0 space-y-5 text-slate-900 dark:text-slate-100"
+      className="sales-sheet cash-sheet min-w-0 space-y-5 text-slate-900 dark:text-slate-100"
     >
+      <header className="hidden items-center gap-3 print:flex">
+        {logo && <img alt="" className="size-12 object-contain" src={logo} />}
+        <h2>{store} · Relatório de caixa</h2>
+      </header>
       <FilterBar state={state} change={change} options={data?.options} />
       {state.invalid ? (
         <p role="alert">Escolha um período válido de até 366 dias.</p>
@@ -68,6 +73,12 @@ function CashPage({ tenant, params, change, store, logo }: Props) {
         </div>
       ) : (
         <>
+          <CashExport
+            tenant={tenant}
+            query={state.query}
+            data={data}
+            page={page}
+          />
           <CashCards data={data} open={open} />
           {session && (
             <CashDialog
