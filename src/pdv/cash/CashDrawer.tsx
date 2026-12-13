@@ -1,3 +1,4 @@
+import {ApprovalCard} from './ApprovalCard'
 import React,{useEffect,useState,useLayoutEffect,useRef} from 'react'
 import {ArrowDownLeft,ArrowUpRight,ArrowLeft,X,Wallet,CheckCircle2} from 'lucide-react'
 import {createCashMovement,getMyCashSummary,type Summary,type Movement,type Kind,type Reason} from '../../repositories/pdvCashRepository'
@@ -28,6 +29,7 @@ return <>
 export function CashDrawer({device,dismiss,onClosed}:{device:string;dismiss:()=>void;onClosed:()=>void}){
 const [summary,setSummary]=useState<Summary>()
 const [version,reload]=useState(0)
+const [approval,setApproval]=useState(false)
 const [kind,setKind]=useState<Kind>()
 const [reason,setReason]=useState<Reason>('COFRE')
 const [detail,setDetail]=useState('')
@@ -48,6 +50,7 @@ function choose(value:Kind){
 function back(){
  if(busy)return
  setError('')
+ if(approval)return setApproval(false)
  if(movement){setMovement(undefined);setSummary(undefined);reload(v=>v+1)}
  if(kind)setKind(undefined)
  else dismiss()
@@ -58,15 +61,20 @@ async function submit(token?:string){
  if(reason==='OUTRO'&&detail.trim().length<3)return setError('Descreva o motivo em pelo menos 3 caracteres.')
  setError('');setBusy(true)
  try{setMovement(await createCashMovement(device,kind,cents,reason,reason==='OUTRO'?detail:'',key.current,token))}
- catch(e){setError(toPdvError(e).message)}
- finally{setBusy(false)}
+ catch(e){
+ const err=toPdvError(e)
+ if(err.code==='APPROVAL_REQUIRED'||err.code==='APPROVAL_INVALID'){setApproval(true);if(token)setError(err.message)}
+ else setError(err.message)
+ }
+ finally{if(token)setApproval(false);setBusy(false)}
 }
 const ref=useCheckoutDialog(e=>{
  if(e.key==='Escape'){back();return true}
+ if(approval)return false
  if(e.key==='Enter'&&!(e.target instanceof HTMLButtonElement)){if(!e.repeat)void submit();return true}
  return false
 })
-const title=movement?'Movimento registrado':kind?labels[kind]:'Caixa'
+const title=approval?'Autorização do gerente':movement?'Movimento registrado':kind?labels[kind]:'Caixa'
 useLayoutEffect(()=>{
  const dialog=ref.current!
  dialog.scrollTop=0
@@ -75,7 +83,7 @@ useLayoutEffect(()=>{
 return <dialog className="cash-drawer" ref={ref} aria-label={title} onCancel={e=>{e.preventDefault();back()}}>
 <header><button aria-label={kind?'Voltar':'Sair do caixa'} disabled={busy} onClick={back}>{kind?<ArrowLeft/>:<X/>}</button><h2>{title}</h2></header>
 <fieldset disabled={busy}>
-{movement?<><CheckCircle2/><h3>{labels[movement.kind]} · {formatBRL(movement.amount)}</h3><p>{movement.reason}</p><button data-focus onClick={back}>Voltar ao caixa</button></>:kind?<>
+{approval?<ApprovalCard device={device} cents={cents!} closing={false} authorize={submit}/>:movement?<><CheckCircle2/><h3>{labels[movement.kind]} · {formatBRL(movement.amount)}</h3><p>{movement.reason}</p><button data-focus onClick={back}>Voltar ao caixa</button></>:kind?<>
 <label>Valor (R$)<input inputMode="decimal" value={raw} onChange={e=>setRaw(e.target.value)}/></label>
 <MoneyPad pad={k=>setRaw(v=>k==='C'?'':k==='⌫'?v.slice(0,-1):v+(k===','&&!v?'0,':k))}/>
 <h3>Motivo</h3>
