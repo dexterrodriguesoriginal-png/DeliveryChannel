@@ -201,7 +201,17 @@ export class PaymentService {
     const p = await this.store.payment(orderId);
     if (p && (order.status === 'CANCELLED' || order.payment_status === 'REFUNDED')) return { ...paymentView(p, false)!, status: order.status === 'CANCELLED' ? 'cancelled' : 'refunded', brcode: null, checkoutUrl: null };
     if (p) await this.refresh(p, order, email);
-    return paymentView(p ? await this.store.payment(orderId) : null, canReceivePayment(order));
+    const current = p ? await this.store.payment(orderId) : null;
+    // Cancellation can win the order lock during refresh. A late provider receipt
+    // is marked paid for reconciliation, but must never complete the POS sale.
+    if (order.origin === 'pos' && current?.method === 'pix' && current.status === 'paid') {
+      const latest = await this.store.order(userId, orderId);
+      if (latest.status === 'CANCELLED') {
+        return { ...paymentView(current, false)!, status: 'cancelled', brcode: null, checkoutUrl: null };
+      }
+      if (latest.payment_status !== 'PAID') throw new PaymentError('ORDER_NOT_CONFIRMABLE', 409);
+    }
+    return paymentView(current, canReceivePayment(order));
   }
   async manualConfirm(userId: string, orderId: string) {
     const order = await this.store.order(userId, orderId);

@@ -47,3 +47,14 @@ it('mantém o checkout do cliente', async () => {
   await create('infinitepay');
   expect(rpc).not.toHaveBeenCalled();
 });
+
+it('não libera venda cancelada durante a consulta ao provedor', async () => {
+  const order = vi.fn()
+    .mockResolvedValueOnce({ origin: 'pos', status: 'DELIVERED', payment_status: 'PENDING' })
+    .mockResolvedValueOnce({ origin: 'pos', status: 'CANCELLED', payment_status: 'PENDING' });
+  const payment = vi.fn()
+    .mockResolvedValueOnce({ method: 'pix', status: 'pending' })
+    .mockResolvedValueOnce({ method: 'pix', status: 'paid' });
+  const service = new PaymentService({ order, payment } as unknown as PaymentStore, {});
+  await expect(service.status('user', '', 'order')).resolves.toMatchObject({ status: 'cancelled', brcode: null });
+});
