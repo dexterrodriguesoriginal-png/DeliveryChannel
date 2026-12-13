@@ -20,7 +20,7 @@ Código do PDV novo. Plano completo, decisões aprovadas e mockups: `docs/pdv/pl
 
 Na fase `ready`, use a referência ou F9 para adicionar produtos. Aceita `3*SKU` e `0,350*código`.
 O pedido fica em memória no `PdvShell` durante o bloqueio. F7 consulta o desconto sem consumir o cupom.
-F5 informa que o pagamento virá depois. Consulte [contratos, atalhos e testes da E8](../../docs/pdv/codex/E8_sale_screen.md).
+F5 abre o [pagamento da E14](../../docs/pdv/codex/E14_payment.md) com até quatro formas, troco e comprovante de 80 mm. Após concluir, use F8 para imprimir e F2 para iniciar outra venda. Consulte [contratos, atalhos e testes da E8](../../docs/pdv/codex/E8_sale_screen.md).
 
 ## E9 · Aparência da venda
 

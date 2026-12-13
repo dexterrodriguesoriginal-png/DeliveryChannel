@@ -1,3 +1,5 @@
+import { PaymentScreen, type Attempt } from '../payment/PaymentScreen';
+import { SaleDone, type Receipt } from '../payment/SaleDone';
 import type { Delivery } from '../screensaver/keyBuffer';
 import type { PdvDesignResolved } from '../design/types';
 import type { SelectedProductOption } from '../../types';
@@ -35,6 +37,9 @@ const labels = {
 type Key = keyof typeof labels;
 type Panel = 'Adicionais' | 'Quantidade' | 'Excluir item' | 'Nova venda' | 'Sair' | 'Cupom' | 'Peso';
 type Props = {
+  attempt?: React.RefObject<Attempt | null>;
+  deviceToken?: string;
+  onClosed?: () => void;
   design?: PdvDesignResolved;
   preview?: { products: Product[]; grid: boolean; item: boolean };
   ctx: Pick<DeviceContext, 'tenantId' | 'storeName' | 'deviceName' | 'logoUrl'>;
@@ -49,7 +54,7 @@ type Props = {
   onLogout: () => void;
 };
 const money = (cents: number) => formatBRL(cents / 100);
-const payment = 'Pagamento chega na próxima etapa';
+
 
 function Clock() {
   const [now, setNow] = useState(() => new Date());
@@ -60,7 +65,7 @@ function Clock() {
   return <time>{now.toLocaleString('pt-BR')}</time>;
 }
 
-export function SaleScreen({ preview, covered, delivery, onSaleEnded, design, ctx, session, operator, online, cart, setCart, onLogout }: Props) {
+export function SaleScreen({ attempt: saved, deviceToken, onClosed, preview, covered, delivery, onSaleEnded, design, ctx, session, operator, online, cart, setCart, onLogout }: Props) {
   const logo = (design?.colors.mode === 'DARK' && design.brand.logo_dark) || design?.brand.logo || ctx.logoUrl;
   const [products, setProducts] = useState<Product[]>(preview?.products ?? []);
   const [reload, setReload] = useState(0);
@@ -76,6 +81,14 @@ export function SaleScreen({ preview, covered, delivery, onSaleEnded, design, ct
   const [choices, setChoices] = useState<SelectedProductOption[]>([]);
   const [pendingQty, setPendingQty] = useState(1);
   const [pending, setPending] = useState<Product>();
+  const local = useRef<Attempt | null>(null);
+  const attempt = saved ?? local;
+  const [paying, setPaying] = useState(() => !!attempt.current);
+  const [receipt, setReceipt] = useState<Receipt>();
+  const checkingOut = paying || !!receipt;
+  const reprice = useRef(false);
+  const latestCart = useRef(cart);
+  React.useLayoutEffect(() => { latestCart.current = cart; }, [cart]);
   const [notice, setNotice] = useState('');
   const input = useRef<HTMLInputElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -86,12 +99,12 @@ export function SaleScreen({ preview, covered, delivery, onSaleEnded, design, ct
   const showItem = preview ? preview.item : recent && !!selected;
   const grid = preview?.grid ?? manualGrid ?? (!showItem && design?.layout.rest_panel === 'PRODUCTS');
   React.useLayoutEffect(() => {
-    if (preview) return;
+    if (preview || checkingOut) return;
     setRecent(!!selected);
     if (!selected) return;
     const timer = setTimeout(() => setRecent(false), HERO_REST_MS);
     return () => clearTimeout(timer);
-  }, [selected, preview]);
+  }, [selected, preview, checkingOut]);
   const matches = grid && !term ? filterByTab(allMatches, category) : allMatches;
   const results = grid ? matches : term ? matches.slice(0, 8) : [];
   const coupon = useCoupon(ctx.tenantId, cart, online && !preview);
@@ -107,6 +120,13 @@ export function SaleScreen({ preview, covered, delivery, onSaleEnded, design, ct
       .then((data) => {
         if (!live) return;
         setProducts(data);
+        if (reprice.current) {
+          reprice.current = false;
+          const prices = new Map(data.map(product => [product.id, product]));
+          setCart({ ...latestCart.current, lines: latestCart.current.lines.map(line => ({
+            ...line, product: prices.get(line.product.id) ?? line.product,
+          })) });
+        }
         setCategory(key => filterByTab(data, key).length ? key : '');
       })
       .catch((e) => {
@@ -125,12 +145,12 @@ export function SaleScreen({ preview, covered, delivery, onSaleEnded, design, ct
     };
   }, [ctx.tenantId, reload]);
   useEffect(() => {
-    if (preview) return;
+    if (preview || checkingOut) return;
     if (panel) {
       dialog.current?.showModal();
       dialog.current?.querySelector('input')?.select();
     } else if (online) input.current?.focus();
-  }, [panel, online, loading]);
+  }, [panel, online, loading, checkingOut]);
   useEffect(() => {
     if (preview) return;
     document.querySelector('.sale-line[aria-pressed=true]')?.scrollIntoView?.({ block: 'nearest' });
@@ -232,7 +252,10 @@ export function SaleScreen({ preview, covered, delivery, onSaleEnded, design, ct
         if (selected) setValue(displayQty(selected.qty, selected.product.soldByWeight));
         return selected ? setPanel('Quantidade') : setNotice('Selecione um item do pedido.');
       case 'F5':
-        return setNotice(payment);
+        if (!cart.lines.length) return setNotice('Adicione itens antes de fechar a venda.');
+        if (reprice.current) return setNotice('Atualize o catálogo antes de fechar a venda.');
+        if (!preview && deviceToken) setPaying(true);
+        return;
       case 'F7':
         return selected ? setPanel('Cupom') : setNotice('Adicione um produto antes de aplicar um cupom.');
       case 'F9':
@@ -244,9 +267,10 @@ export function SaleScreen({ preview, covered, delivery, onSaleEnded, design, ct
     }
   }
   useEffect(() => {
-    if (preview || !online) return;
+    if (preview || checkingOut) return;
     function keydown(e: KeyboardEvent) {
       if (e.altKey || e.ctrlKey || e.metaKey || e.isComposing) return;
+      if (!online && (e.key !== 'F5' || panel)) return;
       if (e.key === 'Escape') {
         e.preventDefault();
         if (!panel) {
@@ -293,13 +317,14 @@ export function SaleScreen({ preview, covered, delivery, onSaleEnded, design, ct
   const [submitBuffered, setSubmitBuffered] = useState(false);
   React.useLayoutEffect(() => {
     if (!covered) return;
+    setReceipt(undefined);
     close();
     search('');
     setCategory('');
     setGrid(undefined);
   }, [covered]);
   React.useLayoutEffect(() => {
-    if (!delivery) return;
+    if (!delivery || checkingOut) return;
     delivery.current = (text, key) => {
       if (key === 'F2' || key === 'F9') return action(key);
       input.current?.focus();
@@ -315,13 +340,13 @@ export function SaleScreen({ preview, covered, delivery, onSaleEnded, design, ct
     if (online) submit();
   }, [submitBuffered]);
   function shortcut(key: Key) {
-    const disabled = ['F4', 'F5', 'F6', 'F8', 'F10'].includes(key);
+    const disabled = ['F4', 'F6', 'F8', 'F10'].includes(key);
     const button = (
       <button
         key={key}
         type="button"
-        className={key === 'F9' ? 'accent' : 'tile'}
-        title={key === 'F5' ? payment : disabled ? 'Em breve' : undefined}
+        className={key === 'F9' || key === 'F5' ? 'accent' : 'tile'}
+        title={disabled ? 'Em breve' : undefined}
         disabled={disabled}
         onClick={() => action(key)}
       >
@@ -329,13 +354,7 @@ export function SaleScreen({ preview, covered, delivery, onSaleEnded, design, ct
         {key === 'F9' && grid ? 'Voltar' : labels[key]}
       </button>
     );
-    return key === 'F5' ? (
-      <span key={key} className="payment-soon" title={payment} onClick={() => action('F5')}>
-        {button}
-      </span>
-    ) : (
-      button
-    );
+    return button;
   }
   return (
     <section className="sale" data-motion={design?.motion} data-testid="pdv-ready">
@@ -538,6 +557,25 @@ export function SaleScreen({ preview, covered, delivery, onSaleEnded, design, ct
           Sair (trocar operador)
         </button>
       </div>
+      {paying && deviceToken && <PaymentScreen attempt={attempt} deviceToken={deviceToken} cart={cart} online={online}
+        total={total} coupon={coupon} removeCoupon={() => setCart({ ...cart, couponCode: undefined })}
+        closed={() => { setPaying(false); onClosed?.(); }}
+        back={(message = '', refresh = false) => {
+          setPaying(false);
+          setNotice(message);
+          if (refresh) {
+            reprice.current = true;
+            setReload(n => n + 1);
+          }
+        }}
+        done={sale => {
+          setReceipt({ sale, lines: cart.lines, date: new Date(), store: ctx.storeName,
+            device: [ctx.deviceName, 'Caixa ' + session.register.number].filter(Boolean).join(' · '),
+            operator: operator.name });
+          setPaying(false);
+          reset();
+        }} />}
+      {receipt && <SaleDone receipt={receipt} close={() => setReceipt(undefined)} />}
       {panel && online && (
         <dialog ref={dialog} className="sale-dialog" aria-label={panel} onCancel={close}>
           <form onSubmit={confirm}>

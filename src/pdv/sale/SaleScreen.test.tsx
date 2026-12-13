@@ -1,4 +1,9 @@
 // @vitest-environment happy-dom
+import { SaleScreen } from './SaleScreen';
+import { add, emptyCart } from './cart';
+import { createPdvSale, type PdvSaleSummary } from '../../repositories/pdvSaleRepository';
+import { PdvError } from '../pdvErrors';
+vi.mock('../../repositories/pdvSaleRepository', () => ({ createPdvSale: vi.fn() }));
 import React from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
@@ -116,7 +121,8 @@ it('aceita leitor rápido sem foco, bloqueia atalhos em modal e preserva a chave
   scan('123456');
   expect(newSaleKey).toHaveBeenCalledTimes(1);
   expect(key('F5')).toBe(false);
-  expect(screen.getByText(/Pagamento chega/)).toBeTruthy();
+  expect(screen.getByRole('dialog', { name: 'Pagamento' })).toBeTruthy();
+  key('Escape');
   key('F11');
   click('Cancelar');
   key('F2');
@@ -329,4 +335,154 @@ it('mostra economia e substitui a foto quebrada do item pela categoria', async (
   expect(photo.getAttribute('src')).toBe('/leite.jpg');
   fireEvent.error(photo);
   expect(current()?.querySelector('.sale-photo b')?.textContent).toBe('B');
+});
+
+const sell = vi.mocked(createPdvSale);
+const summary = {
+  order_number: 42, subtotal: 10, total_amount: 10, discount: 0, payment_status: 'PAID',
+  payments: [{ method: 'CASH', amount: 10, received: 20, change: 10 }], replayed: true,
+} as PdvSaleSummary;
+const payButton = () => screen.getByRole('button', { name: /Finalizar venda/ }) as HTMLButtonElement;
+async function checkout() {
+  await mount();
+  scan('123456');
+  key('F5');
+}
+it('avisa sem itens, prende o foco, divide e devolve o foco à referência', async () => {
+  await mount();
+  key('F5');
+  expect(screen.getByText(/Adicione itens antes/)).toBeTruthy();
+  scan('123456');
+  click('Fechamento');
+  expect(screen.getByText(/PIX · em breve/).closest('button')?.disabled).toBe(true);
+  expect((screen.getByLabelText('Valor recebido') as HTMLInputElement).value).toContain('10,00');
+  type(screen.getByLabelText('Valor recebido'), '9');
+  expect(screen.getByText(/recebido é menor/)).toBeTruthy();
+  expect(payButton().disabled).toBe(true);
+  type(screen.getByLabelText('Valor recebido'), '20');
+  expect(screen.getByText(/Troco.*10,00/)).toBeTruthy();
+  key('3');
+  type(screen.getByLabelText('Valor a pagar'), '4');
+  expect(payButton().disabled).toBe(true);
+  click('Adicionar outra forma');
+  expect((screen.getByLabelText('Valor recebido') as HTMLInputElement).value).toContain('6,00');
+  expect(payButton().disabled).toBe(false);
+  payButton().focus();
+  key('Tab');
+  expect(document.activeElement).toBe(screen.getByText(/Voltar · Esc/));
+  key('F11');
+  key('Escape');
+  expect(document.activeElement).toBe(input());
+});
+it('só envia uma vez, repete a mesma tentativa e imprime a venda recuperada', async () => {
+  let fail!: (error: Error) => void;
+  sell.mockImplementationOnce(() => new Promise((_, reject) => { fail = reject; })).mockResolvedValueOnce(summary);
+  await checkout();
+  type(screen.getByLabelText('Valor recebido'), '20');
+  const button = payButton();
+  fireEvent.click(button);
+  fireEvent.click(button);
+  key('Enter');
+  expect(screen.getByRole('dialog').getAttribute('aria-busy')).toBe('true');
+  expect(sell).toHaveBeenCalledTimes(1);
+  expect(document.body.textContent).not.toContain('device');
+  fail(new PdvError('timeout', 'NETWORK'));
+  await screen.findByText('Tentar de novo');
+  key('Escape');
+  expect(screen.getByLabelText('Valor recebido').closest('fieldset')?.disabled).toBe(true);
+  click('Tentar de novo');
+  await screen.findByText('Venda concluída');
+  expect(sell.mock.calls[1][0]).toBe(sell.mock.calls[0][0]);
+  expect(sell.mock.calls[0][0].payments).toEqual([{ method:'CASH', amount:10, received:20 }]);
+  expect(screen.getByText('Pedido vazio')).toBeTruthy();
+  const receipt = document.querySelector('.pdv-receipt')!;
+  for (const text of ['Leite','Lia','Troco','Documento sem valor fiscal']) expect(receipt.textContent).toContain(text);
+  vi.stubGlobal('print', vi.fn().mockImplementationOnce(() => { throw new Error(); }));
+  key('F8');
+  expect(window.print).toHaveBeenCalledOnce();
+  expect(screen.getByText(/Use Ctrl\+P/)).toBeTruthy();
+  key('F2');
+  scan('123456');
+  expect(newSaleKey).toHaveBeenCalledTimes(2);
+});
+it('atualiza o catálogo em divergência e conserva o pedido', async () => {
+  sell.mockRejectedValueOnce(new PdvError('', 'PAYMENT_TOTAL_MISMATCH'));
+  await checkout();
+  vi.mocked(loadCatalog).mockResolvedValueOnce([bread, { ...milk, priceCents: 1100 }]);
+  key('Enter');
+  await screen.findByText(/O total mudou/);
+  await waitFor(() => expect(document.querySelector('.sale-total')?.textContent).toContain('11,00'));
+  expect(loadCatalog).toHaveBeenCalledTimes(2);
+});
+it('aguarda a prévia e permite tirar o cupom sem permissão', async () => {
+  sell.mockRejectedValueOnce(new PdvError('', 'DISCOUNT_FORBIDDEN'));
+  vi.mocked(previewCoupon).mockResolvedValue({ valid:true, discount:1, message:'Aplicado' } as Awaited<ReturnType<typeof previewCoupon>>);
+  await mount();
+  scan('123456');
+  key('F7');
+  type(screen.getByRole('dialog').querySelector('input')!, 'teste');
+  click('Confirmar');
+  key('F5');
+  expect(screen.getByRole('button', {name:'Validando cupom…'})).toBeTruthy();
+  await screen.findByRole('button', {name:/Finalizar venda/});
+  key('Enter');
+  await screen.findByText(/permissão para aplicar/);
+  click('Continuar sem cupom');
+  expect((screen.getByLabelText('Valor recebido') as HTMLInputElement).value).toContain('10,00');
+});
+it('orienta a reabertura do caixa', async () => {
+  sell.mockRejectedValueOnce(new PdvError('', 'CASH_SESSION_REQUIRED'));
+  await checkout();
+  key('Enter');
+  await screen.findByText(/O caixa está fechado/);
+  expect(screen.getByText('Abrir caixa')).toBeTruthy();
+});
+it('não envia quando a conexão cai', async () => {
+  await checkout();
+  const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+  try {
+    fireEvent(window, new Event('offline'));
+    key('Enter');
+    expect(screen.getByText(/A venda só é finalizada com internet/)).toBeTruthy();
+    expect(sell).not.toHaveBeenCalled();
+  } finally { online.mockRestore(); }
+});
+
+it('preserva a tentativa mesmo após bloquear e desbloquear o caixa', async () => {
+  sell.mockRejectedValueOnce(new PdvError('timeout', 'NETWORK')).mockResolvedValueOnce(summary);
+  await checkout();
+  key('2');
+  key('Enter');
+  await screen.findByText('Tentar de novo');
+  click('Bloquear');
+  await unlock();
+  click('Tentar de novo');
+  await screen.findByText('Venda concluída');
+  expect(sell.mock.calls[1][0]).toBe(sell.mock.calls[0][0]);
+});
+
+it('encerra uma vez e mantém as duas linhas no comprovante até o protetor', async () => {
+  const cart = add(add(emptyCart, milk, 1, 'a'), bread, 0.5, 'b');
+  const props = {
+    cart, setCart: vi.fn(), onSaleEnded: vi.fn(), onLogout: vi.fn(), online: true,
+    ctx: { tenantId: 't', storeName: 'Loja', logoUrl: null, deviceName: 'Balcão' },
+    operator, session: { register: { id: 'c', name: 'Principal', number: 1 } },
+    deviceToken: 'device',
+  };
+  sell.mockResolvedValueOnce({ ...summary, subtotal:15, total_amount:15, replayed:false,
+    payments:[{ method:'CASH', amount:15, received:20, change:5 }] });
+  const { rerender } = render(<SaleScreen {...props}/>);
+  await waitFor(() => expect(screen.queryByLabelText('Carregando produtos')).toBeNull());
+  key('F5');
+  fireEvent.click(screen.getByRole('button', { name:'2' }));
+  fireEvent.click(screen.getByRole('button', { name:'0' }));
+  key('Enter');
+  await screen.findByText('Venda concluída');
+  expect(props.setCart).toHaveBeenCalledWith(emptyCart);
+  expect(props.onSaleEnded).toHaveBeenCalledOnce();
+  expect(sell.mock.calls[0][0].payments).toEqual([{method:'CASH', amount:15, received:20}]);
+  const text = document.querySelector('.pdv-receipt')?.textContent;
+  for (const part of ['Pão','0,500 kg','Leite','Balcão','Caixa 1']) expect(text).toContain(part);
+  rerender(<SaleScreen {...props} covered cart={emptyCart}/>);
+  expect(screen.queryByText('Venda concluída')).toBeNull();
 });
