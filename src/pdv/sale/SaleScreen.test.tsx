@@ -807,3 +807,53 @@ it('submits E18 camera labels and stops tracks when leaving products', async () 
   expect(document.querySelector('.sale-line')?.textContent).toContain('0,350 kg');
   vi.restoreAllMocks();
 });
+
+import { returnsApi } from '../returns/returns';
+import * as cashApi from '../../repositories/pdvCashRepository';
+it.each([1366, 1024, 360])('F6 devolve sem perder itens ou chave em %i px', async width => {
+  viewport(width);
+  const self = width !== 1024;
+  const sale = { id: 'order', number: 7, total: 2, operator: 'Lia', created_at: new Date().toISOString() };
+  const item = { name: 'Leite', quantity: 1 };
+  vi.spyOn(returnsApi, 'find').mockResolvedValue({
+    ...sale, self, payments: { CREDIT: 2 },
+    items: [{ ...item, id: 'line', net: 2, returned: 0, allowed: true }],
+  });
+  const create = vi.spyOn(returnsApi, 'create').mockResolvedValue({
+    ...sale, refunds: { CREDIT: 2 }, reason: 'Troca', approver: 'Gil',
+    items: [{ ...item, amount: 2, restocked: true }],
+  });
+  await mount();
+  if (width === 360) fireEvent.click(screen.getByLabelText('Menu'));
+  if (width === 1366) key('F6');
+  else click('F6');
+  type(screen.getByLabelText('Número do pedido ou cupom'), '7');
+  click('Localizar venda');
+  fireEvent.click(await screen.findByText('Devolver tudo'));
+  fireEvent.click(screen.getByText(/Continuar ·/));
+  type(screen.getByLabelText('Motivo'), 'Troca');
+  if (self) {
+    create.mockRejectedValueOnce(new TypeError('network'));
+    click('Confirmar devolução');
+    await screen.findByText(/Sem conexão com o servidor/);
+    click('Confirmar devolução');
+    expect(create.mock.calls[1][5]).toEqual(create.mock.calls[0][5]);
+  } else {
+    const grant = vi.spyOn(cashApi, 'grantApproval')
+      .mockResolvedValueOnce({ok:false,reason:'DENIED'})
+      .mockResolvedValueOnce({ok:true,approval_token:'test',approver_name:'Gil',expires_at:new Date().toISOString()});
+    click('Solicitar autorização');
+    type(screen.getByLabelText('Usuário do gerente'), 'gil');
+    type(screen.getByLabelText('PIN do gerente'), '1234');
+    click('Autorizar e confirmar');
+    await screen.findByText(/não pode autorizar/);
+    expect(create).not.toHaveBeenCalled();
+    type(screen.getByLabelText('PIN do gerente'), '1234');
+    click('Autorizar e confirmar');
+    await waitFor(() => expect(grant).toHaveBeenCalledTimes(2));
+  }
+  await screen.findByText('Imprimir', {selector: '.return-dialog button'});
+  expect(document.querySelector('.pdv-receipt')?.textContent).toContain('Estorno manual');
+  expect(create.mock.calls.at(-1)?.[2]).toEqual([{ id:'line', quantity:1, damaged:false }]);
+  vi.restoreAllMocks();
+});

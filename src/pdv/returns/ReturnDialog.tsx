@@ -1,3 +1,5 @@
+import { Receipt, manual } from './Receipt';
+import './returns.css';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { ApprovalCard } from '../cash/ApprovalCard';
 import { formatBRL, toPdvError } from '../pdvErrors';
@@ -14,7 +16,6 @@ const steps = [
   'Reimprimir',
 ];
 const reasons = ['Arrependimento', 'Defeito', 'Produto errado', 'Troca', 'Vencido', 'Outro'];
-export const manual = 'Estorno manual pelo operador/maquininha/banco — confira';
 type Props = { device: string; online: boolean; store: string; close: () => void };
 export function ReturnDialog({ device, online, store, close }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -238,11 +239,7 @@ export function ReturnDialog({ device, online, store, close }: Props) {
         {step === 3 && (
           <ApprovalCard returning closing={false} device={device} cents={total} authorize={submit} />
         )}
-        {step === 4 && receipt && (
-          <strong>
-            {store} · #{receipt.number} · {formatBRL(receipt.total)}
-          </strong>
-        )}
+        {step === 4 && receipt && <Receipt store={store} receipt={receipt} />}
         {busy && <p role="status">Processando…</p>}
         {error && <p role="alert">{error}</p>}
       </fieldset>
