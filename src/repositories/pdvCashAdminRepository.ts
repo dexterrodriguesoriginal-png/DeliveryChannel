@@ -26,6 +26,8 @@ export interface CashCard {
   opening_float: number;
   status: 'OPEN' | 'CLOSED' | 'RECONCILED';
   sale_count: number;
+  return_count?: number;
+  return_total?: number;
   total: number;
   last_sale: Sale | null;
   expected: Totals;
@@ -37,6 +39,7 @@ export interface CashCard {
   difference: Totals | null;
 }
 export interface CashDetail extends CashCard {
+  returns?: import('../pdv/returns/returns').ReturnReceipt[];
   pix_reviews?: string | null;
   counted: Totals | null;
   notes: string | null;
