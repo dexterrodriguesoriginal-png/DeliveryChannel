@@ -1,3 +1,4 @@
+import { WeightPanel, kilos } from './WeightPanel';
 import { scaleApi } from '../../repositories/pdvScaleRepository';
 import { parseScaleLabel, type ScaleFormat } from './scaleLabel';
 import { scaleItem } from './scaleItem';
@@ -100,6 +101,7 @@ export function SaleScreen({ attempt: saved, deviceToken, onClosed, preview, cov
   const [recent, setRecent] = useState(false);
   const [panel, setPanel] = useState<Panel | null>(null);
   const [value, setValue] = useState('');
+  const [grams, setGrams] = useState(false);
   const [choices, setChoices] = useState<SelectedProductOption[]>([]);
   const [pendingQty, setPendingQty] = useState(1);
   const [pending, setPending] = useState<Product>();
@@ -249,6 +251,7 @@ export function SaleScreen({ attempt: saved, deviceToken, onClosed, preview, cov
     try {
       if (product.soldByWeight && prefix === undefined) {
         setPending(product);
+        setGrams(false);
         setPanel('Peso');
         setValue('');
         setNotice('');
@@ -302,7 +305,7 @@ export function SaleScreen({ attempt: saved, deviceToken, onClosed, preview, cov
         if (!validateOptionSelection(pending.groups, choices).valid) return;
         return insert(pending, pendingQty);
       }
-      if (panel === 'Peso' && pending) return insert(pending, quantity(value, true));
+      if (panel === 'Peso' && pending) return insert(pending, kilos(value, grams));
       if (panel === 'Quantidade' && selected) setCart(edit(cart, selected.key, value));
       if (panel === 'Excluir item' && selected) {
         if (cart.lines.length === 1) setGrid(undefined);
@@ -702,7 +705,11 @@ export function SaleScreen({ attempt: saved, deviceToken, onClosed, preview, cov
             {panel === 'Sair' && 'Descartar a venda e sair? O caixa continuará aberto.'}
             {panel === 'Nova venda' && 'Descartar os itens deste pedido?'}
             {panel === 'Excluir item' && 'Excluir ' + selected?.product.name + ' do pedido?'}
-            {(panel === 'Quantidade' || panel === 'Peso' || panel === 'Cupom') && (
+            {panel === 'Peso' && pending && (
+              <WeightPanel name={pending.name} price={pending.priceCents} value={value} grams={grams}
+                unit={setGrams} change={text => { setValue(text); setNotice(''); }} />
+            )}
+            {(panel === 'Quantidade' || panel === 'Cupom') && (
               <label>
                 {panel === 'Cupom' ? 'Código do cupom' : (pending ?? selected?.product)?.name}
                 <input
