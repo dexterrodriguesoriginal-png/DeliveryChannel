@@ -857,3 +857,32 @@ it.each([1366, 1024, 360])('F6 devolve sem perder itens ou chave em %i px', asyn
   expect(create.mock.calls.at(-1)?.[2]).toEqual([{ id:'line', quantity:1, damaged:false }]);
   vi.restoreAllMocks();
 });
+
+it('F6 preserva o carrinho e permite voltar dos passos sem perder quantidades', async () => {
+  await mount();
+  scan('123456');
+  key('F6');
+  expect(screen.getByText(/Conclua ou descarte a venda antes de devolver/)).toBeTruthy();
+  expect(document.querySelector('.sale-line')?.textContent).toContain('Leite');
+  expect(screen.queryByLabelText('Número do pedido ou cupom')).toBeNull();
+  cleanup();
+  await mount();
+  const find = vi.spyOn(returnsApi, 'find').mockResolvedValue({
+    id: 'order', number: 8, total: 2, operator: 'Lia', created_at: new Date().toISOString(),
+    self: false, payments: { CASH: 2 },
+    items: [{ name: 'Pão', quantity: 1, id: 'line', net: 2, returned: 0, allowed: true }],
+  });
+  key('F6');
+  type(screen.getByLabelText('Número do pedido ou cupom'), '8');
+  click('Localizar venda');
+  type(await screen.findByLabelText('A devolver Pão'), '0,125');
+  fireEvent.click(screen.getByText(/Continuar ·/));
+  type(screen.getByLabelText('Motivo'), 'Defeito');
+  click('Solicitar autorização');
+  const cancel = () => fireEvent(screen.getByRole('dialog', {name:'Devolução'}), new Event('cancel', {cancelable:true}));
+  cancel();
+  expect((screen.getByLabelText('Motivo') as HTMLSelectElement).value).toBe('Defeito');
+  cancel();
+  expect((screen.getByLabelText('A devolver Pão') as HTMLInputElement).value).toBe('0,125');
+  find.mockRestore();
+});
