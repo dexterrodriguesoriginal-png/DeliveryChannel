@@ -1,3 +1,5 @@
+import { transition, type Step } from './steps';
+import { Menu } from 'lucide-react';
 import { usePdvLayout } from '../device/usePdvLayout';
 import { ScalePanel } from '../scale/ScalePanel';
 import { useScale } from '../scale/useScale';
@@ -118,7 +120,14 @@ export function SaleScreen({ attempt: saved, deviceToken, onClosed, preview, cov
   const [pending, setPending] = useState<Product>();
   const local = useRef<Attempt | null>(null);
   const attempt = saved ?? local;
-  const [paying, setPaying] = useState(() => !!attempt.current);
+  const phone = layout === 'phone';
+  const [step, setStep] = useState<Step>(() => attempt.current ? 'Pagamento' : 'Produtos');
+  const paying = step === 'Pagamento';
+  const viewingCart = phone && step === 'Carrinho';
+  const menu = useRef<HTMLDialogElement>(null);
+  function setPaying(open: boolean) {
+    setStep(open ? 'Pagamento' : transition(step, 'back', cart.lines.length));
+  }
   const [receipt, setReceipt] = useState<Receipt>();
   const [cashOpen, setCashOpen] = useState(false);
   const [pix,setPix]=useState<PixAttempt>();
@@ -165,7 +174,7 @@ export function SaleScreen({ attempt: saved, deviceToken, onClosed, preview, cov
   const tabs = useMemo(() => buildTabs(products), [products]);
   const { term, prefix, matches: allMatches, exact, ambiguous } = index(query);
   const showItem = preview ? preview.item : recent && !!selected;
-  const grid = preview?.grid ?? manualGrid ?? (!showItem && design?.layout.rest_panel === 'PRODUCTS');
+  const grid = preview?.grid ?? (phone || (manualGrid ?? (!showItem && design?.layout.rest_panel === 'PRODUCTS')));
   React.useLayoutEffect(() => {
     if (preview || checkingOut) return;
     setRecent(!!selected);
@@ -218,7 +227,7 @@ export function SaleScreen({ attempt: saved, deviceToken, onClosed, preview, cov
       dialog.current?.showModal();
       if (panel === 'Peso' && liveWeight) dialog.current?.focus();
       else if (panel !== 'Balança') dialog.current?.querySelector('input')?.select();
-    } else if (online) input.current?.focus();
+    } else if (online && !phone) input.current?.focus();
   }, [panel, online, loading, checkingOut]);
   useEffect(() => {
     if (preview) return;
@@ -234,9 +243,10 @@ export function SaleScreen({ attempt: saved, deviceToken, onClosed, preview, cov
     setNotice('');
     setValue('');
     setPending(undefined);
-    input.current?.focus();
+    if (!phone) input.current?.focus();
   }
   function reset() {
+    setStep(transition(step, 'done', 0));
     onSaleEnded?.();
     setCart(emptyCart);
     search('');
@@ -273,7 +283,7 @@ export function SaleScreen({ attempt: saved, deviceToken, onClosed, preview, cov
       insert(product, quantity(prefix ?? '1', product.soldByWeight));
     } catch (e) {
       setNotice((e as Error).message);
-      input.current?.focus();
+      if (!phone) input.current?.focus();
     }
   }
   function submit() {
@@ -336,7 +346,7 @@ export function SaleScreen({ attempt: saved, deviceToken, onClosed, preview, cov
   }
   function action(key: Key) {
     setNotice('');
-    input.current?.focus();
+    if (!phone) input.current?.focus();
     switch (key) {
       case 'F2':
         return selected ? setPanel('Nova venda') : reset();
@@ -346,11 +356,15 @@ export function SaleScreen({ attempt: saved, deviceToken, onClosed, preview, cov
       case 'F5':
         if (!cart.lines.length) return setNotice('Adicione itens antes de fechar a venda.');
         if (reprice.current) return setNotice('Atualize o catálogo antes de fechar a venda.');
-        if (!preview && deviceToken) setPaying(true);
+        if (!preview && deviceToken) {
+          if (phone) setStep(transition('Carrinho', 'next', cart.lines.length));
+          else setPaying(true);
+        }
         return;
       case 'F7':
         return selected ? setPanel('Cupom') : setNotice('Adicione um produto antes de aplicar um cupom.');
       case 'F9':
+        if (phone) return setStep('Produtos');
         search('');
         setCategory('');
         return setGrid(grid && showItem ? undefined : !grid);
@@ -361,7 +375,7 @@ export function SaleScreen({ attempt: saved, deviceToken, onClosed, preview, cov
   useEffect(() => {
     if (preview || checkingOut) return;
     function keydown(e: KeyboardEvent) {
-      if (e.altKey || e.ctrlKey || e.metaKey || e.isComposing) return;
+      if (menu.current?.open || e.altKey || e.ctrlKey || e.metaKey || e.isComposing) return;
       if (e.key === 'F1') {
         e.preventDefault();
         if (!e.repeat && (!panel || panel === 'Sair')) openDrawer();
@@ -392,7 +406,8 @@ export function SaleScreen({ attempt: saved, deviceToken, onClosed, preview, cov
       if (e.target !== input.current) {
         if (e.key.length === 1 && e.key !== ' ') {
           e.preventDefault();
-          input.current?.focus();
+          if (!phone) input.current?.focus();
+          if (viewingCart) setStep('Produtos');
           search(query + e.key);
         }
         return;
@@ -430,7 +445,7 @@ export function SaleScreen({ attempt: saved, deviceToken, onClosed, preview, cov
     if (!delivery || checkingOut) return;
     delivery.current = (text, key) => {
       if (key === 'F2' || key === 'F9') return action(key);
-      input.current?.focus();
+      if (!phone) input.current?.focus();
       search(query + text);
       if (key === 'Enter') setSubmitBuffered(true);
     };
@@ -454,7 +469,7 @@ export function SaleScreen({ attempt: saved, deviceToken, onClosed, preview, cov
         onClick={() => action(key)}
       >
         <kbd>{key}</kbd>
-        {key === 'F9' && grid ? 'Voltar' : labels[key]}
+        {key === 'F9' && grid && !phone ? 'Voltar' : labels[key]}
       </button>
     );
     return button;
@@ -462,9 +477,43 @@ export function SaleScreen({ attempt: saved, deviceToken, onClosed, preview, cov
   const cashButton = !preview && deviceToken && (
     <button className="tile cash-trigger" disabled={!online} onClick={openDrawer}>Caixa <kbd>F1</kbd></button>
   );
+  const actions = <>
+      <nav className="sale-tabs">
+        {layout !== 'desktop' && cashButton}
+        {(Object.keys(labels) as Key[]).filter(k => layout !== 'desktop' || (k !== 'F2' && k !== 'F9')).map(shortcut)}
+        <button className="tile" disabled title="Chega com a aprovação do gerente">
+          Desconto
+        </button>
+      </nav>
+      <div className="sale-status">
+        <b>● {online ? 'Online' : 'Sem conexão'}</b>
+        <span>Caixa {session.register.number} aberto</span>
+        <span>{operator.name}</span>
+        <span>PDV v2 · {ctx.deviceName}</span>
+        {ctx.deviceId && !preview && <button className="tile" disabled={!online} onClick={() => {setNotice('');setPanel('Balança');}}>
+          {scale.enabled ? <span className="scale-chip" data-live={scale.live}>Balança: {!scale.live ? 'desconectada' : scale.grams && !scale.stable ? 'estabilizando' : 'conectada'}</span> : 'Balança'}
+        </button>}
+        <Clock />
+        <button
+          className="tile"
+          onClick={() => {
+            setNotice('');
+            setPanel('Sair');
+          }}
+        >
+          Sair (trocar operador)
+        </button>
+      </div>
+  </>;
   return (
     <section className="sale" data-pdv-layout={layout} data-motion={design?.motion} data-testid="pdv-ready">
-      <aside className="sale-find">
+      {phone && <header className="phone-steps">
+        <button className="tile" aria-label="Menu" onClick={() => menu.current?.showModal()}><Menu /></button>
+        <span>{viewingCart ? '2 · Carrinho' : '1 · Produtos'} / 3</span>
+        {viewingCart && <button className="tile" onClick={() => setStep(transition(step, 'back', cart.lines.length))}>Voltar</button>}
+      </header>}
+      {!viewingCart && <aside className="sale-find">
+        {phone && showItem && selected && !term && <CurrentItem line={selected} money={money} orderSubtotal={orderSubtotal} />}
         {!grid && !term && (showItem && selected ? (
           <CurrentItem line={selected} money={money} orderSubtotal={orderSubtotal} />
         ) : (
@@ -570,8 +619,10 @@ export function SaleScreen({ attempt: saved, deviceToken, onClosed, preview, cov
             )}
           </>
         )}
-      </aside>
-      <article className="sale-order">
+      </aside>}
+      {(!phone || viewingCart) && <article className="sale-order">
+        {viewingCart && notice && <p role="status">{notice}</p>}
+        {viewingCart && <div className="flex gap-2">{shortcut('F3')}{shortcut('F11')}</div>}
         <header>
           <ReceiptText size={21} /> Pedido{' '}
           <small>
@@ -592,7 +643,7 @@ export function SaleScreen({ attempt: saved, deviceToken, onClosed, preview, cov
               aria-pressed={selected === l}
               onClick={() => {
                 setCart({ ...cart, selected: l.key });
-                input.current?.focus();
+                if (!phone) input.current?.focus();
               }}
             >
               <small>{String(i + 1).padStart(2, '0')}</small>
@@ -633,6 +684,7 @@ export function SaleScreen({ attempt: saved, deviceToken, onClosed, preview, cov
               </button>
             </div>
           )}
+          {!phone && <>
           <small>Total do pedido · prévia</small>
           <strong
             key={total}
@@ -641,34 +693,24 @@ export function SaleScreen({ attempt: saved, deviceToken, onClosed, preview, cov
           >
             {money(total)}
           </strong>
+          </>}
         </footer>
-      </article>
-      <nav className="sale-tabs">
-        {layout !== 'desktop' && cashButton}
-        {(Object.keys(labels) as Key[]).filter(k => layout !== 'desktop' || (k !== 'F2' && k !== 'F9')).map(shortcut)}
-        <button className="tile" disabled title="Chega com a aprovação do gerente">
-          Desconto
+      </article>}
+      {phone ? (
+        <dialog ref={menu} className="sale-dialog sale-menu" aria-label="Menu da venda"
+          onClick={e => { if ((e.target as Element).closest('button')) menu.current?.close(); }}>
+          <button className="tile">Fechar menu</button>
+          {actions}
+        </dialog>
+      ) : actions}
+      {phone && <footer className="phone-total">
+        <div><small>{cart.lines.length} {cart.lines.length === 1 ? 'item' : 'itens'} · Total</small>
+          <strong>{money(total)}</strong></div>
+        <button className="accent" disabled={viewingCart && !cart.lines.length}
+          onClick={() => viewingCart ? action('F5') : setStep(transition(step, 'next', cart.lines.length))}>
+          {viewingCart ? 'Pagar' : 'Ver carrinho'}
         </button>
-      </nav>
-      <div className="sale-status">
-        <b>● {online ? 'Online' : 'Sem conexão'}</b>
-        <span>Caixa {session.register.number} aberto</span>
-        <span>{operator.name}</span>
-        <span>PDV v2 · {ctx.deviceName}</span>
-        {ctx.deviceId && !preview && <button className="tile" disabled={!online} onClick={() => {setNotice('');setPanel('Balança');}}>
-          {scale.enabled ? <span className="scale-chip" data-live={scale.live}>Balança: {!scale.live ? 'desconectada' : scale.grams && !scale.stable ? 'estabilizando' : 'conectada'}</span> : 'Balança'}
-        </button>}
-        <Clock />
-        <button
-          className="tile"
-          onClick={() => {
-            setNotice('');
-            setPanel('Sair');
-          }}
-        >
-          Sair (trocar operador)
-        </button>
-      </div>
+      </footer>}
       {cashOpen && deviceToken && <CashDrawer device={deviceToken} dismiss={() => setCashOpen(false)}
         onClosed={() => { setCashOpen(false); onClosed?.(); }} />}
       {pix&&deviceToken&&<PixPanel volume={design?.screensaver.sound==='ON'?design.screensaver.volume:0} attempt={pix} slug={ctx.slug??''} store={ctx.storeName} token={deviceToken} online={online}
