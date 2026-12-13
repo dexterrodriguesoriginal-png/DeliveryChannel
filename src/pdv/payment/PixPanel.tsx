@@ -9,6 +9,7 @@ import { useCheckoutDialog } from './useCheckoutDialog';
 
 export type PixAttempt = { sale: PdvSaleSummary; provider?: OnlineProvider; taxId?: string };
 type Props = {
+  display?: (pix?: import('../display/state').Pix) => void;
   attempt: PixAttempt;
   store: string;
   slug: string;
@@ -19,7 +20,7 @@ type Props = {
   leave: (renew: boolean) => void;
 };
 
-export function PixPanel({ attempt, store, slug, token, online, volume, paid, leave }: Props) {
+export function PixPanel({ display, attempt, store, slug, token, online, volume, paid, leave }: Props) {
   const { sale } = attempt,
     id = sale.order_id;
   const [payment, set] = useState<OnlinePayment | null>(null);
@@ -31,6 +32,13 @@ export function PixPanel({ attempt, store, slug, token, online, volume, paid, le
   const [taxId, documentId] = useState(attempt.taxId ?? '');
   const [needDoc, requireDoc] = useState(false);
   const state = pixState(payment, now);
+  useEffect(() => {
+    display?.(payment?.brcode && ['waiting','paid','expired'].includes(state) ? {
+      brcode: payment.brcode, amount: sale.total_amount, expires_at: payment.expiresAt ?? null,
+      status: state === 'paid' ? 'PAID' : state === 'expired' ? 'EXPIRED' : 'PENDING'
+    } : undefined);
+    return () => display?.(undefined);
+  }, [display, state, payment?.brcode, payment?.expiresAt, sale.total_amount]);
   const dialog = useCheckoutDialog((e) => e.key === 'Escape' || e.key === 'F5');
   const finish = useRef(paid);
   finish.current = paid;

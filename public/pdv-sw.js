@@ -21,7 +21,7 @@ self.addEventListener('fetch', event => {
   const request = event.request;
   const url = new URL(request.url);
   if (request.method !== 'GET' || url.origin !== self.location.origin || url.search) return;
-  const page = request.mode === 'navigate' && /^\/pdv\/?$/.test(url.pathname);
+  const page = request.mode === 'navigate' && /^\/pdv(?:\/cliente)?\/?$/.test(url.pathname);
   const asset = isAsset(url.pathname);
   if (!page && !asset) return;
   event.respondWith((async () => {

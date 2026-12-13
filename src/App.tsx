@@ -1,3 +1,5 @@
+import {LocalDisplay} from './pdv/display/Display';
+import {isPdvRoute} from './lib/pwa/pdvManifest';
 import {Appearance} from './pdv/appearance/Appearance';
 import { confirmPendingDesignNavigation } from './lib/ui/useUnsavedChanges';
 import { storeSlugFromAppPath } from './lib/pwa/appIdentity';
@@ -868,7 +870,9 @@ export default function App() {
     return <ScreenErrorBoundary><TvScreen /></ScreenErrorBoundary>;
   }
   // PDV v2 (E4/E5): aparelho pareado por código, com sessão de operador própria (não usa o login do painel).
-  if (/^\/pdv\/?$/.test(window.location.pathname)) {
+  if (isPdvRoute(window.location.pathname)) {
+    if (/^\/pdv\/cliente\/?$/.test(location.pathname) && new URLSearchParams(location.search).get('local') === '1')
+      return <ScreenErrorBoundary><LocalDisplay /></ScreenErrorBoundary>;
     return <ScreenErrorBoundary><PdvShell /></ScreenErrorBoundary>;
   }
   return (
