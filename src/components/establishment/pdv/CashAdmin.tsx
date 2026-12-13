@@ -1,3 +1,5 @@
+import { time, labels, Loading, Failure } from './cashUi';
+import { CashHistory } from './CashHistory';
 import React, { useEffect, useState } from 'react';
 import {
   Wallet,
@@ -11,24 +13,6 @@ import {
 import { cashAdmin, type CashCard, type CashAccess } from '../../../repositories/pdvCashAdminRepository';
 import { formatBRL as brl, toPdvError } from '../../../pdv/pdvErrors';
 
-export const zone = 'America/Sao_Paulo';
-export const time = (iso: string, date = false) =>
-  new Date(iso).toLocaleString('pt-BR', {
-    timeZone: zone,
-    ...(date ? ({ day: '2-digit', month: '2-digit', year: 'numeric' } as const) : {}),
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-export const labels: Record<string, string> = {
-  CASH: 'Dinheiro',
-  PIX: 'Pix',
-  CREDIT: 'Crédito',
-  DEBIT: 'Débito',
-  OTHER: 'Outros',
-  VOUCHER: 'Vale',
-};
-export const Loading = () => <div className="ca-loading" role="status" aria-label="Carregando caixas" />;
-export const Failure = ({ error }: { error: unknown }) => <p role="alert">{toPdvError(error).message}</p>;
 function duration(start: string) {
   const mins = Math.max(0, Math.floor((Date.now() - Date.parse(start)) / 60000));
   return (mins >= 60 ? Math.floor(mins / 60) + ' h ' : '') + (mins % 60) + ' min';
@@ -201,6 +185,7 @@ export function CashAdmin({ tenant }: { tenant: string }) {
         )}
       </nav>
       {tab === 0 && <Live tenant={tenant} />}
+      {tab === 1 && <CashHistory tenant={tenant} can={access.reconcile} />}
     </section>
   );
 }
