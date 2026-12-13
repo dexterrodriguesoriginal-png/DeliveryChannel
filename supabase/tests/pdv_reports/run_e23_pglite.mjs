@@ -147,6 +147,23 @@ for (const [a, b, c, d, e, channel] of [
     await scalar('select e23_channel($1,$2,$3,$4,$5)', [a, b, c, d, e]),
     channel,
   );
+// Same timestamp on every row tests the ordering tie-breaker used by CSV.
+await db.exec(`
+  set test.uid='${owner}';
+  insert into orders(id,tenant_id,created_at,order_number,total_amount,status,awaiting_online_payment,payment_method)
+  select gen_random_uuid(),'${tenant}','2026-05-01 03:00Z',n,1,'READY',false,'PIX'
+  from generate_series(100,149)n;
+`);
+const first = await report();
+const second = await report({ page: 2 });
+assert.equal(first.detail.length, 50);
+assert.equal(second.detail.length, 2);
+assert.deepEqual(first.kpis, second.kpis);
+assert.equal(
+  new Set([...first.detail, ...second.detail].map((row) => row.order_number))
+    .size,
+  52,
+);
 await db.exec('grant execute on function public.report_sales to anon');
 await assert.rejects(db.exec(down), /E23 drift/);
 await db.exec(

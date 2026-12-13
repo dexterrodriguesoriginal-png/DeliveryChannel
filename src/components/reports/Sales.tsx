@@ -1,3 +1,4 @@
+import { Export } from './Export';
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { Package, ChartNoAxesCombined, X } from 'lucide-react';
 import {
@@ -137,7 +138,7 @@ function Details({
     </dialog>
   );
 }
-function Portrait({ src, name }: { src?: string|null; name?: string }) {
+function Portrait({ src, name }: { src?: string | null; name?: string }) {
   const [broken, setBroken] = useState(false);
   return (
     <span className="grid size-11 shrink-0 place-items-center overflow-hidden rounded-2xl bg-teal-50 text-teal-800">
@@ -308,7 +309,14 @@ export default function Sales({
   const data = response?.state === state ? response.data : null;
   return (
     <main className="sales-sheet space-y-5 text-slate-900 dark:text-slate-100">
-      <h2 className="text-2xl font-bold">Vendas</h2>
+      <div className="hidden items-center gap-3 print:flex">
+        {logo && <img alt="" src={logo} className="size-12 object-contain" />}
+        <strong>{store}</strong>
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-2xl font-bold">Vendas</h2>
+        {data && <Export tenant={tenant} query={state.query} data={data} />}
+      </div>
       <FilterBar
         state={state}
         change={change}

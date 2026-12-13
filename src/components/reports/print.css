@@ -1,0 +1,38 @@
+@media print {
+  body:has(.sales-sheet)
+    :has(.sales-sheet)
+    > :not(.sales-sheet):not(:has(.sales-sheet)),
+  body:has(.sales-sheet) > :not(:has(.sales-sheet)),
+  .sales-sheet .print\:hidden,
+  .sales-sheet dialog {
+    display: none !important;
+  }
+  body:has(.sales-sheet),
+  body :has(.sales-sheet) {
+    display: block !important;
+    position: static !important;
+    overflow: visible !important;
+    height: auto !important;
+    max-height: none !important;
+    width: auto !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    background: white !important;
+  }
+  .sales-sheet,
+  .sales-sheet :is(article, section) {
+    color: #172033 !important;
+    background: white !important;
+    box-shadow: none !important;
+    print-color-adjust: exact;
+  }
+  .sales-sheet > .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .sales-sheet :is(article, section, figure) {
+    break-inside: avoid;
+  }
+  .sales-sheet strong {
+    font-size: 16pt;
+  }
+}

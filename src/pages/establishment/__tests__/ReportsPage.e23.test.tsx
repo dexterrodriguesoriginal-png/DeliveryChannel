@@ -67,7 +67,7 @@ const data = {
 };
 it('loads, retries, shows empty and refreshes on history', async () => {
   history.replaceState(null, '', '/?report=sales');
-  let reject: () => void;
+  let reject!: () => void;
   h.rpc
     .mockImplementationOnce(
       () =>
@@ -102,4 +102,48 @@ it.each([
   screen.getByRole('img', { name: /Receita/ });
   expect(screen.queryByRole('table')).toBeNull();
   expect(location.search).toContain('report=sales');
+});
+it('exports every filtered page and opens browser print', async () => {
+  history.replaceState(null, '', '/?report=sales&channel=MESA');
+  const sale = (order_number: number) => ({
+    order_number,
+    created_at: '2026-04-01T00:00Z',
+    operator: null,
+    methods: ['PIX'],
+    channel: 'MESA',
+    total_amount: 1,
+  });
+  const result = { ...data, kpis: { ...data.kpis, orders: 51, revenue: 51 } };
+  h.rpc
+    .mockResolvedValueOnce({
+      data: {
+        ...result,
+        detail: Array.from({ length: 50 }, (_, i) => sale(i + 1)),
+      },
+    })
+    .mockResolvedValueOnce({ data: { ...result, detail: [sale(51)] } });
+  const blob = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:test');
+  const click = vi
+    .spyOn(HTMLAnchorElement.prototype, 'click')
+    .mockImplementation(() => {});
+  const print = vi.fn();
+  vi.stubGlobal('print', print);
+  try {
+    render(<ReportsPage />);
+    fireEvent.click(await screen.findByText('Exportar CSV'));
+    await vi.waitFor(() => expect(click).toHaveBeenCalled());
+    expect(h.rpc).toHaveBeenLastCalledWith(
+      'report_sales',
+      expect.objectContaining({ p_filters: { page: 2, channel: 'MESA' } }),
+    );
+    expect(
+      (await (blob.mock.calls[0][0] as Blob).text()).split('\r\n'),
+    ).toHaveLength(52);
+    fireEvent.click(screen.getByText('Imprimir / Salvar como PDF'));
+    expect(print).toHaveBeenCalled();
+  } finally {
+    blob.mockRestore();
+    click.mockRestore();
+    vi.unstubAllGlobals();
+  }
 });
