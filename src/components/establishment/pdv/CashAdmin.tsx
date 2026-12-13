@@ -1,3 +1,4 @@
+import { CashRulesPanel } from './CashRulesPanel';
 import { time, labels, Loading, Failure } from './cashUi';
 import { CashHistory } from './CashHistory';
 import React, { useEffect, useState } from 'react';
@@ -186,6 +187,7 @@ export function CashAdmin({ tenant }: { tenant: string }) {
       </nav>
       {tab === 0 && <Live tenant={tenant} />}
       {tab === 1 && <CashHistory tenant={tenant} can={access.reconcile} />}
+      {tab === 2 && access.reconcile && <CashRulesPanel tenant={tenant} />}
     </section>
   );
 }
