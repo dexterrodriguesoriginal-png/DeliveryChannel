@@ -58,3 +58,13 @@ it('reports insecure contexts and denied permissions', async () => {
   open();
   expect(error).toHaveBeenCalledWith(expect.stringContaining('HTTPS'));
 });
+vi.mock('./zxing', () => ({ createReader: vi.fn(() => async () => 'fallback') }));
+it('loads ZXing for incomplete native formats', async () => {
+  vi.stubGlobal('BarcodeDetector', { getSupportedFormats: async () => ['ean_13'] });
+  const close = open();
+  await vi.dynamicImportSettled();
+  await vi.advanceTimersByTimeAsync(0);
+  await vi.dynamicImportSettled();
+  expect(code).toHaveBeenCalledWith('fallback');
+  close();
+});

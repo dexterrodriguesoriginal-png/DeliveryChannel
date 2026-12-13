@@ -14,7 +14,7 @@ async function reader() {
       return async (video: HTMLVideoElement) => (await detector.detect(video))[0]?.rawValue;
     }
   } catch { /* Alguns navegadores expõem apenas parte da API. */ }
-  throw new Error('Leitor indisponível');
+  return (await import('./zxing')).createReader();
 }
 
 function message(error: unknown) {
