@@ -51,7 +51,7 @@ function reais(cents: number) {
 export const getMyCashSummary = (device: string) => call<Summary>('pdv_my_cash_summary', device);
 export async function grantApproval(
   device: string,
-  action: 'WITHDRAWAL' | 'CLOSE_DIFFERENCE',
+  action: 'WITHDRAWAL' | 'CLOSE_DIFFERENCE' | 'RETURN',
   cents: number,
   user: string,
   pin: string,

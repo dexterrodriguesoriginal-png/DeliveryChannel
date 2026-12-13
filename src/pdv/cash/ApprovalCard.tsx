@@ -10,8 +10,8 @@ const messages = {
   BAD_CREDENTIALS: 'Usuário ou PIN incorretos',
   RATE_LIMITED: 'Muitas tentativas. Aguarde alguns minutos.',
 };
-type Props = { device: string; cents: number; closing: boolean; authorize: (token: string) => Promise<void> };
-export function ApprovalCard({ device, cents, closing, authorize }: Props) {
+type Props = { device: string; cents: number; closing: boolean; returning?: boolean; authorize: (token: string) => Promise<void> };
+export function ApprovalCard({ device, cents, closing, returning, authorize }: Props) {
   const [error, setError] = useState('');
   const [pending, setPending] = useState(false);
   const [expires, setExpires] = useState(0);
@@ -39,7 +39,7 @@ export function ApprovalCard({ device, cents, closing, authorize }: Props) {
     setError('');
     const request = grantApproval(
       device,
-      closing ? 'CLOSE_DIFFERENCE' : 'WITHDRAWAL',
+      returning ? 'RETURN' : closing ? 'CLOSE_DIFFERENCE' : 'WITHDRAWAL',
       cents,
       user.current!.value,
       pin.current!.value,
@@ -57,7 +57,7 @@ export function ApprovalCard({ device, cents, closing, authorize }: Props) {
     } catch (e) {
       setError(toPdvError(e).message);
     } finally {
-      if (active.current) setPending(false);
+      if (active.current) { setPending(false); setExpires(0); }
     }
   }
   return (
@@ -70,7 +70,7 @@ export function ApprovalCard({ device, cents, closing, authorize }: Props) {
     >
       <ShieldCheck />
       <strong>
-        {closing ? 'Fechamento com diferença' : 'Sangria'} · {money(cents)}
+        {returning ? 'Devolução' : closing ? 'Fechamento com diferença' : 'Sangria'} · {money(cents)}
         {closing ? ' contados' : ''}
       </strong>
       <p>A autorização vale só para esta operação.</p>

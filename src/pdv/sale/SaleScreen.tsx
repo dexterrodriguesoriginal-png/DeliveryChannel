@@ -1,3 +1,4 @@
+import { ReturnDialog } from '../returns/ReturnDialog';
 import { CameraPanel } from '../camera/CameraPanel';
 import { transition, type Step } from './steps';
 import { usePdvLayout } from '../device/usePdvLayout';
@@ -131,13 +132,14 @@ export function SaleScreen({ attempt: saved, deviceToken, onClosed, preview, cov
     setStep(open ? 'Pagamento' : transition(step, 'back', cart.lines.length));
   }
   const [receipt, setReceipt] = useState<Receipt>();
+  const [returnOpen, setReturnOpen] = useState(false);
   const [cashOpen, setCashOpen] = useState(false);
   const [pix,setPix]=useState<PixAttempt>();
   const [reviews,setReviews]=useState<string|null>(null);
   const [renew,setRenew]=useState(false);
   const pixKey='pdv-pix:'+session.id;
   useEffect(()=>{
-    if(!online||!deviceToken||preview||pix||paying||receipt||cashOpen)return;
+    if(!online||!deviceToken||preview||pix||paying||receipt||returnOpen||cashOpen)return;
     let live=true;
     async function resume(){
       if(document.hidden)return;
@@ -157,8 +159,8 @@ export function SaleScreen({ attempt: saved, deviceToken, onClosed, preview, cov
     void resume();
     const timer=setInterval(resume,15000);
     return ()=>{live=false;clearInterval(timer);};
-  },[pixKey,deviceToken,online,preview,!!pix,paying,!!receipt,cashOpen]);
-  const checkingOut = !!pix || paying || !!receipt || cashOpen;
+  },[pixKey,deviceToken,online,preview,!!pix,paying,!!receipt,returnOpen,cashOpen]);
+  const checkingOut = !!pix || paying || !!receipt || returnOpen || cashOpen;
   useEffect(() => {
     if (checkingOut || panel || covered || viewingCart || !online || layout === 'desktop') closeCamera();
   }, [checkingOut, panel, covered, viewingCart, online, layout, closeCamera]);
@@ -382,6 +384,10 @@ export function SaleScreen({ attempt: saved, deviceToken, onClosed, preview, cov
           else setPaying(true);
         }
         return;
+      case 'F6':
+        if (preview || !deviceToken || checkingOut) return;
+        if (cart.lines.length || attempt.current) return setNotice('Conclua ou descarte a venda antes de devolver.');
+        return setReturnOpen(true);
       case 'F7':
         return selected ? setPanel('Cupom') : setNotice('Adicione um produto antes de aplicar um cupom.');
       case 'F9':
@@ -406,7 +412,7 @@ export function SaleScreen({ attempt: saved, deviceToken, onClosed, preview, cov
         if (!e.repeat && (!panel || panel === 'Sair')) openDrawer();
         return;
       }
-      if (!online && (e.key !== 'F5' || panel)) return;
+      if (!online && ((e.key !== 'F5' && e.key !== 'F6') || panel)) return;
       if (e.key === 'Escape') {
         if (camera) return closeCamera();
         e.preventDefault();
@@ -489,7 +495,7 @@ export function SaleScreen({ attempt: saved, deviceToken, onClosed, preview, cov
     if (online) submit();
   }, [submitBuffered]);
   function shortcut(key: Key) {
-    const disabled = ['F4', 'F6', 'F8', 'F10'].includes(key);
+    const disabled = ['F4', 'F8', 'F10'].includes(key) || (key === 'F6' && (!!preview || !deviceToken));
     const button = (
       <button
         key={key}
@@ -749,6 +755,7 @@ export function SaleScreen({ attempt: saved, deviceToken, onClosed, preview, cov
           {viewingCart ? 'Pagar' : 'Ver carrinho'}
         </button>
       </footer>}
+      {returnOpen && deviceToken && <ReturnDialog device={deviceToken} store={ctx.storeName} online={online} close={() => setReturnOpen(false)} />}
       {cashOpen && deviceToken && <CashDrawer device={deviceToken} dismiss={() => setCashOpen(false)}
         onClosed={() => { setCashOpen(false); onClosed?.(); }} />}
       {pix&&deviceToken&&<PixPanel volume={design?.screensaver.sound==='ON'?design.screensaver.volume:0} attempt={pix} slug={ctx.slug??''} store={ctx.storeName} token={deviceToken} online={online}
