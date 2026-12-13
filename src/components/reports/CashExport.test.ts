@@ -10,7 +10,7 @@ it('escapes spreadsheet formulas, quotes and pt-BR amounts', () => {
       status: 'CLOSED',
       total: 1200.45,
       difference: { CASH: -1 },
-    } as Session,
+    } as unknown as Session,
   ]);
   expect(text.startsWith('\uFEFFCaixa;Operador;')).toBe(true);
   expect(text).toContain(`"'=""A"";B";"' +Ana"`);

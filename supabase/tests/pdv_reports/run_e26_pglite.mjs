@@ -40,6 +40,8 @@ const functions = [
   '_pdv_cash_expected',
   '_pdv_cash_session_json',
   '_pdv_e17_card',
+  '_store_role_defaults',
+  '_store_user_permission',
   'has_store_permission',
 ].map((name) => {
   const start = live.indexOf('CREATE OR REPLACE FUNCTION public.' + name + '(');
@@ -49,7 +51,13 @@ await db.exec(`
 create schema private; create schema auth;
 create role anon; create role authenticated; create role service_role;
 create function auth.uid() returns uuid language sql as $$select nullif(current_setting('test.uid',true),'')::uuid$$;
-create function _store_user_permission(uuid,uuid,text) returns boolean language sql as $$select $1='${owner}' and $2='${tenant}' and $3='view_reports'$$;
+create table tenants(id uuid,status text);
+create table tenant_users(user_id uuid,tenant_id uuid,status text,role_id text);
+create table store_role_permissions(tenant_id uuid,role text,permission text,enabled boolean);
+create function _store_tool_enabled(uuid,text) returns boolean language sql as $$select false$$;
+insert into tenants values ('${tenant}','ACTIVE'),('${other}','ACTIVE');
+insert into tenant_users values ('${owner}','${tenant}','ACTIVE','OWNER'),('${cashier}','${tenant}','ACTIVE','CASHIER'),
+('${other}','${other}','ACTIVE','OWNER'),('${id(11)}','${tenant}','ACTIVE','MANAGER');
 create table users(id uuid,name text);
 create table orders(id uuid,origin text,payment_method text,status text,payment_status text);
 create table private.pdv_e6_receipts(order_id uuid, summary jsonb);
@@ -140,6 +148,8 @@ for (const f of [
 for (const end of ['2025-01-01', '2028-01-01', 'infinity'])
   await assert.rejects(report({}, tenant, end), /INVALID_PERIOD/);
 await assert.rejects(report({}, other), /FORBIDDEN/);
+await db.exec("set test.uid='" + id(11) + "'");
+assert.equal((await report()).count, 3);
 for (const uid of [cashier, other, '']) {
   await db.exec("set test.uid='" + uid + "'");
   await assert.rejects(report(), /FORBIDDEN/);
@@ -167,4 +177,14 @@ assert.ok(
   ),
 );
 await db.exec(up);
+await db.exec(`insert into pdv_cash_sessions(id,tenant_id,register_id,operator_id,opened_at,closed_at,status,opening_float)
+select gen_random_uuid(),'${tenant}','${reg}','${owner}','2026-05-01 11:00Z','2026-05-01 12:00Z','CLOSED',0 from generate_series(1,50)`);
+const first = await report(),
+  second = await report({ page: 2 });
+assert.equal(first.sessions.length, 50);
+assert.equal(second.sessions.length, 3);
+assert.equal(
+  new Set([...first.sessions, ...second.sessions].map((s) => s.id)).size,
+  53,
+);
 await db.close();

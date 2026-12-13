@@ -25,7 +25,7 @@ it.each([0, 1, 50])('renders %i session cards', (count) => {
       outflow: 0,
       opening: 0,
       closing_difference: -1,
-      shortage: -1,
+      shortage: count ? -1 : 0,
       overage: 0,
       cash_balance: 0,
       sessions_pending: count,
