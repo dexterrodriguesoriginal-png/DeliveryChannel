@@ -1,3 +1,4 @@
+import {useScale} from '../scale/useScale';
 import { WeightPanel, kilos } from './WeightPanel';
 import { scaleApi } from '../../repositories/pdvScaleRepository';
 import { parseScaleLabel, type ScaleFormat } from './scaleLabel';
@@ -49,7 +50,7 @@ type Props = {
   onClosed?: () => void;
   design?: PdvDesignResolved;
   preview?: { products: Product[]; grid: boolean; item: boolean };
-  ctx: Partial<Pick<DeviceContext,'slug'>> & Pick<DeviceContext, 'tenantId' | 'storeName' | 'deviceName' | 'logoUrl'>;
+  ctx: Partial<Pick<DeviceContext,'slug'|'deviceId'>> & Pick<DeviceContext, 'tenantId' | 'storeName' | 'deviceName' | 'logoUrl'>;
   session: Pick<CashSession, 'register'> & Partial<Pick<CashSession,'id'>>;
   operator: Pick<Operator, 'name'>;
   online: boolean;
@@ -103,6 +104,9 @@ export function SaleScreen({ attempt: saved, deviceToken, onClosed, preview, cov
   const [category, setCategory] = useState('');
   const [manualGrid, setGrid] = useState<boolean>();
   const [recent, setRecent] = useState(false);
+  const scale = useScale(preview ? undefined : ctx.deviceId);
+  const [manualWeight,setManualWeight] = useState(false);
+  const liveWeight = scale.live && !manualWeight;
   const [panel, setPanel] = useState<Panel | null>(null);
   const [value, setValue] = useState('');
   const [grams, setGrams] = useState(false);
@@ -256,6 +260,7 @@ export function SaleScreen({ attempt: saved, deviceToken, onClosed, preview, cov
       if (product.soldByWeight && prefix === undefined) {
         setPending(product);
         setGrams(false);
+        setManualWeight(!scale.live);
         setPanel('Peso');
         setValue('');
         setNotice('');
@@ -309,7 +314,12 @@ export function SaleScreen({ attempt: saved, deviceToken, onClosed, preview, cov
         if (!validateOptionSelection(pending.groups, choices).valid) return;
         return insert(pending, pendingQty);
       }
-      if (panel === 'Peso' && pending) return insert(pending, kilos(value, grams));
+      if (panel === 'Peso' && pending) {
+        if (!liveWeight) return insert(pending, kilos(value, grams));
+        const weight = scale.current();
+        if (!weight || weight !== scale.stable) return setNotice('Aguarde o peso estável.');
+        return insert(pending, kilos(String(weight), true));
+      }
       if (panel === 'Quantidade' && selected) setCart(edit(cart, selected.key, value));
       if (panel === 'Excluir item' && selected) {
         if (cart.lines.length === 1) setGrid(undefined);
@@ -361,6 +371,11 @@ export function SaleScreen({ attempt: saved, deviceToken, onClosed, preview, cov
           search('');
         }
         close();
+        return;
+      }
+      if (panel === 'Peso' && liveWeight && e.key === 'Enter' && !(e.target instanceof HTMLButtonElement)) {
+        e.preventDefault();
+        if (!e.repeat && scale.stable) dialog.current?.querySelector('form')?.requestSubmit();
         return;
       }
       if (panel) return;
@@ -710,7 +725,8 @@ export function SaleScreen({ attempt: saved, deviceToken, onClosed, preview, cov
             {panel === 'Nova venda' && 'Descartar os itens deste pedido?'}
             {panel === 'Excluir item' && 'Excluir ' + selected?.product.name + ' do pedido?'}
             {panel === 'Peso' && pending && (
-              <WeightPanel name={pending.name} price={pending.priceCents} value={value} grams={grams}
+              <WeightPanel live={liveWeight} reading={scale.grams} stable={scale.stable}
+                offline={scale.enabled && !scale.live} manual={() => {setManualWeight(true);setNotice('');}} name={pending.name} price={pending.priceCents} value={value} grams={grams}
                 unit={setGrams} change={text => { setValue(text); setNotice(''); }} />
             )}
             {(panel === 'Quantidade' || panel === 'Cupom') && (
@@ -732,7 +748,8 @@ export function SaleScreen({ attempt: saved, deviceToken, onClosed, preview, cov
               <button type="button" className="tile" onClick={close}>
                 Cancelar
               </button>
-              <button type="submit" className="accent">
+              <button type="submit" className="accent" autoFocus={panel==='Peso' && liveWeight}
+                disabled={panel==='Peso' && liveWeight && !scale.stable}>
                 {panel === 'Sair' ? 'Deixar aberto e sair' : 'Confirmar'}
               </button>
             </div>
