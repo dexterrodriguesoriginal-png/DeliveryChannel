@@ -109,8 +109,12 @@ await db.exec(confirm.replace('Pagamento indisponível', 'Drift'));
 const drift = await snapshot();
 await resetError(e15, /PRECONDITION_FAILED/);
 assert.deepEqual(await snapshot(), drift);
-for (const def of [confirm, confirm.replaceAll('\n', '\r\n')]) {
-  await db.exec(def);
+const patched = ['_pdv_cash_expected', '_pdv_e17_card', 'pdv_cash_session_detail', 'pdv_my_cash_summary',
+  'pdv_close_cash_session','pos_sale_v3','confirm_order_payment'];
+for (const ending of ['\n', '\r\n']) {
+  for (const fn of patched) {
+    await db.exec(fixture('E15', fn).replaceAll('\n', ending));
+  }
   await db.exec(
     'REVOKE ALL ON FUNCTION confirm_order_payment(uuid,jsonb,uuid) FROM PUBLIC; GRANT EXECUTE ON FUNCTION confirm_order_payment(uuid,jsonb,uuid) TO service_role',
   );
@@ -213,6 +217,13 @@ const { id } = await open(CASHIER, P1.device_token, 0);
 await open(CASHIER2, P2.device_token, 0);
 await open(OTHER_OWNER, PO.device_token, 0);
 await fails('permission denied', () => rpc('pdv_pending_pix', [], null));
+for(const name of ['pdv_pending_pix','pdv_cancel_pix_sale','pdv_pix_ready']){
+  const grants=await one(q(`select has_function_privilege('anon',oid,'EXECUTE') anon,
+    has_function_privilege('service_role',oid,'EXECUTE') service,
+    has_function_privilege('authenticated',oid,'EXECUTE') operator
+    from pg_proc where proname=$1`,[name]));
+  assert.deepEqual(grants,{anon:false,service:name==='pdv_pix_ready',operator:name!=='pdv_pix_ready'});
+}
 await fails('PIX_SPLIT_UNSUPPORTED', () => sell({ payments: [pix(1), cash(1, 1)] }));
 const customer = randomUUID();
 await q("insert into customers(tenant_id,id,name,total_orders,ltv_amount) values($1,$2,'Cliente',3,10)", [
