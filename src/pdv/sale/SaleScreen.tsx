@@ -1,7 +1,5 @@
 import { CameraPanel } from '../camera/CameraPanel';
-import { Camera } from 'lucide-react';
 import { transition, type Step } from './steps';
-import { Menu } from 'lucide-react';
 import { usePdvLayout } from '../device/usePdvLayout';
 import { ScalePanel } from '../scale/ScalePanel';
 import { useScale } from '../scale/useScale';
@@ -21,7 +19,7 @@ import { ProductOptionsSelector } from '../../components/client/customer/Product
 import { validateOptionSelection } from '../../lib/addons';
 import { useCoupon } from './useCoupon';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { SearchX, ScanBarcode, ShoppingBasket, RefreshCw, Store, Package, ReceiptText } from 'lucide-react';
+import { Camera, Menu, SearchX, ScanBarcode, ShoppingBasket, RefreshCw, Store, Package, ReceiptText } from 'lucide-react';
 import type { CashSession, Operator, DeviceContext } from '../device/pdvDeviceApi';
 import { formatBRL } from '../pdvErrors';
 import { loadCatalog, type Product } from './pdvCatalogApi';
@@ -80,7 +78,7 @@ function Clock() {
 }
 
 export function SaleScreen({ attempt: saved, deviceToken, onClosed, preview, covered, delivery, onSaleEnded, design, ctx, session, operator, online, cart, setCart, onLogout }: Props) {
-  const { layout } = usePdvLayout();
+  const { layout, orientation } = usePdvLayout();
   const logo = (design?.colors.mode === 'DARK' && design.brand.logo_dark) || design?.brand.logo || ctx.logoUrl;
   const [products, setProducts] = useState<Product[]>(preview?.products ?? []);
   const [labelFormat, setScale] = useState<ScaleFormat>();
@@ -175,13 +173,29 @@ export function SaleScreen({ attempt: saved, deviceToken, onClosed, preview, cov
   React.useLayoutEffect(() => { latestCart.current = cart; }, [cart]);
   const [notice, setNotice] = useState('');
   const input = useRef<HTMLInputElement>(null);
+  const root = useRef<HTMLElement>(null);
+  React.useLayoutEffect(() => {
+    const viewport = window.visualViewport;
+    const frame = root.current?.closest<HTMLElement>('.sale-frame');
+    if (!phone || !frame || !viewport || preview) return;
+    const fit = () => {
+      frame.style.setProperty('--pdv-viewport', Math.round(viewport.height) + 'px');
+    };
+    fit();
+    viewport.addEventListener('resize', fit);
+    return () => {
+      viewport.removeEventListener('resize', fit);
+      frame.style.removeProperty('--pdv-viewport');
+    };
+  }, [phone, preview]);
   const dialog = useRef<HTMLDialogElement>(null);
   const selected = cart.lines.find((l) => l.key === cart.selected);
   const index = useMemo(() => indexCatalog(products), [products]);
   const tabs = useMemo(() => buildTabs(products), [products]);
   const { term, prefix, matches: allMatches, exact, ambiguous } = index(query);
   const showItem = preview ? preview.item : recent && !!selected;
-  const grid = preview?.grid ?? (phone || (manualGrid ?? (!showItem && design?.layout.rest_panel === 'PRODUCTS')));
+  const portraitTablet = layout === 'tablet' && orientation === 'portrait';
+  const grid = preview?.grid ?? (phone || (manualGrid ?? (!showItem && (portraitTablet || design?.layout.rest_panel === 'PRODUCTS'))));
   React.useLayoutEffect(() => {
     if (preview || checkingOut) return;
     setRecent(!!selected);
@@ -234,8 +248,8 @@ export function SaleScreen({ attempt: saved, deviceToken, onClosed, preview, cov
       dialog.current?.showModal();
       if (panel === 'Peso' && liveWeight) dialog.current?.focus();
       else if (panel !== 'Balança') dialog.current?.querySelector('input')?.select();
-    } else if (online && !phone) input.current?.focus();
-  }, [panel, online, loading, checkingOut]);
+    } else if (online && layout === 'desktop') input.current?.focus();
+  }, [panel, online, loading, checkingOut, layout]);
   useEffect(() => {
     if (preview) return;
     document.querySelector('.sale-line[aria-pressed=true]')?.scrollIntoView?.({ block: 'nearest' });
@@ -250,7 +264,7 @@ export function SaleScreen({ attempt: saved, deviceToken, onClosed, preview, cov
     setNotice('');
     setValue('');
     setPending(undefined);
-    if (!phone) input.current?.focus();
+    if (layout === 'desktop') input.current?.focus();
   }
   function reset() {
     setStep(transition(step, 'done', 0));
@@ -290,7 +304,7 @@ export function SaleScreen({ attempt: saved, deviceToken, onClosed, preview, cov
       insert(product, quantity(prefix ?? '1', product.soldByWeight));
     } catch (e) {
       setNotice((e as Error).message);
-      if (!phone) input.current?.focus();
+      if (layout === 'desktop') input.current?.focus();
     }
   }
   function submit() {
@@ -353,7 +367,7 @@ export function SaleScreen({ attempt: saved, deviceToken, onClosed, preview, cov
   }
   function action(key: Key) {
     setNotice('');
-    if (!phone) input.current?.focus();
+    if (layout === 'desktop') input.current?.focus();
     switch (key) {
       case 'F2':
         return selected ? setPanel('Nova venda') : reset();
@@ -364,14 +378,18 @@ export function SaleScreen({ attempt: saved, deviceToken, onClosed, preview, cov
         if (!cart.lines.length) return setNotice('Adicione itens antes de fechar a venda.');
         if (reprice.current) return setNotice('Atualize o catálogo antes de fechar a venda.');
         if (!preview && deviceToken) {
-          if (phone) setStep(transition('Carrinho', 'next', cart.lines.length));
+          if (phone) setStep(transition(step, 'next', cart.lines.length));
           else setPaying(true);
         }
         return;
       case 'F7':
         return selected ? setPanel('Cupom') : setNotice('Adicione um produto antes de aplicar um cupom.');
       case 'F9':
-        if (phone) return setStep('Produtos');
+        if (phone) {
+          setCategory('');
+          search('');
+          return setStep('Produtos');
+        }
         search('');
         setCategory('');
         return setGrid(grid && showItem ? undefined : !grid);
@@ -390,7 +408,7 @@ export function SaleScreen({ attempt: saved, deviceToken, onClosed, preview, cov
       }
       if (!online && (e.key !== 'F5' || panel)) return;
       if (e.key === 'Escape') {
-        closeCamera();
+        if (camera) return closeCamera();
         e.preventDefault();
         if (!panel) {
           setGrid(showItem ? undefined : false);
@@ -446,6 +464,7 @@ export function SaleScreen({ attempt: saved, deviceToken, onClosed, preview, cov
   }, [search]);
   React.useLayoutEffect(() => {
     if (!covered) return;
+    menu.current?.close();
     setCashOpen(false);
     setReceipt(undefined);
     close();
@@ -457,7 +476,7 @@ export function SaleScreen({ attempt: saved, deviceToken, onClosed, preview, cov
     if (!delivery || checkingOut) return;
     delivery.current = (text, key) => {
       if (key === 'F2' || key === 'F9') return action(key);
-      if (!phone) input.current?.focus();
+      if (layout === 'desktop') input.current?.focus();
       search(query + text);
       if (key === 'Enter') setSubmitBuffered(true);
     };
@@ -489,7 +508,8 @@ export function SaleScreen({ attempt: saved, deviceToken, onClosed, preview, cov
   const cashButton = !preview && deviceToken && (
     <button className="tile cash-trigger" disabled={!online} onClick={openDrawer}>Caixa <kbd>F1</kbd></button>
   );
-  const actions = <>
+  const actions = (
+    <>
       <nav className="sale-tabs">
         {layout !== 'desktop' && cashButton}
         {(Object.keys(labels) as Key[]).filter(k => layout !== 'desktop' || (k !== 'F2' && k !== 'F9')).map(shortcut)}
@@ -516,9 +536,10 @@ export function SaleScreen({ attempt: saved, deviceToken, onClosed, preview, cov
           Sair (trocar operador)
         </button>
       </div>
-  </>;
+    </>
+  );
   return (
-    <section className="sale" data-pdv-layout={layout} data-motion={design?.motion} data-testid="pdv-ready">
+    <section ref={root} className="sale" data-pdv-layout={layout} data-motion={design?.motion} data-testid="pdv-ready">
       {phone && <header className="phone-steps">
         <button className="tile" aria-label="Menu" onClick={() => { closeCamera(); menu.current?.showModal(); }}><Menu /></button>
         <span>{viewingCart ? '2 · Carrinho' : '1 · Produtos'} / 3</span>
@@ -542,7 +563,7 @@ export function SaleScreen({ attempt: saved, deviceToken, onClosed, preview, cov
             <input
               ref={input}
               aria-label="Referência + Enter"
-              placeholder="Referência + Enter"
+              placeholder={phone ? 'Referência' : 'Referência + Enter'}
               autoComplete="off"
               value={query}
               onChange={(e) => search(e.target.value)}
@@ -660,7 +681,7 @@ export function SaleScreen({ attempt: saved, deviceToken, onClosed, preview, cov
               aria-pressed={selected === l}
               onClick={() => {
                 setCart({ ...cart, selected: l.key });
-                if (!phone) input.current?.focus();
+                if (layout === 'desktop') input.current?.focus();
               }}
             >
               <small>{String(i + 1).padStart(2, '0')}</small>
@@ -743,7 +764,7 @@ export function SaleScreen({ attempt: saved, deviceToken, onClosed, preview, cov
           if(cart.lines.length){setCart({...cart,idempotencyKey:newSaleKey()});setRenew(again);setPaying(true);}
           else setNotice('PIX cancelado. Registre os itens novamente.');
         }}/>}
-      {paying && deviceToken && <PaymentScreen slug={ctx.slug??''} renew={renew} startPix={a=>{
+      {paying && deviceToken && <PaymentScreen phone={phone} slug={ctx.slug??''} renew={renew} startPix={a=>{
         try{sessionStorage.setItem(pixKey,JSON.stringify({order:a.sale.order_id,cart}));}catch{}
         setRenew(false);setPix(a);setPaying(false);
       }} attempt={attempt} deviceToken={deviceToken} cart={cart} online={online}

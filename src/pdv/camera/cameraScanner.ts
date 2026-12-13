@@ -36,15 +36,17 @@ export function startScanner(video: HTMLVideoElement, facingMode: 'environment' 
     if (stopped) return;
     stopped = true;
     document.removeEventListener('visibilitychange', visibility);
+    window.removeEventListener('pagehide', hide);
     window.clearTimeout(timer);
     stream?.getTracks().forEach(track => track.stop());
     video.srcObject = null;
   }
+  function hide() {
+    stop();
+    onHidden();
+  }
   function visibility() {
-    if (document.hidden) {
-      stop();
-      onHidden();
-    }
+    if (document.hidden) hide();
   }
   function fail(error: unknown) {
     if (stopped) return;
@@ -83,6 +85,7 @@ export function startScanner(video: HTMLVideoElement, facingMode: 'environment' 
     await scan();
   }
   document.addEventListener('visibilitychange', visibility);
+  window.addEventListener('pagehide', hide);
   open().catch(fail);
   return stop;
 }

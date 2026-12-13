@@ -798,3 +798,62 @@
   padding: 8px;
   border-radius: var(--pdv-radius);
 }
+
+.sale[data-pdv-layout]:not([data-pdv-layout=desktop]) .sale-grid {
+  grid-auto-rows: max-content;
+  flex-shrink: 1;
+  overflow: auto;
+}
+.sale[data-pdv-layout=phone] .sale-order footer:not(:has(button)) { display: none; }
+.sale[data-pdv-layout=phone] .reference { padding-inline: 10px; }
+.sale[data-pdv-layout=phone] .reference input { font-size: 16px; }
+.sale[data-pdv-layout=phone] .reference svg { display: none; }
+.sale[data-pdv-layout=phone] .sale-find > .flex {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--pdv-panel);
+}
+.sale[data-pdv-layout=phone] .sale-lines { min-height: 0; }
+@media (max-width: 1300px) {
+  [data-pdv-mode=LIGHT][data-testid=pdv-device] {
+    background: var(--pdv-background);
+    color: var(--pdv-text);
+  }
+  [data-pdv-mode=LIGHT] .sale-frame > .mt-4 :is(label,button),
+  [data-pdv-mode=LIGHT].sale-frame > .mt-4 :is(label,button) { color: var(--pdv-text); }
+  [data-pdv-mode=LIGHT] .sale {
+    --pdv-input: var(--pdv-panel);
+    --pdv-placeholder: var(--pdv-muted);
+    --pdv-tile: color-mix(in srgb, var(--pdv-text) 7%, var(--pdv-panel));
+    --pdv-disabled: var(--pdv-muted);
+    --pdv-shadow: var(--pdv-border);
+  }
+  [data-pdv-mode=LIGHT] .sale .accent { background: var(--pdv-primary); }
+}
+@media (max-height: 550px) {
+  .sale[data-pdv-layout=phone] .sale-current { display: none; }
+  .sale[data-pdv-layout=phone] .phone-total { padding-block: 4px; }
+  .sale[data-pdv-layout=phone] .phone-total strong { font-size: 22px; }
+  .sale[data-pdv-layout=tablet] .sale-order { overflow: auto; }
+  .sale[data-pdv-layout=tablet] .sale-lines { flex: 1 0 80px; }
+  .sale[data-pdv-layout=tablet] .sale-order header { display: none; }
+  .sale[data-pdv-layout=tablet] .sale-order footer { padding: 4px 10px; }
+  .sale[data-pdv-layout=tablet] .sale-total { font-size: 26px !important; }
+  .sale[data-pdv-layout=tablet] .sale-find { padding: 6px; gap: 6px; }
+}
+@media (max-width: 700px) {
+  .sale-frame { height: var(--pdv-viewport, 100dvh); }
+  .sale[data-pdv-layout=phone] .pdv-pay[open]:has(.pay-layout) {
+    display: grid;
+    grid-template-rows: auto minmax(0,1fr) auto;
+    height: var(--pdv-viewport, 100dvh);
+    top: 0;
+    margin-top: 0;
+  }
+  .sale[data-pdv-layout=phone] .pay-layout { overflow: auto; }
+  .pdv-pay .phone-total { border-top: 1px solid var(--pdv-edge); }
+  .pdv-pay .phone-total strong { font-size: 24px; }
+  .pdv-pay .phone-total button { flex-basis: 46%; padding: 6px; }
+  .pdv-pay .phone-total kbd { display: none; }
+}

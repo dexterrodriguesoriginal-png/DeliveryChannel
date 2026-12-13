@@ -68,3 +68,14 @@ it('loads ZXing for incomplete native formats', async () => {
   expect(code).toHaveBeenCalledWith('fallback');
   close();
 });
+it('releases the camera if the fallback cannot decode frames', async () => {
+  vi.stubGlobal('BarcodeDetector', undefined);
+  const { createReader } = await import('./zxing');
+  vi.mocked(createReader).mockReturnValueOnce(async () => { throw new Error('WASM'); });
+  open();
+  await vi.advanceTimersByTimeAsync(0);
+  await vi.dynamicImportSettled();
+  expect(error).toHaveBeenCalledWith(expect.stringContaining('Digite a referência'));
+  expect(stop).toHaveBeenCalledTimes(2);
+  expect(vi.getTimerCount()).toBe(0);
+});
