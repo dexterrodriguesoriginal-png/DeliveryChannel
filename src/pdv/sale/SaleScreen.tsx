@@ -1,3 +1,5 @@
+import {useCustomerDisplay} from '../display/useCustomerDisplay';
+import type {Pix, Branding} from '../display/state';
 import { ReturnDialog } from '../returns/ReturnDialog';
 import { CameraPanel } from '../camera/CameraPanel';
 import { transition, type Step } from './steps';
@@ -53,9 +55,10 @@ type Props = {
   attempt?: React.RefObject<Attempt | null>;
   deviceToken?: string;
   onClosed?: () => void;
+  media?: Branding["items"];
   design?: PdvDesignResolved;
   preview?: { products: Product[]; grid: boolean; item: boolean };
-  ctx: Partial<Pick<DeviceContext,'slug'|'deviceId'>> & Pick<DeviceContext, 'tenantId' | 'storeName' | 'deviceName' | 'logoUrl'>;
+  ctx: Partial<Pick<DeviceContext,'slug'|'deviceId'|'register'>> & Pick<DeviceContext, 'tenantId' | 'storeName' | 'deviceName' | 'logoUrl'>;
   session: Pick<CashSession, 'register'> & Partial<Pick<CashSession,'id'>>;
   operator: Pick<Operator, 'name'>;
   online: boolean;
@@ -78,7 +81,7 @@ function Clock() {
   return <time>{now.toLocaleString('pt-BR')}</time>;
 }
 
-export function SaleScreen({ attempt: saved, deviceToken, onClosed, preview, covered, delivery, onSaleEnded, design, ctx, session, operator, online, cart, setCart, onLogout }: Props) {
+export function SaleScreen({ media, attempt: saved, deviceToken, onClosed, preview, covered, delivery, onSaleEnded, design, ctx, session, operator, online, cart, setCart, onLogout }: Props) {
   const { layout, orientation } = usePdvLayout();
   const logo = (design?.colors.mode === 'DARK' && design.brand.logo_dark) || design?.brand.logo || ctx.logoUrl;
   const [products, setProducts] = useState<Product[]>(preview?.products ?? []);
@@ -210,6 +213,11 @@ export function SaleScreen({ attempt: saved, deviceToken, onClosed, preview, cov
   const coupon = useCoupon(ctx.tenantId, cart, online && !preview);
   const orderSubtotal = subtotal(cart);
   const total = orderSubtotal - coupon.discount;
+  const [displayPix, setDisplayPix] = useState<Pix>();
+  const openDisplay = useCustomerDisplay(!preview && ctx.register?.customerDisplayEnabled ? ctx.register.id : undefined,
+    deviceToken, design && {name:ctx.storeName, logo:ctx.logoUrl, items:media ?? [],
+      design:{colors:design.colors,brand:design.brand,screensaver:design.screensaver}},
+    cart, coupon.discount, pix ? displayPix : undefined, receipt);
   useEffect(() => {
     if (preview) return;
     let live = true;
@@ -517,6 +525,7 @@ export function SaleScreen({ attempt: saved, deviceToken, onClosed, preview, cov
   const actions = (
     <>
       <nav className="sale-tabs">
+        {layout === 'desktop' && openDisplay && <button className="tile" onClick={openDisplay}>Tela do cliente</button>}
         {layout !== 'desktop' && cashButton}
         {(Object.keys(labels) as Key[]).filter(k => layout !== 'desktop' || (k !== 'F2' && k !== 'F9')).map(shortcut)}
         <button className="tile" disabled title="Chega com a aprovação do gerente">
@@ -758,7 +767,7 @@ export function SaleScreen({ attempt: saved, deviceToken, onClosed, preview, cov
       {returnOpen && deviceToken && <ReturnDialog device={deviceToken} store={ctx.storeName} online={online} close={() => setReturnOpen(false)} />}
       {cashOpen && deviceToken && <CashDrawer device={deviceToken} dismiss={() => setCashOpen(false)}
         onClosed={() => { setCashOpen(false); onClosed?.(); }} />}
-      {pix&&deviceToken&&<PixPanel volume={design?.screensaver.sound==='ON'?design.screensaver.volume:0} attempt={pix} slug={ctx.slug??''} store={ctx.storeName} token={deviceToken} online={online}
+      {pix&&deviceToken&&<PixPanel display={openDisplay ? setDisplayPix : undefined} volume={design?.screensaver.sound==='ON'?design.screensaver.volume:0} attempt={pix} slug={ctx.slug??''} store={ctx.storeName} token={deviceToken} online={online}
         paid={paymentId=>{
           setReceipt({sale:{...pix.sale,payment_status:'PAID'},paymentId,lines:cart.lines,date:new Date(),store:ctx.storeName,
             device:[ctx.deviceName,'Caixa '+session.register.number].filter(Boolean).join(' · '),operator:operator.name});

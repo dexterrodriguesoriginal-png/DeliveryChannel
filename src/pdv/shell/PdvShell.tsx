@@ -116,7 +116,9 @@ export function PdvShell({ api = defaultApi }: { api?: PdvDeviceApi }) {
       if (checking || document.hidden) return;
       checking = true;
       try {
-        await api.context(token);
+        const context = await api.context(token);
+        if (!disposed && phase.kind === 'ready' && context.register?.customerDisplayEnabled !== identity.register?.customerDisplayEnabled)
+          setPhase({...phase, ctx:context});
         const allowed = await api.canSell(identity.tenantId);
         if (!disposed && !allowed) setPhase({ kind: 'denied' });
       } catch (error) {
@@ -203,7 +205,7 @@ export function PdvShell({ api = defaultApi }: { api?: PdvDeviceApi }) {
           {phase.kind === 'open' && <OpenScreen failure={failure} api={api} token={paired.current!.token} ctx={phase.ctx} operator={phase.operator} info={phase.info}
             onOpened={session => dispatch({ type: 'opened', session })}
             onLogout={logout} />}
-          {phase.kind === 'ready' && <SaleScreen attempt={draft?.owner === owner ? draft.attempt : undefined} deviceToken={paired.current!.token} onClosed={() => void resolve(phase.operator)} ctx={phase.ctx} session={phase.session} operator={phase.operator} online={online}
+          {phase.kind === 'ready' && <SaleScreen media={media} attempt={draft?.owner === owner ? draft.attempt : undefined} deviceToken={paired.current!.token} onClosed={() => void resolve(phase.operator)} ctx={phase.ctx} session={phase.session} operator={phase.operator} online={online}
             covered={covered} delivery={saver.delivery} onSaleEnded={saver.onSaleEnded}
             cart={cart} design={design} setCart={cart => setDraft({ owner, cart, attempt: { current: null } })}
             onLogout={logout} />}
