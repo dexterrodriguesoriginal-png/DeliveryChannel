@@ -76,19 +76,23 @@ export function SaleScreen({ attempt: saved, deviceToken, onClosed, preview, cov
   const logo = (design?.colors.mode === 'DARK' && design.brand.logo_dark) || design?.brand.logo || ctx.logoUrl;
   const [products, setProducts] = useState<Product[]>(preview?.products ?? []);
   const [scale, setScale] = useState<ScaleFormat>();
+  const formatRequest = useRef<{ token: string; session?: string; result: Promise<ScaleFormat> }>(null);
   useEffect(() => {
     setScale(undefined);
     if (!deviceToken || preview || !online) return;
     let live = true;
-    Promise.resolve().then(async () => {
-      if (!live) return;
-      try {
-        const format = await scaleApi.device(deviceToken);
-        if (live) setScale(format);
-      } catch {
-        if (live) setNotice('Etiquetas indisponíveis. Digite o peso manualmente.');
-      }
-    });
+    if (!formatRequest.current || formatRequest.current.session !== session.id || formatRequest.current.token !== deviceToken) {
+      formatRequest.current = { token: deviceToken, session: session.id, result: scaleApi.device(deviceToken) };
+    }
+    formatRequest.current.result.then(
+      format => { if (live) setScale(format); },
+      () => {
+        if (live) {
+          formatRequest.current = null;
+          setNotice('Etiquetas indisponíveis. Digite o peso manualmente.');
+        }
+      },
+    );
     return () => { live = false; };
   }, [deviceToken, session.id, !!preview, online]);
   const [reload, setReload] = useState(0);

@@ -1,4 +1,16 @@
 // @vitest-environment happy-dom
+import { scaleApi } from '../../repositories/pdvScaleRepository';
+vi.mock('../../repositories/pdvScaleRepository', () => ({
+  scaleApi: {
+    device: vi.fn(async () => ({
+      enabled: true,
+      prefix: '2',
+      pluDigits: 5,
+      valueDigits: 6,
+      valueKind: 'WEIGHT',
+    })),
+  },
+}));
 import {pixApi} from '../payment/pixRepository';
 vi.mock('../payment/pixRepository',()=>({pixApi:{provider:vi.fn(async()=>undefined),resume:vi.fn(async()=>({sale:null,reviews:null})),charge:vi.fn(),confirm:vi.fn(),cancel:vi.fn()}}));
 import { SaleScreen } from './SaleScreen';
@@ -636,4 +648,54 @@ it('pede documento apenas no PagBank e impede envio inválido',async()=>{
   key('F5');
   expect(sell).not.toHaveBeenCalled();
   expect(screen.getByText(/CNPJ válido/)).toBeTruthy();
+});
+
+it('prioriza EAN interno e consulta o formato uma vez', async () => {
+  vi.mocked(loadCatalog).mockResolvedValueOnce([
+    { ...bread, scalePlu: '0123' },
+    { ...milk, codes: ['2001230013974'] },
+  ]);
+  await mount();
+  scan('2001230013974');
+  expect(document.querySelector('.sale-line')?.textContent).toContain('Leite');
+  scan('2001230003500');
+  expect(screen.getByText(/0,350 kg/, { selector: '.sale-line small' })).toBeTruthy();
+  scan('2001230003501');
+  expect(screen.getByText(/dígito verificador/)).toBeTruthy();
+  expect(scaleApi.device).toHaveBeenCalledTimes(1);
+});
+it('recalcula o peso pelo preço vigente', async () => {
+  vi.mocked(scaleApi.device).mockResolvedValueOnce({
+    enabled: true,
+    prefix: '2',
+    pluDigits: 5,
+    valueDigits: 6,
+    valueKind: 'PRICE',
+  });
+  vi.mocked(loadCatalog).mockResolvedValueOnce([{ ...bread, scalePlu: '0123', priceCents: 20000 }]);
+  await mount();
+  scan('2001230013974');
+  expect(screen.getByText(/Valor recalculado.*14,00.*13,97/)).toBeTruthy();
+});
+it('converte gramas e cancela sem adicionar', async () => {
+  await mount();
+  scan('789');
+  click('g');
+  for (const digit of '350') fireEvent.click(screen.getByRole('button', { name: digit }));
+  expect(screen.getByRole('dialog').textContent).toContain('0,350 kg');
+  key('Escape');
+  expect(document.querySelector('.sale-line')).toBeNull();
+});
+
+it('recusa PLU ausente ou ambíguo', async () => {
+  vi.mocked(loadCatalog).mockResolvedValueOnce([
+    { ...bread, scalePlu: '0123' },
+    { ...milk, scalePlu: '00123' },
+  ]);
+  await mount();
+  scan('2001230003500');
+  expect(screen.getByText(/Código de balança duplicado/)).toBeTruthy();
+  scan('2201230003504');
+  expect(screen.getByText(/Nenhum produto com o código de balança 20123/)).toBeTruthy();
+  expect(document.querySelector('.sale-line')).toBeNull();
 });

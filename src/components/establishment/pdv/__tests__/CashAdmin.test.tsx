@@ -1,4 +1,18 @@
 // @vitest-environment happy-dom
+import { scaleApi } from '../../../../repositories/pdvScaleRepository';
+vi.mock('../../../../repositories/pdvScaleRepository', () => ({
+  scaleApi: {
+    get: vi.fn(async () => ({
+      enabled: false,
+      prefix: '2',
+      pluDigits: 5,
+      valueDigits: 6,
+      valueKind: 'WEIGHT',
+    })),
+    save: vi.fn(async (_, f) => f),
+    products: vi.fn(async () => [{ name: 'Queijo', scalePlu: '0123', soldByWeight: true, priceCents: 3990 }]),
+  },
+}));
 import React from 'react';
 import { it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { cleanup, render, screen, fireEvent, waitFor } from '@testing-library/react';
@@ -119,4 +133,21 @@ it('valida limite e salva reais com máscara', async () => {
   await click('Salvar regras');
   expect(await screen.findByText('Regras salvas.')).toBeTruthy();
   expect(repo.save).toHaveBeenCalledWith('t', { ...rules, pdv_withdrawal_limit: 50 });
+});
+
+import { ScalePanel } from '../ScalePanel';
+it('testa antes de ligar, impede formato curto e salva', async () => {
+  render(<ScalePanel tenant="t" />);
+  const input = await screen.findByLabelText('Testar etiqueta');
+  fireEvent.change(input, { target: { value: '2001230003500' } });
+  expect(await screen.findByText(/PLU 00123 · Queijo .*0,350 kg .*13,97/)).toBeTruthy();
+  const digits = screen.getByLabelText('Dígitos do valor');
+  fireEvent.change(digits, { target: { value: '5' } });
+  const save = screen.getByText('Salvar formato') as HTMLButtonElement;
+  expect(save.disabled).toBe(true);
+  fireEvent.change(digits, { target: { value: '6' } });
+  fireEvent.click(screen.getByRole('switch'));
+  fireEvent.click(save);
+  await screen.findByText(/Formato salvo/);
+  expect(scaleApi.save).toHaveBeenCalledWith('t', expect.objectContaining({ enabled: true }));
 });

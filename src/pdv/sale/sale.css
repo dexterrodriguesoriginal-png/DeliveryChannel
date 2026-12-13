@@ -629,3 +629,28 @@
 @keyframes sale-current-in {
   from { opacity: 0; transform: translateY(5px); }
 }
+
+.sale-weight, .weight-entry { display: grid; gap: 10px; min-width: 0; }
+.weight-entry { grid-template-columns: minmax(0,1fr) 54px 54px; }
+.sale-dialog .weight-entry input { margin: 0; font-size: 24px; min-width: 0; }
+.sale-weight button {
+  background: var(--pdv-card);
+  color: var(--pdv-card-text);
+  border-radius: var(--pdv-radius, 12px);
+  min-height: clamp(44px, 7dvh, 64px);
+  font-weight: 700;
+}
+.sale-weight [aria-pressed=true], .sale-weight output {
+  background: var(--pdv-accent);
+  color: var(--pdv-accent-text);
+}
+.sale-weight output {
+  border-radius: var(--pdv-radius, 12px);
+  padding: 12px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-height: 650px) {
+  .sale-dialog:has(.sale-weight) { padding: 12px; }
+  .sale-dialog:has(.sale-weight) form, .sale-weight { gap: 6px; }
+}
