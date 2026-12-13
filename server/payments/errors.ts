@@ -2,6 +2,9 @@ import { PaymentError } from './types';
 
 // Match only messages we own. Never send arbitrary database details to the browser.
 const databaseErrors: Record<string, [string, string, number?]> = {
+  'PIX_SPLIT_UNSUPPORTED: PIX exige pagamento integral.': ['PIX_SPLIT_UNSUPPORTED', 'PIX exige pagamento integral.'],
+  'PDV_V2_DISABLED: PDV desativado.': ['PDV_V2_DISABLED', 'PDV desativado.', 403],
+  'FORBIDDEN: Venda indisponível.': ['FORBIDDEN', 'Venda indisponível.', 403],
   'Acesso negado.': ['FORBIDDEN', 'Somente o proprietário ou gerente pode configurar os pagamentos.', 403],
   'Conta não conectada.': ['ACCOUNT_NOT_CONNECTED', 'Conecte esta conta antes de escolhê-la para receber.'],
   'Conexão expirada; inicie novamente.': ['CONNECTION_EXPIRED', 'A conexão expirou. Clique em Conectar e tente novamente.'],

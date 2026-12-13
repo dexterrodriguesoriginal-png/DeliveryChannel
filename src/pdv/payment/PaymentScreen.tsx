@@ -1,3 +1,6 @@
+import {pixApi} from './pixRepository';
+import {validDocument,maskDocument} from './pix';
+import type {PixAttempt} from './PixPanel';
 import { MoneyPad } from './MoneyPad';
 import './payment.css';
 import React, { useLayoutEffect, useRef, useState } from 'react';
@@ -24,6 +27,7 @@ export type Attempt = {
   request: Promise<PdvSaleSummary>;
 };
 type Props = {
+  slug: string; startPix:(a:PixAttempt)=>void; renew?:boolean;
   attempt: React.RefObject<Attempt | null>;
   cart: Cart;
   deviceToken: string;
@@ -38,9 +42,9 @@ type Props = {
 
 const decimal = (value: number) => (value / 100).toFixed(2).replace('.', ',');
 
-export function PaymentScreen({ attempt, cart, deviceToken, total: currentTotal, online, coupon, removeCoupon, back, closed, done }: Props) {
+export function PaymentScreen({ slug, startPix, renew, attempt, cart, deviceToken, total: currentTotal, online, coupon, removeCoupon, back, closed, done }: Props) {
   const [request, setRequest] = useState(() => attempt.current?.request);
-  const [draft, setDraft] = useState<PaymentLine[] | undefined>(() => attempt.current?.lines);
+  const [draft, setDraft] = useState<PaymentLine[] | undefined>(() => attempt.current?.lines ?? (renew ? [{method:'PIX',amount:currentTotal}] : undefined));
   const total = attempt.current?.total ?? currentTotal;
   const [index, select] = useState(0);
   const [field, setField] = useState<Field>('received');
@@ -51,6 +55,16 @@ export function PaymentScreen({ attempt, cart, deviceToken, total: currentTotal,
   const replaceValue = useRef(false);
   const lines: PaymentLine[] = draft ?? [{ method: 'CASH', amount: total }];
   const line = lines[index];
+  const [provider,setProvider]=useState<PixAttempt['provider']>();
+  const [taxId,setTaxId]=useState('');
+  const pix=line.method==='PIX';
+  React.useEffect(()=>{
+    let live=true;
+    if(online&&slug) void pixApi.provider(slug).then(p=>{
+      if(live)setProvider(p);
+    }).catch(()=>{});
+    return ()=>{live=false;};
+  },[slug,online]);
   const due = remaining(total, lines);
   const result = validate(total, lines);
   const retry = error?.action === 'retry';
@@ -58,6 +72,8 @@ export function PaymentScreen({ attempt, cart, deviceToken, total: currentTotal,
   const pending = !!cart.couponCode && coupon.message === 'Validando cupom…';
   const rejected = cart.couponCode && (!coupon.discount || error?.action === 'coupon');
   const reason = !online ? 'Sem conexão. A venda só é finalizada com internet.'
+    : pix && !provider && !attempt.current ? 'Conecte uma conta PIX em Configurações → Pagamentos online'
+    : pix && provider==='pagbank' && !validDocument(taxId) ? 'Para o PagBank, informe um CPF ou CNPJ válido.'
     : retry ? '' : pending ? 'Validando cupom…'
     : rejected ? error?.message || coupon.message || 'Cupom sem desconto.'
     : !result.ok ? result.message : '';
@@ -124,7 +140,8 @@ export function PaymentScreen({ attempt, cart, deviceToken, total: currentTotal,
     request.then(sale => {
       if (!live) return;
       attempt.current = null;
-      done(sale);
+      if(sale.payments.some(p=>p.method==='PIX')) startPix({sale,provider,taxId:provider==='pagbank'?taxId:undefined});
+      else done(sale);
     }, cause => {
       if (!live) return;
       sending.current = false;
@@ -141,6 +158,7 @@ export function PaymentScreen({ attempt, cart, deviceToken, total: currentTotal,
       if (!locked) back();
       return true;
     }
+    if(e.key==='F5'&&pix){if(!e.repeat)finish();return true;}
     if (e.key === 'Enter') {
       if (e.target instanceof HTMLButtonElement && !e.target.hasAttribute('data-method')) return false;
       if (!e.repeat) void finish();
@@ -173,8 +191,12 @@ export function PaymentScreen({ attempt, cart, deviceToken, total: currentTotal,
               <Icon/><span>{labels[method]}</span><kbd>{i + 1}</kbd>
             </button>;
           })}
-          <button disabled title="A confirmação de pagamentos por PIX estará disponível em breve."><QrCode/> PIX · em breve</button>
+          <button disabled={!provider || !online} data-start={pix ? '' : undefined} aria-pressed={pix} title={provider?'PIX':'Conecte uma conta PIX em Configurações → Pagamentos online'}
+           onClick={()=>{const item={method:'PIX' as const,amount:total};activate(0,item);setDraft([item]);setError(undefined);}}><QrCode/> PIX</button>
         </div>
+        {pix?<div className="pay-fields"><p>Pagamento integral via PIX</p>
+          {provider==='pagbank'&&<label>CPF/CNPJ do cliente<input autoComplete="off" inputMode="numeric" value={maskDocument(taxId)}
+            onChange={e=>setTaxId(e.target.value.replace(/\D/g,'').slice(0,14))}/></label>}</div>:<>
         <div className="pay-fields">
           {amountField('amount', 'Valor a pagar')}
           {line.method === 'CASH' && amountField('received', 'Valor recebido')}
@@ -188,6 +210,7 @@ export function PaymentScreen({ attempt, cart, deviceToken, total: currentTotal,
         <MoneyPad pad={pad} />
         <label>Observação do pagamento<input maxLength={120} placeholder="Opcional" value={line.reference ?? ''}
           onChange={e => update({ ...line, reference: e.target.value })}/></label>
+        </>}
       </fieldset>
       <aside>
         <h2>Resumo do pagamento</h2>
@@ -201,12 +224,12 @@ export function PaymentScreen({ attempt, cart, deviceToken, total: currentTotal,
             activate(0, rest[0]);
           }}><Trash2/></button>}
         </div>)}
-        {lines.length < 4 && <button disabled={locked || pending} onClick={() => {
+        {!pix && lines.length < 4 && <button disabled={locked || pending} onClick={() => {
           const next: PaymentLine = { method: 'CASH', amount: Math.max(0, due) };
           setDraft([...lines, next]);
           activate(lines.length, next);
         }}><Plus/> Adicionar outra forma</button>}
-        {!due && lines.length === 1 && <p>Para dividir, reduza o valor a pagar da primeira forma.</p>}
+        {!pix && !due && lines.length === 1 && <p>Para dividir, reduza o valor a pagar da primeira forma.</p>}
         {totalChange(lines) > 0 && <strong className="pay-change" aria-live="polite">Troco {money(totalChange(lines))}</strong>}
         {reason && <p role="alert">{reason}</p>}
         {error && reason !== error.message && <p role="alert">{error.message}</p>}
@@ -223,7 +246,7 @@ export function PaymentScreen({ attempt, cart, deviceToken, total: currentTotal,
         {error?.action === 'session' ? <button className="pay-main" onClick={closed}>Abrir caixa</button> :
           <button className="pay-main" disabled={disabled} onClick={finish}>
             {busy ? <><LoaderCircle className="animate-spin"/> Finalizando…</> :
-              retry ? 'Tentar de novo' : pending && online ? 'Validando cupom…' : <>Finalizar venda <kbd>Enter</kbd></>}
+              retry ? 'Tentar de novo' : pix ? <>Gerar PIX <kbd>F5</kbd></> : pending && online ? 'Validando cupom…' : <>Finalizar venda <kbd>Enter</kbd></>}
           </button>}
       </aside>
     </div>

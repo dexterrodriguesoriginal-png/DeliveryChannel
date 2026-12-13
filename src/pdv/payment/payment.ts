@@ -32,8 +32,9 @@ const invalid = (message: string) => ({ ok: false as const, message });
 export function validate(total: number, lines: PaymentLine[]) {
   if (!Number.isSafeInteger(total) || total <= 0) return invalid('O total precisa ser positivo.');
   if (!lines.length || lines.length > 4) return invalid('Use de uma a quatro formas de pagamento.');
+  if (lines.length > 1 && lines.some(l => l.method === 'PIX')) return invalid('PIX exige pagamento integral.');
   for (const { method, amount, received, reference } of lines) {
-    if (!['CASH', 'CREDIT_CARD', 'DEBIT_CARD', 'OTHER'].includes(method))
+    if (!['CASH', 'CREDIT_CARD', 'DEBIT_CARD', 'OTHER', 'PIX'].includes(method))
       return invalid('Escolha uma forma disponível.');
     if (!Number.isInteger(amount) || amount <= 0 || amount > 100_000_000)
       return invalid('Informe um valor entre R$ 0,01 e R$ 1.000.000,00.');

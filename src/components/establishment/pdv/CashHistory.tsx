@@ -284,6 +284,7 @@ function Drawer({
                 {s.reconcile_note}
               </p>
             )}
+            {!!s.pix_reviews && <p role="alert" style={{fontWeight:700, border:"2px solid currentColor", padding:12}}>PIX recebido de venda cancelada — confira ({s.pix_reviews})</p>}
             <h3>Atividade do turno</h3>
             <ol>
               {s.events.map((e, i) => (

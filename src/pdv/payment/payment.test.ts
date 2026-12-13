@@ -16,7 +16,7 @@ it('fecha de duas a quatro parcelas e separa o troco', () => {
     { method: 'CASH', amount: 17.4, received: 20 }]);
   expect(validate(10000, Array(5).fill(card)).ok).toBe(false);
   for (const line of [{ ...card, received: 2000 }, { ...card, reference: 'x'.repeat(121) },
-    { ...cash, received: 10 }, { ...card, method: 'PIX' as const }])
+    { ...cash, received: 10 }])
     expect(validate(line.amount, [line]).ok).toBe(false);
   for (const amount of [0, -1, 1.1, 100000001]) expect(validate(amount, [{ ...card, amount }]).ok).toBe(false);
 });

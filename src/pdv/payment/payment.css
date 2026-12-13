@@ -160,3 +160,57 @@
   .pdv-pay header strong { font-size: clamp(23px, 6vw, 34px); }
   .pdv-pay header { grid-template-columns: minmax(84px, 32%) minmax(0, 1fr); }
 }
+
+.pdv-pay.pix-panel {
+  width: min(94vw, 570px);
+  overflow: auto;
+  box-shadow: 0 24px 80px #0004;
+}
+.pix-body {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  gap: clamp(8px, 1.4dvh, 16px);
+  padding: clamp(16px, 3vw, 32px);
+  text-align: center;
+  background: linear-gradient(155deg, color-mix(in srgb, var(--pdv-primary) 10%, transparent), transparent 48%);
+}
+.pix-body h2 { font-size: 1.25rem; margin: 0; }
+.pix-body > strong { font-size: clamp(36px, 6vw, 64px); line-height: 1; letter-spacing: -.04em; }
+.pix-body > svg {
+  width: min(100%, 38dvh, 360px);
+  height: auto;
+  border-radius: var(--pdv-round);
+  box-shadow: 0 4px 22px #0002;
+}
+.pix-body time { font-weight: 700; }
+.pix-body input {
+  width: 100%;
+  background: var(--pdv-background);
+  color: var(--pdv-text);
+  padding-inline: 12px;
+}
+.pix-body > button, .pix-actions, .pix-body label { width: 100%; }
+.pix-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.pix-actions button { flex: 1 1 150px; }
+.pix-state { background: var(--pdv-soft); border-radius: 30px; padding: 8px 18px; font-weight: 700; }
+.pix-state.waiting::before {
+  content: '';
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--pdv-primary);
+  margin-right: 10px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pix-state.waiting::before { animation: pix-pulse 1.4s ease-in-out infinite; }
+}
+@keyframes pix-pulse { 50% { opacity: .3; transform: scale(.8); } }
+.pix-state.paid { background: #08754e; color: white; font-size: 1.55rem; padding: 16px 24px; }
+.pix-review { padding: 12px; border: 2px solid #d89123; border-radius: var(--pdv-radius); font-weight: bold; }
+@media (min-width: 760px) and (max-height: 820px) {
+  .pdv-pay.pix-panel:has(svg) { width: min(92vw, 920px); }
+  .pix-body:has(svg) { display: grid; grid-template-columns: 45% minmax(0,1fr); }
+  .pix-body > svg { grid-column: 1; grid-row: 1 / span 12; width: 100%; }
+}
