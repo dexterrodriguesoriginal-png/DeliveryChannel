@@ -1,3 +1,5 @@
+import { CameraPanel } from '../camera/CameraPanel';
+import { Camera } from 'lucide-react';
 import { transition, type Step } from './steps';
 import { Menu } from 'lucide-react';
 import { usePdvLayout } from '../device/usePdvLayout';
@@ -124,6 +126,8 @@ export function SaleScreen({ attempt: saved, deviceToken, onClosed, preview, cov
   const [step, setStep] = useState<Step>(() => attempt.current ? 'Pagamento' : 'Produtos');
   const paying = step === 'Pagamento';
   const viewingCart = phone && step === 'Carrinho';
+  const [camera, setCamera] = useState(false);
+  const closeCamera = React.useCallback(() => setCamera(false), []);
   const menu = useRef<HTMLDialogElement>(null);
   function setPaying(open: boolean) {
     setStep(open ? 'Pagamento' : transition(step, 'back', cart.lines.length));
@@ -157,6 +161,9 @@ export function SaleScreen({ attempt: saved, deviceToken, onClosed, preview, cov
     return ()=>{live=false;clearInterval(timer);};
   },[pixKey,deviceToken,online,preview,!!pix,paying,!!receipt,cashOpen]);
   const checkingOut = !!pix || paying || !!receipt || cashOpen;
+  useEffect(() => {
+    if (checkingOut || panel || covered || viewingCart || !online || layout === 'desktop') closeCamera();
+  }, [checkingOut, panel, covered, viewingCart, online, layout, closeCamera]);
   function openDrawer() {
     if (!deviceToken || preview || checkingOut || !online) return;
     if (cart.lines.length || attempt.current) return setNotice('Conclua ou descarte a venda antes de acessar o caixa.');
@@ -233,11 +240,11 @@ export function SaleScreen({ attempt: saved, deviceToken, onClosed, preview, cov
     if (preview) return;
     document.querySelector('.sale-line[aria-pressed=true]')?.scrollIntoView?.({ block: 'nearest' });
   }, [cart.lines, cart.selected]);
-  function search(text: string) {
+  const search = React.useCallback((text: string) => {
     setQuery(text);
     setCursor(-1);
     setNotice('');
-  }
+  }, []);
   function close() {
     setPanel(null);
     setNotice('');
@@ -383,6 +390,7 @@ export function SaleScreen({ attempt: saved, deviceToken, onClosed, preview, cov
       }
       if (!online && (e.key !== 'F5' || panel)) return;
       if (e.key === 'Escape') {
+        closeCamera();
         e.preventDefault();
         if (!panel) {
           setGrid(showItem ? undefined : false);
@@ -406,7 +414,7 @@ export function SaleScreen({ attempt: saved, deviceToken, onClosed, preview, cov
       if (e.target !== input.current) {
         if (e.key.length === 1 && e.key !== ' ') {
           e.preventDefault();
-          if (!phone) input.current?.focus();
+          input.current?.focus();
           if (viewingCart) setStep('Produtos');
           search(query + e.key);
         }
@@ -432,6 +440,10 @@ export function SaleScreen({ attempt: saved, deviceToken, onClosed, preview, cov
     return () => window.removeEventListener('keydown', keydown);
   });
   const [submitBuffered, setSubmitBuffered] = useState(false);
+  const readCode = React.useCallback((text: string) => {
+    search(text);
+    setSubmitBuffered(true);
+  }, [search]);
   React.useLayoutEffect(() => {
     if (!covered) return;
     setCashOpen(false);
@@ -508,7 +520,7 @@ export function SaleScreen({ attempt: saved, deviceToken, onClosed, preview, cov
   return (
     <section className="sale" data-pdv-layout={layout} data-motion={design?.motion} data-testid="pdv-ready">
       {phone && <header className="phone-steps">
-        <button className="tile" aria-label="Menu" onClick={() => menu.current?.showModal()}><Menu /></button>
+        <button className="tile" aria-label="Menu" onClick={() => { closeCamera(); menu.current?.showModal(); }}><Menu /></button>
         <span>{viewingCart ? '2 · Carrinho' : '1 · Produtos'} / 3</span>
         {viewingCart && <button className="tile" onClick={() => setStep(transition(step, 'back', cart.lines.length))}>Voltar</button>}
       </header>}
@@ -536,6 +548,9 @@ export function SaleScreen({ attempt: saved, deviceToken, onClosed, preview, cov
               onChange={(e) => search(e.target.value)}
             />
           </label>
+          {!preview && layout !== 'desktop' && <button className="tile" aria-label="Câmera"
+            title="Câmera" aria-pressed={camera} disabled={loading || !online}
+            onClick={() => setCamera(!camera)}><Camera /></button>}
           <button
             className="tile"
             aria-label="Atualizar catálogo"
@@ -548,6 +563,8 @@ export function SaleScreen({ attempt: saved, deviceToken, onClosed, preview, cov
             <RefreshCw size={18} />
           </button>
         </div>
+        {camera && online && !checkingOut && !panel && !covered && layout !== 'desktop' &&
+          <CameraPanel close={closeCamera} read={readCode} />}
         {!term && !grid && <small>Código de barras, SKU ou nome · Exemplo: 3*123</small>}
         {layout === 'desktop' && <div className="flex gap-2">
           {shortcut('F2')}

@@ -777,3 +777,24 @@
 .sale[data-pdv-layout=phone] .sale-current-body { grid-template-columns: 48px 1fr; gap: 10px; }
 .sale[data-pdv-layout=phone] .sale-current .sale-photo { width: 48px; }
 .sale[data-pdv-layout=phone] .sale-current :is(h1,strong) { font-size: 18px; }
+.sale-camera {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.sale-camera :is(video,p) {
+  grid-column: 1/-1;
+  width: 100%;
+  max-height: 24dvh;
+  border-radius: var(--pdv-radius);
+}
+.sale-camera output {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  background: var(--pdv-panel);
+  color: var(--pdv-text);
+  padding: 8px;
+  border-radius: var(--pdv-radius);
+}

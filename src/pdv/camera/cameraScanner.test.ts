@@ -5,7 +5,7 @@ import { startScanner } from './cameraScanner';
 const stop = vi.fn(), code = vi.fn(), error = vi.fn(), hidden = vi.fn();
 const stream = { getTracks: () => [{ stop }, { stop }] };
 const acquire = vi.fn(async () => stream);
-const video = document.createElement('video');
+const video = {} as HTMLVideoElement;
 const open = () => startScanner(video, 'environment', code, error, hidden);
 const detect = vi.fn(async () => [{ rawValue: '789' }]);
 beforeEach(() => {
