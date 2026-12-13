@@ -1,3 +1,4 @@
+import { CashDialog } from './CashDetail';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   fetchCash,
@@ -68,6 +69,18 @@ function CashPage({ tenant, params, change, store, logo }: Props) {
       ) : (
         <>
           <CashCards data={data} open={open} />
+          {session && (
+            <CashDialog
+              tenant={tenant}
+              s={session}
+              close={() => open(undefined)}
+              changed={() => {
+                open(undefined);
+                setPage(1);
+                reload((v) => v + 1);
+              }}
+            />
+          )}
           {data.count > 50 && (
             <div className="flex items-center justify-between print:hidden">
               <button
