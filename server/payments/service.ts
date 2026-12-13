@@ -160,6 +160,10 @@ export class PaymentService {
   async create(userId: string, email: string, orderId: string, provider: Provider, method: Method, taxId?: string) {
     const order = await this.store.order(userId, orderId, method === 'pix' && ['mercadopago','pagbank'].includes(provider));
     if (!order.customerOwned && !canReceivePayment(order)) throw new PaymentError('FORBIDDEN', 403);
+    if (order.origin === 'pos' && method === 'pix') {
+      if (provider === 'infinitepay') throw new PaymentError('METHOD_UNAVAILABLE', 409, 'Escolha uma conta PIX com QR Code.');
+      await this.store.rpc('pdv_pix_ready', { p_order: orderId });
+    }
     if (!this.available(provider)) throw new PaymentError('PAYMENTS_UNAVAILABLE', 503);
     if (provider === 'pagbank' && method === 'pix' && (!taxId || !/^\d{11}(\d{3})?$/.test(taxId))) throw new PaymentError('TAX_ID_REQUIRED', 400, 'Informe o CPF ou CNPJ do pagador para gerar o PIX.');
     const { payment, claimed } = await this.store.reserve(orderId, userId, provider, method);
