@@ -3,7 +3,7 @@ export interface ScaleFormat {
   prefix: '2' | `2${0|1|2|3|4|5|6|7|8|9}`;
   pluDigits: 4|5|6;
   valueKind: 'WEIGHT'|'PRICE';
-  valueDigits: 5|6;
+  valueDigits: 5|6|7;
 }
 
 export const validLayout = (f: ScaleFormat) =>

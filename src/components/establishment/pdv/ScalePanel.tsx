@@ -76,7 +76,7 @@ export function ScalePanel({ tenant }: { tenant: string }) {
     ['prefix', 'Prefixo', ['2', ...Array.from({ length: 10 }, (_, i) => String(20 + i))]],
     ['pluDigits', 'Dígitos do PLU', [4, 5, 6]],
     ['valueKind', 'Valor', ['WEIGHT', 'PRICE']],
-    ['valueDigits', 'Dígitos do valor', [5, 6]],
+    ['valueDigits', 'Dígitos do valor', [5, 6, 7]],
   ] as const;
   const valid = validLayout(f);
   return (

@@ -122,6 +122,8 @@ for (const patch of [
 ]) {
   await assert.rejects(write(OWNER, { ...settings, ...patch }), /INVALID_INPUT/);
 }
+assert.equal((await write(OWNER, { ...settings, plu_digits: 4, value_digits: 7 })).value_digits, 7);
+await assert.rejects(write(OWNER, { ...settings, plu_digits: 5, value_digits: 7 }), /INVALID_INPUT/);
 for (const uid of [OWNER, MANAGER]) assert.equal((await write(uid)).updated_by, uid);
 const device = () => call(CASHIER, 'pdv_device_scale_settings($1)', [P1.device_token]);
 await assert.rejects(device(), /CASH_SESSION_REQUIRED/);

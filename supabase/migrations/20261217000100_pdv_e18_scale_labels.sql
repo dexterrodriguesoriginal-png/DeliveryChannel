@@ -20,7 +20,7 @@ CREATE TABLE public.pdv_scale_settings (
  prefix text NOT NULL DEFAULT '2' CHECK (prefix ~ '^2[0-9]?$'),
  plu_digits smallint NOT NULL DEFAULT 5 CHECK (plu_digits BETWEEN 4 AND 6),
  value_kind text NOT NULL DEFAULT 'WEIGHT' CHECK (value_kind IN ('WEIGHT','PRICE')),
- value_digits smallint NOT NULL DEFAULT 6 CHECK (value_digits BETWEEN 5 AND 6),
+ value_digits smallint NOT NULL DEFAULT 6 CHECK (value_digits BETWEEN 5 AND 7),
  updated_by uuid,
  updated_at timestamptz NOT NULL DEFAULT now(),
  CHECK (length(prefix)+plu_digits+value_digits+1=13)
@@ -56,7 +56,7 @@ BEGIN
  OR jsonb_typeof(p_settings->'prefix') IS DISTINCT FROM 'string'
  OR p_settings->>'prefix' !~ '^2[0-9]?$'
  OR (p_settings->'plu_digits' IN ('4'::jsonb,'5'::jsonb,'6'::jsonb)) IS NOT TRUE
- OR (p_settings->'value_digits' IN ('5'::jsonb,'6'::jsonb)) IS NOT TRUE
+ OR (p_settings->'value_digits' IN ('5'::jsonb,'6'::jsonb,'7'::jsonb)) IS NOT TRUE
  OR (p_settings->>'value_kind' IN ('WEIGHT','PRICE')) IS NOT TRUE
  THEN RAISE EXCEPTION 'INVALID_INPUT: Confira o formato da etiqueta.'; END IF;
  INSERT INTO public.pdv_scale_settings(tenant_id,enabled,prefix,plu_digits,value_kind,value_digits,updated_by)
