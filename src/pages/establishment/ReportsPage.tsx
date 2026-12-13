@@ -24,7 +24,7 @@ import { WaiterPerformanceReport } from '../../components/establishment/waiter/W
 
 type PeriodFilter = 'today' | '7d' | 'this_month' | '30d';
 
-export const ReportsPage: React.FC = () => {
+const Overview: React.FC = () => {
   const { activeTenant, securityContext } = useAuth();
   const { showToast } = useToast();
   const [period, setPeriod] = useState<PeriodFilter>('7d');
@@ -449,3 +449,27 @@ export const ReportsPage: React.FC = () => {
   );
 };
 
+
+import { canAccessEstTab } from '../../lib/navPermissions';
+import { useReportUrl } from '../../components/reports/Filters';
+
+const Sales = React.lazy(() => import('../../components/reports/Sales'));
+
+export const ReportsPage: React.FC = () => {
+  const { activeTenant, activeRole, storePermissions } = useAuth();
+  const url = useReportUrl();
+  if (!activeTenant || !canAccessEstTab(activeRole, 'est-reports', storePermissions)) return null;
+  const sales = url.params.get('report') === 'sales';
+  return <div className="min-w-0 space-y-5">
+    <nav aria-label="Relatórios" className="inline-flex rounded-2xl bg-slate-100 p-1 dark:bg-slate-800 print:hidden">
+      {['Visão geral', 'Vendas'].map((label, i) =>
+        <button key={label} aria-pressed={sales === !!i}
+          className="min-h-11 rounded-xl px-5 text-sm font-semibold text-slate-600 aria-pressed:bg-teal-700 aria-pressed:text-white dark:text-slate-200"
+          onClick={() => url.change({ report: i ? 'sales' : '' })}>{label}</button>)}
+    </nav>
+    {sales ? <React.Suspense fallback={<div role="status">Carregando vendas…</div>}>
+      <Sales key={activeTenant.id} tenant={activeTenant.id} store={activeTenant.theme?.storeName || activeTenant.name}
+        logo={activeTenant.theme?.logoUrl} {...url}/>
+    </React.Suspense> : <Overview/>}
+  </div>;
+};

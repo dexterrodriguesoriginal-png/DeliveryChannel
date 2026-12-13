@@ -56,11 +56,11 @@ export function readFilters(params: URLSearchParams, now = new Date()) {
   if (period === 'custom') {
     const a = params.get('from'),
       b = params.get('to');
-    if (valid(a)) start = a;
-    if (valid(b)) end = b;
+    if (a && valid(a)) start = a;
+    if (b && valid(b)) end = b;
   }
   const filters: Filters = {};
-  for (const k of keys) if (params.get(k)) filters[k] = params.get(k);
+  for (const k of keys) if (params.get(k)) filters[k] = params.get(k)!;
   const query = { from: midnight(start), to: midnight(shift(end, 1)), filters };
   return {
     start,
@@ -201,7 +201,7 @@ export function FilterBar({
               className="min-h-11 max-w-full break-words rounded-full bg-teal-50 px-3 text-teal-900"
               onClick={() => change({ [k]: '' })}
             >
-              {labels[k]} · {lists[k]?.[filters[k]] ?? filters[k]}{' '}
+              {labels[k]} · {lists[k]?.[filters[k]!] ?? filters[k]}{' '}
               <span className="print:hidden">×</span>
             </button>
           ))}
