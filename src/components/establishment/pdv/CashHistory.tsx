@@ -155,7 +155,7 @@ export function CashHistory({ tenant, can }: Props) {
       ) : !page?.items.length ? (
         <div className="ca-empty">Nenhum turno para estes filtros.</div>
       ) : null}
-      {!busy && more && page?.items.length > 0 && (
+      {!busy && more && page && page.items.length > 0 && (
         <button onClick={() => load(page.items.at(-1)?.opened_at)}>Carregar mais</button>
       )}
       {id && <Drawer tenant={tenant} can={can} id={id} close={() => open('')} changed={() => load()} />}
@@ -179,6 +179,7 @@ function Drawer({
   const reload = () => cashAdmin.detail(tenant, id).then(set, fail);
   useEffect(() => {
     const el = dialog.current;
+    if (!el) return;
     el.showModal();
     void reload();
     return () => el.close();
@@ -205,6 +206,7 @@ function Drawer({
     }
   }
   function print(width: string) {
+    if (!summary.current) return;
     const w = window.open('', '_blank');
     if (!w) {
       fail({ message: 'INVALID_INPUT: Permita a abertura da janela de impressão.' });
@@ -300,7 +302,7 @@ function Drawer({
                         ?.split(',')
                         .map((k) => labels[k])
                         .join(' + '),
-                      words[e.reason] ?? e.reason?.replaceAll('_', ' '),
+                      words[e.reason ?? ''] ?? e.reason?.replaceAll('_', ' '),
                       e.actor,
                       e.approver && 'Gerente ' + e.approver,
                     ]
@@ -348,7 +350,7 @@ function Drawer({
           )}
         </>
       )}
-      {error && <Failure error={error} />}
+      {!!error && <Failure error={error} />}
     </dialog>
   );
 }

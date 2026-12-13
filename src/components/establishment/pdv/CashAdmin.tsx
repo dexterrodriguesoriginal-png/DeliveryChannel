@@ -1,3 +1,4 @@
+import './cashAdmin.css';
 import { CashRulesPanel } from './CashRulesPanel';
 import { time, labels, Loading, Failure } from './cashUi';
 import { CashHistory } from './CashHistory';

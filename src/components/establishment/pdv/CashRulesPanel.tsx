@@ -41,6 +41,15 @@ export function CashRulesPanel({ tenant }: { tenant: string }) {
     return n === null || n > 100000;
   };
   async function save() {
+    const pdv_close_diff_limit = parseBRL(inputs.pdv_close_diff_limit),
+      pdv_withdrawal_limit = parseBRL(inputs.pdv_withdrawal_limit);
+    if (
+      !rules ||
+      pdv_close_diff_limit === null ||
+      pdv_withdrawal_limit === null ||
+      limits.some(([k]) => invalid(k))
+    )
+      return;
     saving(true);
     success(false);
     fail(undefined);
@@ -48,8 +57,8 @@ export function CashRulesPanel({ tenant }: { tenant: string }) {
       fill(
         await cashAdmin.save(tenant, {
           ...rules,
-          pdv_close_diff_limit: parseBRL(inputs.pdv_close_diff_limit),
-          pdv_withdrawal_limit: parseBRL(inputs.pdv_withdrawal_limit),
+          pdv_close_diff_limit,
+          pdv_withdrawal_limit,
         }),
       );
       success(true);
@@ -112,7 +121,7 @@ export function CashRulesPanel({ tenant }: { tenant: string }) {
           {busy ? 'Salvando…' : 'Salvar regras'}
         </button>
         {saved && <span role="status">Regras salvas.</span>}
-        {error && <Failure error={error} />}
+        {!!error && <Failure error={error} />}
       </div>
     </div>
   );
