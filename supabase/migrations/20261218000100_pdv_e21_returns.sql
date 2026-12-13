@@ -110,16 +110,16 @@ BEGIN
  IF o.created_at<now()-make_interval(days=>coalesce(days,30))
  THEN RAISE EXCEPTION 'RETURN_WINDOW_EXPIRED: prazo de devolução encerrado.'; END IF;
  WITH lines_of_sale AS (
- SELECT i.*,sum(total_price) OVER(ORDER BY id) running,sum(total_price) OVER() base
+ SELECT i.*,sum(total_price) OVER(ORDER BY id) running,sum(total_price) OVER() base,sum(discount_amount) OVER() allocated
  FROM public.order_items i WHERE order_id=o.id)
  SELECT jsonb_agg(jsonb_build_object('id',i.id,'name',i.product_name,'photo',to_jsonb(p)->>'image_url',
  'quantity',i.quantity,'returned',coalesce((SELECT sum(quantity) FROM public.pdv_return_items WHERE order_item_id=i.id),0),
  'allowed',coalesce(i.item_kind='PRODUCT' AND i.card_id IS NULL AND i.offer_id IS NULL AND p.id IS NOT NULL,false),
- 'net',coalesce(round(o.total_amount*running/nullif(base,0),2)-round(o.total_amount*(running-i.total_price)/nullif(base,0),2),0))
+ 'net',CASE WHEN allocated=o.discount AND base-allocated=o.total_amount THEN i.total_price-coalesce(i.discount_amount,0) ELSE coalesce(round(o.total_amount*running/nullif(base,0),2)-round(o.total_amount*(running-i.total_price)/nullif(base,0),2),0) END)
  ORDER BY i.id) INTO lines FROM lines_of_sale i LEFT JOIN public.products p ON p.id=i.product_id AND p.tenant_id=o.tenant_id;
  SELECT jsonb_object_agg(method,paid-coalesce((SELECT sum((refunds->>method)::numeric)
  FROM public.pdv_returns WHERE order_id=o.id),0)) INTO payments
- FROM (SELECT method,sum(amount) paid FROM public.pdv_sale_payments WHERE order_id=o.id AND tenant_id=o.tenant_id GROUP BY method) a;
+ FROM (SELECT replace(method,'_CARD','') method,sum(amount) paid FROM public.pdv_sale_payments WHERE order_id=o.id AND tenant_id=o.tenant_id GROUP BY method) a;
  IF payments IS NULL OR lines IS NULL THEN RAISE EXCEPTION 'RETURN_NOT_ALLOWED: venda sem pagamentos ou itens.'; END IF;
  RETURN jsonb_build_object('id',o.id,'number',o.order_number,'created_at',o.created_at,'total',o.total_amount,
  'operator',public._pdv_operator_name(o.tenant_id,o.operator_id),'items',lines,'payments',payments,
@@ -165,7 +165,7 @@ BEGIN
  IF NOT FOUND THEN RAISE EXCEPTION 'FORBIDDEN: venda indisponível.'; END IF;
  quote:=private.pdv_return_quote(o);
  IF p_reason IS NULL OR length(p_reason)>160 OR p_reason !~ '^(Arrependimento|Defeito|Produto errado|Troca|Vencido|Outro: [^[:space:]].*)$'
- OR p_kind IS DISTINCT FROM CASE WHEN p_reason='Troca' THEN 'EXCHANGE' ELSE 'RETURN' END
+ OR p_kind IS DISTINCT FROM (CASE WHEN p_reason='Troca' THEN 'EXCHANGE' ELSE 'RETURN' END)
  THEN RAISE EXCEPTION 'INVALID_REASON: informe o motivo.'; END IF;
  IF jsonb_typeof(p_items) IS DISTINCT FROM 'array' OR jsonb_typeof(p_refunds) IS DISTINCT FROM 'object'
  THEN RAISE EXCEPTION 'INVALID_INPUT: confira os itens e formas.'; END IF;
