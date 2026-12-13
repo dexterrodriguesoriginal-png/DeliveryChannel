@@ -15,7 +15,10 @@ const periods = {
   last: 'Mês passado',
   custom: 'Personalizado',
 };
-export function switchReport(params: URLSearchParams, report: string) {
+export function switchReport(
+  params: URLSearchParams,
+  report: string,
+): Record<string, string> {
   const payment = params.get('payment_method');
   if (!payment || !report) return { report };
   const aliases: Record<string, string> =
