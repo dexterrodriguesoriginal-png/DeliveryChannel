@@ -1,4 +1,6 @@
 // @vitest-environment happy-dom
+import { SaleScreen } from './SaleScreen';
+import { add, emptyCart } from './cart';
 import { createPdvSale, type PdvSaleSummary } from '../../repositories/pdvSaleRepository';
 import { PdvError } from '../pdvErrors';
 vi.mock('../../repositories/pdvSaleRepository', () => ({ createPdvSale: vi.fn() }));
@@ -444,4 +446,43 @@ it('não envia quando a conexão cai', async () => {
     expect(screen.getByText(/A venda só é finalizada com internet/)).toBeTruthy();
     expect(sell).not.toHaveBeenCalled();
   } finally { online.mockRestore(); }
+});
+
+it('preserva a tentativa mesmo após bloquear e desbloquear o caixa', async () => {
+  sell.mockRejectedValueOnce(new PdvError('timeout', 'NETWORK')).mockResolvedValueOnce(summary);
+  await checkout();
+  key('2');
+  key('Enter');
+  await screen.findByText('Tentar de novo');
+  click('Bloquear');
+  await unlock();
+  click('Tentar de novo');
+  await screen.findByText('Venda concluída');
+  expect(sell.mock.calls[1][0]).toBe(sell.mock.calls[0][0]);
+});
+
+it('encerra uma vez e mantém as duas linhas no comprovante até o protetor', async () => {
+  const cart = add(add(emptyCart, milk, 1, 'a'), bread, 0.5, 'b');
+  const props = {
+    cart, setCart: vi.fn(), onSaleEnded: vi.fn(), onLogout: vi.fn(), online: true,
+    ctx: { tenantId: 't', storeName: 'Loja', logoUrl: null, deviceName: 'Balcão' },
+    operator, session: { register: { id: 'c', name: 'Principal', number: 1 } },
+    deviceToken: 'device',
+  };
+  sell.mockResolvedValueOnce({ ...summary, subtotal:15, total_amount:15, replayed:false,
+    payments:[{ method:'CASH', amount:15, received:20, change:5 }] });
+  const { rerender } = render(<SaleScreen {...props}/>);
+  await waitFor(() => expect(screen.queryByLabelText('Carregando produtos')).toBeNull());
+  key('F5');
+  fireEvent.click(screen.getByRole('button', { name:'2' }));
+  fireEvent.click(screen.getByRole('button', { name:'0' }));
+  key('Enter');
+  await screen.findByText('Venda concluída');
+  expect(props.setCart).toHaveBeenCalledWith(emptyCart);
+  expect(props.onSaleEnded).toHaveBeenCalledOnce();
+  expect(sell.mock.calls[0][0].payments).toEqual([{method:'CASH', amount:15, received:20}]);
+  const text = document.querySelector('.pdv-receipt')?.textContent;
+  for (const part of ['Pão','0,500 kg','Leite','Balcão','Caixa 1']) expect(text).toContain(part);
+  rerender(<SaleScreen {...props} covered cart={emptyCart}/>);
+  expect(screen.queryByText('Venda concluída')).toBeNull();
 });

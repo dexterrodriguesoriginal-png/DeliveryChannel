@@ -1,4 +1,4 @@
-import { PaymentScreen } from '../payment/PaymentScreen';
+import { PaymentScreen, type Attempt } from '../payment/PaymentScreen';
 import { SaleDone, type Receipt } from '../payment/SaleDone';
 import type { Delivery } from '../screensaver/keyBuffer';
 import type { PdvDesignResolved } from '../design/types';
@@ -37,6 +37,7 @@ const labels = {
 type Key = keyof typeof labels;
 type Panel = 'Adicionais' | 'Quantidade' | 'Excluir item' | 'Nova venda' | 'Sair' | 'Cupom' | 'Peso';
 type Props = {
+  attempt?: React.RefObject<Attempt | null>;
   deviceToken?: string;
   onClosed?: () => void;
   design?: PdvDesignResolved;
@@ -64,7 +65,7 @@ function Clock() {
   return <time>{now.toLocaleString('pt-BR')}</time>;
 }
 
-export function SaleScreen({ deviceToken, onClosed, preview, covered, delivery, onSaleEnded, design, ctx, session, operator, online, cart, setCart, onLogout }: Props) {
+export function SaleScreen({ attempt: saved, deviceToken, onClosed, preview, covered, delivery, onSaleEnded, design, ctx, session, operator, online, cart, setCart, onLogout }: Props) {
   const logo = (design?.colors.mode === 'DARK' && design.brand.logo_dark) || design?.brand.logo || ctx.logoUrl;
   const [products, setProducts] = useState<Product[]>(preview?.products ?? []);
   const [reload, setReload] = useState(0);
@@ -80,10 +81,14 @@ export function SaleScreen({ deviceToken, onClosed, preview, covered, delivery, 
   const [choices, setChoices] = useState<SelectedProductOption[]>([]);
   const [pendingQty, setPendingQty] = useState(1);
   const [pending, setPending] = useState<Product>();
-  const [paying, setPaying] = useState(false);
+  const local = useRef<Attempt | null>(null);
+  const attempt = saved ?? local;
+  const [paying, setPaying] = useState(() => !!attempt.current);
   const [receipt, setReceipt] = useState<Receipt>();
   const checkingOut = paying || !!receipt;
   const reprice = useRef(false);
+  const latestCart = useRef(cart);
+  React.useLayoutEffect(() => { latestCart.current = cart; }, [cart]);
   const [notice, setNotice] = useState('');
   const input = useRef<HTMLInputElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -118,7 +123,7 @@ export function SaleScreen({ deviceToken, onClosed, preview, covered, delivery, 
         if (reprice.current) {
           reprice.current = false;
           const prices = new Map(data.map(product => [product.id, product]));
-          setCart({ ...cart, lines: cart.lines.map(line => ({
+          setCart({ ...latestCart.current, lines: latestCart.current.lines.map(line => ({
             ...line, product: prices.get(line.product.id) ?? line.product,
           })) });
         }
@@ -248,6 +253,7 @@ export function SaleScreen({ deviceToken, onClosed, preview, covered, delivery, 
         return selected ? setPanel('Quantidade') : setNotice('Selecione um item do pedido.');
       case 'F5':
         if (!cart.lines.length) return setNotice('Adicione itens antes de fechar a venda.');
+        if (reprice.current) return setNotice('Atualize o catálogo antes de fechar a venda.');
         if (!preview && deviceToken) setPaying(true);
         return;
       case 'F7':
@@ -551,7 +557,7 @@ export function SaleScreen({ deviceToken, onClosed, preview, covered, delivery, 
           Sair (trocar operador)
         </button>
       </div>
-      {paying && deviceToken && <PaymentScreen deviceToken={deviceToken} cart={cart} online={online}
+      {paying && deviceToken && <PaymentScreen attempt={attempt} deviceToken={deviceToken} cart={cart} online={online}
         total={total} coupon={coupon} removeCoupon={() => setCart({ ...cart, couponCode: undefined })}
         closed={() => { setPaying(false); onClosed?.(); }}
         back={(message = '', refresh = false) => {

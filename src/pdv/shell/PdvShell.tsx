@@ -3,6 +3,7 @@ import { useSaver } from '../screensaver/useSaver';
 import { useScreensaverMedia } from '../screensaver/useScreensaverMedia';
 import { usePdvDesign } from '../design/usePdvDesign';
 import { designToCssVars } from '../design/cssVars';
+import type { Attempt } from '../payment/PaymentScreen';
 import { SaleScreen } from '../sale/SaleScreen';
 import { emptyCart, type Cart } from '../sale/cart';
 import { fullscreen, keepAwake } from './screen';
@@ -24,7 +25,7 @@ const link = 'inline-flex items-center gap-1.5 text-xs font-medium text-slate-40
 
 export function PdvShell({ api = defaultApi }: { api?: PdvDeviceApi }) {
   const [{ phase, online }, dispatch] = useReducer(reduce, { phase: { kind: 'loading' }, online: navigator.onLine !== false });
-  const [draft, setDraft] = useState<{ owner: string; cart: Cart } | null>(null);
+  const [draft, setDraft] = useState<{ owner: string; cart: Cart; attempt: React.RefObject<Attempt | null> } | null>(null);
   const owner = phase.kind === 'ready'
     ? JSON.stringify([phase.ctx.tenantId, phase.operator.userId, phase.session.id]) : '';
   const ready = phase.kind === 'ready';
@@ -202,9 +203,9 @@ export function PdvShell({ api = defaultApi }: { api?: PdvDeviceApi }) {
           {phase.kind === 'open' && <OpenScreen failure={failure} api={api} token={paired.current!.token} ctx={phase.ctx} operator={phase.operator} info={phase.info}
             onOpened={session => dispatch({ type: 'opened', session })}
             onLogout={logout} />}
-          {phase.kind === 'ready' && <SaleScreen deviceToken={paired.current!.token} onClosed={() => void resolve(phase.operator)} ctx={phase.ctx} session={phase.session} operator={phase.operator} online={online}
+          {phase.kind === 'ready' && <SaleScreen attempt={draft?.owner === owner ? draft.attempt : undefined} deviceToken={paired.current!.token} onClosed={() => void resolve(phase.operator)} ctx={phase.ctx} session={phase.session} operator={phase.operator} online={online}
             covered={covered} delivery={saver.delivery} onSaleEnded={saver.onSaleEnded}
-            cart={cart} design={design} setCart={cart => setDraft({ owner, cart })}
+            cart={cart} design={design} setCart={cart => setDraft({ owner, cart, attempt: { current: null } })}
             onLogout={logout} />}
           {phase.kind === 'display' && (
             <div className={`${panel} text-center`}>

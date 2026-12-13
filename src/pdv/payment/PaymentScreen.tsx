@@ -1,5 +1,5 @@
 import './payment.css';
-import React, { useRef, useState } from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
 import { ArrowLeft, Banknote, CreditCard, Delete, Landmark, LoaderCircle, Plus, QrCode, Trash2, Wallet } from 'lucide-react';
 import { createPdvSale, type PdvSaleInput, type PdvSaleSummary } from '../../repositories/pdvSaleRepository';
 import { pdvClient } from '../device/pdvDeviceApi';
@@ -15,7 +15,15 @@ export const labels = {
 const methods = ['CASH', 'CREDIT_CARD', 'DEBIT_CARD', 'OTHER'] as const;
 const icons = [Banknote, CreditCard, Landmark, Wallet];
 type Field = 'amount' | 'received';
+// A mesma promessa pode ser observada de novo após o desbloqueio do caixa.
+export type Attempt = {
+  input: PdvSaleInput;
+  lines: PaymentLine[];
+  total: number;
+  request: Promise<PdvSaleSummary>;
+};
 type Props = {
+  attempt: React.RefObject<Attempt | null>;
   cart: Cart;
   deviceToken: string;
   online: boolean;
@@ -29,15 +37,17 @@ type Props = {
 
 const decimal = (value: number) => (value / 100).toFixed(2).replace('.', ',');
 
-export function PaymentScreen({ cart, deviceToken, total, online, coupon, removeCoupon, back, closed, done }: Props) {
-  const [draft, setDraft] = useState<PaymentLine[]>();
+export function PaymentScreen({ attempt, cart, deviceToken, total: currentTotal, online, coupon, removeCoupon, back, closed, done }: Props) {
+  const [request, setRequest] = useState(() => attempt.current?.request);
+  const [draft, setDraft] = useState<PaymentLine[] | undefined>(() => attempt.current?.lines);
+  const total = attempt.current?.total ?? currentTotal;
   const [index, select] = useState(0);
   const [field, setField] = useState<Field>('received');
   const [editing, edit] = useState<string>();
   const [error, setError] = useState<ReturnType<typeof paymentError>>();
-  const [busy, setBusy] = useState(false);
-  const attempt = useRef<PdvSaleInput | undefined>(undefined);
-  const sending = useRef(false);
+  const busy = !!request;
+  const sending = useRef(busy);
+  const replaceValue = useRef(false);
   const lines: PaymentLine[] = draft ?? [{ method: 'CASH', amount: total }];
   const line = lines[index];
   const due = remaining(total, lines);
@@ -73,11 +83,12 @@ export function PaymentScreen({ cart, deviceToken, total, online, coupon, remove
       if (parsed === null) return;
       raw = decimal(parsed);
     }
+    replaceValue.current = false;
     edit(raw);
     update({ ...line, [name]: parseMoney(raw.replace(/[.,]$/, '')) ?? 0 });
   }
   function pad(key: string) {
-    let raw = editing ?? '';
+    let raw = replaceValue.current ? '' : editing ?? '';
     if (key === 'C') raw = '';
     else if (key === '⌫') raw = raw.slice(0, -1);
     else raw += key === ',' && !raw ? '0,' : key;
@@ -87,34 +98,43 @@ export function PaymentScreen({ cart, deviceToken, total, online, coupon, remove
     const value = line[name] ?? line.amount;
     return <label data-active={field === name}>{label}
       <input inputMode="decimal" autoComplete="off" value={field === name && editing !== undefined ? editing : money(value)}
-        onFocus={e => { setField(name); edit(decimal(value)); e.currentTarget.select(); }}
+        onFocus={e => { setField(name); replaceValue.current = true; edit(decimal(value)); e.currentTarget.select(); }}
         onClick={e => e.currentTarget.select()}
         onBlur={() => edit(undefined)}
         onChange={e => enterValue(name, e.target.value)} />
     </label>;
   }
-  async function finish() {
+  function finish() {
     if (sending.current || disabled || !cart.idempotencyKey || !deviceToken) return;
     sending.current = true;
-    setBusy(true);
-    attempt.current ??= {
+    const input = attempt.current?.input ?? {
       ...buildSaleInput(cart, { deviceToken, idempotencyKey: cart.idempotencyKey, couponCode: cart.couponCode }),
       payments: toPayload(lines),
     };
+    const request = createPdvSale(input, pdvClient());
+    attempt.current = { input, lines, total, request };
     setDraft(lines);
-    try {
-      const sale = await createPdvSale(attempt.current, pdvClient());
+    setRequest(request);
+  }
+
+  useLayoutEffect(() => {
+    if (!request) return;
+    let live = true;
+    request.then(sale => {
+      if (!live) return;
+      attempt.current = null;
       done(sale);
-    } catch (cause) {
+    }, cause => {
+      if (!live) return;
+      sending.current = false;
+      setRequest(undefined);
       const failure = paymentError(cause);
       setError(failure);
-      if (failure.action !== 'retry' && failure.action !== 'conflict') attempt.current = undefined;
+      if (failure.action !== 'retry' && failure.action !== 'conflict') attempt.current = null;
       if (failure.action === 'cart' || failure.action === 'refresh') back(failure.message, failure.action === 'refresh');
-    } finally {
-      sending.current = false;
-      setBusy(false);
-    }
-  }
+    });
+    return () => { live = false; };
+  }, [request, attempt, done, back]);
   const dialog = useCheckoutDialog(e => {
     if (e.key === 'Escape') {
       if (!locked) back();
@@ -125,7 +145,7 @@ export function PaymentScreen({ cart, deviceToken, total, online, coupon, remove
       if (!e.repeat) void finish();
       return true;
     }
-    if (locked || e.target instanceof HTMLInputElement) return false;
+    if (locked || pending || e.target instanceof HTMLInputElement) return false;
     const step = ['ArrowLeft','ArrowUp'].includes(e.key) ? -1 : ['ArrowRight','ArrowDown'].includes(e.key) ? 1 : 0;
     const i = step ? (methods.findIndex(m => m === line.method) + step + 4) % 4 : Number(e.key) - 1;
     if (!(i >= 0 && i < 4)) return false;
@@ -142,7 +162,7 @@ export function PaymentScreen({ cart, deviceToken, total, online, coupon, remove
       <b aria-live="polite">{due > 0 ? 'Faltam ' + money(due) : 'Pago ' + money(total - due)}</b>
     </header>
     <div className="pay-layout">
-      <fieldset disabled={locked || (online && pending)}>
+      <fieldset disabled={locked || pending}>
         <legend>Forma de pagamento · {index + 1}</legend>
         <div className="pay-methods">
           {methods.map((method, i) => {
@@ -192,6 +212,10 @@ export function PaymentScreen({ cart, deviceToken, total, online, coupon, remove
         {totalChange(lines) > 0 && <strong className="pay-change" aria-live="polite">Troco {money(totalChange(lines))}</strong>}
         {reason && <p role="alert">{reason}</p>}
         {error && reason !== error.message && <p role="alert">{error.message}</p>}
+        {error?.action === 'conflict' && <button onClick={() => {
+          attempt.current = null;
+          back(error.message);
+        }}>Voltar ao pedido para conferir</button>}
         {online && rejected && !pending && !locked && <button onClick={() => {
           removeCoupon();
           setError(undefined);
