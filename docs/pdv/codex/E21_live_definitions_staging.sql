@@ -319,3 +319,138 @@ BEGIN
  IF s.status<>'OPEN' THEN RAISE EXCEPTION 'CASH_SESSION_CLOSED: caixa já fechado.'; END IF;
  RETURN s;
 END $function$;
+
+
+-- =====================================================================
+-- === ADENDO 13/12/2026 ~12:45 BRT: ESTOQUE / LOTES — resposta à pausa do Codex na E21 ===
+-- Lido ao vivo do STAGING (xpplivujnumamospioto) e conferido, somente leitura, na PRODUÇÃO (qjmhlbipmwobnuctzpft).
+-- md5 = md5(replace(pg_get_functiondef(oid), E'\r','')) normalizado sem CR; crlf = o texto vivo contém \r.
+-- RESULTADO: as 3 funções de gatilho de inventory_movements são BYTE A BYTE IGUAIS em staging e produção (texto bruto idêntico), todas sem CRLF.
+-- =====================================================================
+--
+-- GATILHOS em public.inventory_movements (staging == produção):
+--   CREATE TRIGGER stock_movement_append_only BEFORE DELETE OR UPDATE ON public.inventory_movements FOR EACH ROW EXECUTE FUNCTION _stock_reject_movement_mutation()
+--   CREATE TRIGGER stock_movement_prepare BEFORE INSERT ON public.inventory_movements FOR EACH ROW EXECUTE FUNCTION _stock_prepare_movement()
+--   CREATE TRIGGER stock_reserve_legacy_sale AFTER INSERT ON public.inventory_movements FOR EACH ROW EXECUTE FUNCTION _stock_reserve_legacy_sale()
+--
+-- CONSTRAINTS relevantes (staging == produção):
+--   inventory_movements_lot_fk: FOREIGN KEY (tenant_id, lot_id) REFERENCES stock_lots(tenant_id, id) ON DELETE RESTRICT
+--   inventory_movements_type_check: CHECK (((type)::text = ANY ((ARRAY['ENTRADA'::character varying, 'SAIDA'::character varying, 'VENDA'::character varying, 'ESTORNO'::character varying, 'AJUSTE'::character varying, 'PERDA'::character varying, 'OPENING_BALANCE'::character varying, 'RECEIPT'::character varying, 'RESERVATION'::character varying, 'SALE'::character varying, 'CONSUMPTION'::character varying, 'CANCEL_RELEASE'::character varying, 'CUSTOMER_RETURN'::character varying, 'LOSS'::character varying, 'DAMAGE'::character varying, 'EXPIRY'::character varying, 'COUNT_ADJUSTMENT'::character varying, 'TRANSFER_IN'::character varying, 'TRANSFER_OUT'::character varying, 'WEIGHT_CORRECTION'::character varying])::text[])))
+--   lot_id uuid NULL; order_id uuid NULL; reference_id varchar NULL; reason text NOT NULL.
+--
+-- O QUE O GATILHO EXIGE (lido no corpo abaixo):
+--   1. DAMAGE: exige reason não vazio (STOCK_REASON_REQUIRED) — junto com LOSS, EXPIRY, PERDA.
+--   2. DAMAGE em produto com products.track_lots = true: exige lot_id NOT NULL, senão STOCK_LOT_REQUIRED — junto com RECEIPT, LOSS, EXPIRY, PERDA.
+--   3. CUSTOMER_RETURN: NÃO exige lot_id (não está na lista) e NÃO exige reason especial. Funciona com lot_id NULL mesmo em produto controlado por lote.
+--   4. O gatilho só preenche order_id quando order_id IS NULL e type IN ('VENDA','ESTORNO','SALE','CANCEL_RELEASE') a partir de reference_id.
+--      CUSTOMER_RETURN e DAMAGE NÃO são preenchidos: a E21 deve gravar order_id explicitamente (e pode usar reference_id = id da devolução, como no prompt).
+--   5. O gatilho NÃO altera products.stock_quantity: quem grava o movimento atualiza o saldo. DAMAGE de item avariado = registro de auditoria SEM mexer no saldo
+--      (a venda já baixou; não voltar = não somar). Não copie o delta negativo de stock_record_movement, que baixa de novo.
+--
+-- COMO A VENDA DO PDV GRAVA inventory_movements:
+--   pos_sale_v3 -> _insert_order_lines -> _carousel_insert_base insere type='VENDA', quantity negativa, reference_id = order_id::text,
+--   SEM informar lot_id e SEM informar order_id (order_id é preenchido pelo gatilho nas linhas novas; linhas antigas anteriores ao gatilho têm order_id NULL
+--   e só reference_id). Componentes de kit: _insert_order_lines insere 'VENDA' com reference_id = order_id::text, também sem lot_id.
+--   NENHUM caminho de venda escolhe lote: lot_id da baixa original é NULL em 100% das linhas de staging e produção hoje, e nenhum produto tem track_lots = true
+--   (staging 0/64, produção 0/330; stock_lots vazio no staging).
+--   Consequência prática: para produto SEM track_lots, DAMAGE não exige lote. Para produto COM track_lots, a baixa original não terá lote identificável,
+--   então a linha avariada deve ser bloqueada com erro claro (ex.: RETURN_LOT_REQUIRED) e documentada no PR; a devolução normal (CUSTOMER_RETURN) segue permitida.
+--   Busca do lote original: WHERE tenant_id = ... AND product_id = ... AND type = 'VENDA' AND (order_id = v_order OR reference_id = v_order::text) AND lot_id IS NOT NULL.
+--
+-- public._stock_prepare_movement()  md5=ce960015ebd73251867a1d2af3c5f681  crlf=false  prod=MESMO(ce960015ebd73251867a1d2af3c5f681, crlf=false)  acl={postgres=X/postgres}
+CREATE OR REPLACE FUNCTION public._stock_prepare_movement()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+DECLARE
+    v_product public.products%ROWTYPE;
+BEGIN
+    SELECT * INTO v_product FROM public.products
+    WHERE id = NEW.product_id AND tenant_id = NEW.tenant_id;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'STOCK_PRODUCT_NOT_FOUND';
+    END IF;
+    NEW.location_id := COALESCE(NEW.location_id, public._stock_default_location(NEW.tenant_id));
+    NEW.unit := COALESCE(NULLIF(NEW.unit, 'un'), v_product.stock_unit);
+    NEW.actor_user_id := COALESCE(NEW.actor_user_id, auth.uid());
+    IF NEW.order_id IS NULL AND NEW.type IN ('VENDA', 'ESTORNO', 'SALE', 'CANCEL_RELEASE') THEN
+        SELECT o.id INTO NEW.order_id FROM public.orders o
+        WHERE o.tenant_id = NEW.tenant_id AND o.id::text = NEW.reference_id;
+    END IF;
+    IF NEW.type IN ('LOSS', 'DAMAGE', 'EXPIRY', 'PERDA') AND length(btrim(COALESCE(NEW.reason, ''))) = 0 THEN
+        RAISE EXCEPTION 'STOCK_REASON_REQUIRED';
+    END IF;
+    IF v_product.track_lots AND NEW.type IN ('RECEIPT', 'LOSS', 'DAMAGE', 'EXPIRY', 'PERDA')
+       AND NEW.lot_id IS NULL THEN
+        RAISE EXCEPTION 'STOCK_LOT_REQUIRED';
+    END IF;
+    IF NEW.location_id IS NULL THEN
+        RAISE EXCEPTION 'STOCK_DEFAULT_LOCATION_NOT_FOUND';
+    END IF;
+    RETURN NEW;
+END
+$function$
+;
+
+-- public._stock_reject_movement_mutation()  md5=1d3aeb0f2a1d8c51189992aaa966d4f9  crlf=false  prod=MESMO  acl={postgres=X/postgres}
+CREATE OR REPLACE FUNCTION public._stock_reject_movement_mutation()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+BEGIN
+    RAISE EXCEPTION 'STOCK_LEDGER_APPEND_ONLY: corrections require a reversal movement';
+END
+$function$
+;
+
+-- public._stock_reserve_legacy_sale()  md5=c48aee3f71688edd577007b99cd635c2  crlf=false  prod=MESMO  acl={postgres=X/postgres}  (AFTER INSERT; só age em VENDA/SALE, ignora CUSTOMER_RETURN e DAMAGE)
+CREATE OR REPLACE FUNCTION public._stock_reserve_legacy_sale()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+DECLARE
+    v_order_id uuid;
+    v_order_status text;
+    v_default_location uuid;
+BEGIN
+    IF NEW.type NOT IN ('VENDA', 'SALE') THEN
+        RETURN NEW;
+    END IF;
+    BEGIN
+        v_order_id := COALESCE(NEW.order_id, NULLIF(NEW.reference_id, '')::uuid);
+    EXCEPTION WHEN invalid_text_representation THEN
+        RETURN NEW;
+    END;
+    SELECT status INTO v_order_status FROM public.orders
+    WHERE id = v_order_id AND tenant_id = NEW.tenant_id;
+    IF v_order_status IS NULL OR v_order_status IN ('DELIVERED', 'CANCELLED') THEN
+        RETURN NEW;
+    END IF;
+    v_default_location := COALESCE(NEW.location_id, public._stock_default_location(NEW.tenant_id));
+    INSERT INTO public.stock_reservations
+        (tenant_id, order_id, order_item_id, product_id, location_id, quantity, unit)
+    SELECT NEW.tenant_id, v_order_id, oi.id, oi.product_id, v_default_location, oi.quantity, p.stock_unit
+    FROM public.order_items oi
+    JOIN public.products p ON p.id = oi.product_id AND p.tenant_id = NEW.tenant_id
+    WHERE oi.order_id = v_order_id AND oi.product_id = NEW.product_id
+    ON CONFLICT (order_item_id) DO NOTHING;
+    RETURN NEW;
+END
+$function$
+;
+
+-- referência: como a venda grava a baixa (não alterar)
+-- public._carousel_insert_base(uuid,uuid,jsonb,numeric,numeric,text)  md5=22639ad594da83710889248c7f1172d2  crlf=false  prod=MESMO
+-- public._insert_order_lines(uuid,uuid,jsonb,numeric,numeric,text)  md5=a7d9575a9527dfebe1c49f956b7a5d81  crlf=false  prod=MESMO
+--   INSERT INTO public.inventory_movements (tenant_id, product_id, product_name, quantity, type, reference_id, reason, previous_stock, new_stock, created_by_name)
+--   VALUES (p_tenant, v_pid, v_line ->> 'name', -v_qty, 'VENDA', p_order_id::text, ..., v_prev, v_prev - v_qty, p_actor);
+--
+-- referência: caminho manual de estoque (não alterar) — mostra a semântica de DAMAGE e lote
+-- public.stock_record_movement(uuid,uuid,uuid,text,numeric,text,text,text,uuid,numeric)  md5=400d6ee86baefd0d5723b80be6fd9f0d  crlf=false  prod=MESMO
+--   exige lot_code quando track_lots e p_type IN ('RECEIPT','LOSS','DAMAGE','EXPIRY'); CUSTOMER_RETURN não exige lote; DAMAGE aplica delta NEGATIVO no saldo quando chamado por essa função.
