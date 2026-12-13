@@ -1,3 +1,4 @@
+import { ScalePanel } from './ScalePanel';
 import './cashAdmin.css';
 import { CashRulesPanel } from './CashRulesPanel';
 import { time, labels, Loading, Failure } from './cashUi';
@@ -189,6 +190,7 @@ export function CashAdmin({ tenant }: { tenant: string }) {
       {tab === 0 && <Live tenant={tenant} />}
       {tab === 1 && <CashHistory tenant={tenant} can={access.reconcile} />}
       {tab === 2 && access.reconcile && <CashRulesPanel tenant={tenant} />}
+      {tab === 2 && access.reconcile && <ScalePanel key={tenant} tenant={tenant} />}
     </section>
   );
 }
