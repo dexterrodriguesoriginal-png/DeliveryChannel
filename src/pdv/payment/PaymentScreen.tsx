@@ -1,3 +1,4 @@
+import './payment.css';
 import React, { useRef, useState } from 'react';
 import { ArrowLeft, Banknote, CreditCard, Delete, Landmark, LoaderCircle, Plus, QrCode, Trash2, Wallet } from 'lucide-react';
 import { createPdvSale, type PdvSaleInput, type PdvSaleSummary } from '../../repositories/pdvSaleRepository';
@@ -35,7 +36,7 @@ export function PaymentScreen({ cart, deviceToken, total, online, coupon, remove
   const [editing, edit] = useState<string>();
   const [error, setError] = useState<ReturnType<typeof paymentError>>();
   const [busy, setBusy] = useState(false);
-  const attempt = useRef<PdvSaleInput>();
+  const attempt = useRef<PdvSaleInput | undefined>(undefined);
   const sending = useRef(false);
   const lines: PaymentLine[] = draft ?? [{ method: 'CASH', amount: total }];
   const line = lines[index];
@@ -49,7 +50,7 @@ export function PaymentScreen({ cart, deviceToken, total, online, coupon, remove
     : retry ? '' : pending ? 'Validando cupom…'
     : rejected ? error?.message || coupon.message || 'Cupom sem desconto.'
     : !result.ok ? result.message : '';
-  const disabled = busy || !!reason || error?.action === 'conflict';
+  const disabled = error?.action === 'session' || busy || !!reason || error?.action === 'conflict';
 
   function update(next: PaymentLine) {
     setDraft(lines.map((item, i) => i === index ? next : item));
@@ -164,7 +165,7 @@ export function PaymentScreen({ cart, deviceToken, total, online, coupon, remove
           </button>)}
         </div>}
         <div className="pay-pad" onMouseDown={e => e.preventDefault()}>
-          {'123456789C0,⌫'.split('').map(key => <button key={key} aria-label={key === '⌫' ? 'Apagar dígito' : key === 'C' ? 'Limpar valor' : key}
+          {'123⌫456C789,0'.split('').map(key => <button key={key} aria-label={key === '⌫' ? 'Apagar dígito' : key === 'C' ? 'Limpar valor' : key}
             onClick={() => pad(key)}>{key === '⌫' ? <Delete/> : key}</button>)}
         </div>
         <label>Observação do pagamento<input maxLength={120} placeholder="Opcional" value={line.reference ?? ''}
