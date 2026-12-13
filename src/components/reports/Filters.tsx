@@ -1,0 +1,219 @@
+import React, { useState, useEffect } from 'react';
+import {
+  channels,
+  methods,
+  labels,
+  type Filters,
+  type SalesReport,
+} from '../../repositories/salesReport';
+const periods = {
+  today: 'Hoje',
+  yesterday: 'Ontem',
+  week: '7 dias',
+  month: 'Este mês',
+  last: 'Mês passado',
+  custom: 'Personalizado',
+};
+const keys = Object.keys(labels) as (keyof Filters)[];
+const iso = (d: Date) => d.toISOString().slice(0, 10);
+const shift = (day: string, n: number) =>
+  iso(new Date(Date.parse(day) + n * 86400000));
+function valid(day: string | null) {
+  return (
+    day &&
+    /^\d{4}-\d\d-\d\d$/.test(day) &&
+    Number.isFinite(Date.parse(day)) &&
+    iso(new Date(day)) === day
+  );
+}
+// Resolve local midnight with Intl, including historical offset changes.
+function midnight(day: string) {
+  const utc = Date.parse(day);
+  const local = new Intl.DateTimeFormat('sv-SE', {
+    timeZone: 'America/Sao_Paulo',
+    dateStyle: 'short',
+    timeStyle: 'medium',
+  });
+  const offset = utc - Date.parse(local.format(utc).replace(' ', 'T') + 'Z');
+  return new Date(utc + offset).toISOString();
+}
+export function readFilters(params: URLSearchParams, now = new Date()) {
+  const today = now.toLocaleDateString('sv-SE', {
+    timeZone: 'America/Sao_Paulo',
+  });
+  const key = params.get('period') as keyof typeof periods;
+  const period = Object.hasOwn(periods, key) ? key : 'week';
+  const first = today.slice(0, 8) + '01';
+  let start = today,
+    end = today;
+  if (period === 'week') start = shift(today, -6);
+  if (period === 'yesterday') start = end = shift(today, -1);
+  if (period === 'month') start = first;
+  if (period === 'last') {
+    end = shift(first, -1);
+    start = end.slice(0, 8) + '01';
+  }
+  if (period === 'custom') {
+    const a = params.get('from'),
+      b = params.get('to');
+    if (valid(a)) start = a;
+    if (valid(b)) end = b;
+  }
+  const filters: Filters = {};
+  for (const k of keys) if (params.get(k)) filters[k] = params.get(k);
+  const query = { from: midnight(start), to: midnight(shift(end, 1)), filters };
+  return {
+    start,
+    end,
+    period,
+    query,
+    invalid:
+      start > end ||
+      Date.parse(query.to) - Date.parse(query.from) > 366 * 86400000,
+  };
+}
+export function updateParams(
+  params: URLSearchParams,
+  changes: Record<string, string>,
+) {
+  const next = new URLSearchParams(params);
+  for (const [k, v] of Object.entries(changes))
+    v ? next.set(k, v) : next.delete(k);
+  return next;
+}
+export function useReportUrl() {
+  const [params, set] = useState(() => new URLSearchParams(location.search));
+  useEffect(() => {
+    const sync = () => set(new URLSearchParams(location.search));
+    window.addEventListener('popstate', sync);
+    return () => window.removeEventListener('popstate', sync);
+  }, []);
+  function change(changes: Record<string, string>) {
+    const next = updateParams(params, changes);
+    const url = new URL(location.href);
+    url.search = next.toString();
+    history.pushState(history.state, '', url);
+    set(next);
+  }
+  return { params, change };
+}
+export type ReportUrl = ReturnType<typeof useReportUrl>;
+export function FilterBar({
+  state,
+  change,
+  options,
+}: {
+  state: ReturnType<typeof readFilters>;
+  change: ReportUrl['change'];
+  options?: SalesReport['options'];
+}) {
+  const {
+    period,
+    start,
+    end,
+    query: { filters },
+  } = state;
+  const lists = {
+    ...options,
+    channel: channels,
+    payment_method: methods,
+  } as SalesReport['options'];
+  const control =
+    'block w-full min-w-0 min-h-11 rounded-xl border border-slate-200 bg-white px-3 text-sm dark:bg-slate-900 dark:border-slate-700';
+  return (
+    <section aria-label="Filtros" className="space-y-3">
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4 print:hidden">
+        <label>
+          Período
+          <select
+            className={control}
+            value={period}
+            onChange={(e) =>
+              change({ period: e.target.value, from: '', to: '' })
+            }
+          >
+            {Object.entries(periods).map(([v, name]) => (
+              <option key={v} value={v}>
+                {name}
+              </option>
+            ))}
+          </select>
+        </label>
+        {period === 'custom' && (
+          <>
+            <label>
+              De
+              <input
+                className={control}
+                type="date"
+                value={start}
+                onChange={(e) => change({ from: e.target.value })}
+              />
+            </label>
+            <label>
+              Até
+              <input
+                className={control}
+                type="date"
+                value={end}
+                onChange={(e) => change({ to: e.target.value })}
+              />
+            </label>
+          </>
+        )}
+        {keys.map((k) => (
+          <label key={k} className="min-w-0">
+            {labels[k]}
+            <select
+              className={control}
+              value={filters[k] || ''}
+              onChange={(e) => change({ [k]: e.target.value })}
+            >
+              <option value="">Todos</option>
+              {filters[k] && !lists[k]?.[filters[k]] && (
+                <option value={filters[k]}>Selecionado</option>
+              )}
+              {Object.entries(lists[k] || {})
+                .sort((a, b) =>
+                  a[1].localeCompare(b[1], 'pt-BR', { numeric: true }),
+                )
+                .map(([v, name]) => (
+                  <option value={v} key={v}>
+                    {name}
+                  </option>
+                ))}
+            </select>
+          </label>
+        ))}
+      </div>
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        <span>
+          {[start, end]
+            .map((s) => s.split('-').reverse().join('/'))
+            .join(' – ')}{' '}
+          · São Paulo
+        </span>
+        {keys
+          .filter((k) => filters[k])
+          .map((k) => (
+            <button
+              key={k}
+              className="min-h-11 max-w-full break-words rounded-full bg-teal-50 px-3 text-teal-900"
+              onClick={() => change({ [k]: '' })}
+            >
+              {labels[k]} · {lists[k]?.[filters[k]] ?? filters[k]}{' '}
+              <span className="print:hidden">×</span>
+            </button>
+          ))}
+        {Object.keys(filters).length > 0 && (
+          <button
+            className="min-h-11 underline print:hidden"
+            onClick={() => change(Object.fromEntries(keys.map((k) => [k, ''])))}
+          >
+            Limpar filtros
+          </button>
+        )}
+      </div>
+    </section>
+  );
+}
