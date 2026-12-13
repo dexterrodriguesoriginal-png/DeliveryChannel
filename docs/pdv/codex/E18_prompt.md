@@ -1,0 +1,38 @@
+# Codex — PDV v2, Etapa E18: etiqueta de balança EAN-13 + peso digitado
+
+## 0. PRIMEIRO PASSO (obrigatório, antes de qualquer coisa)
+```
+git fetch origin feat/pdv-v2 && git checkout -B codex/pdv-e18 origin/feat/pdv-v2
+```
+- Trabalhe SOMENTE no branch `codex/pdv-e18`; abra o PR para `feat/pdv-v2` (NUNCA `main`; nunca push direto em main/feat; nunca force push). Não faça merge.
+- Commits pequenos, um por passo: (1) parser puro + testes → (2) migração + rollback → (3) testes PGlite → (4) repositório TS + testes → (5) leitura da etiqueta no SaleScreen → (6) painel "Peso" polido → (7) cartão "Balança e etiquetas" no painel do dono com testador ao vivo → (8) CSS (claro/escuro, tablet, celular) + testes de tela → (9) docs `docs/pdv/codex/E18_scale_labels.md`. Se a cota acabar, o que foi commitado não se perde.
+- Não toque produção nem staging. Nenhum segredo/token/URL de banco em arquivo. Nada de `console.log` de dados.
+- **NUNCA** use `_store_tool_enabled(t,'pos')` nem ferramenta `pos` em `store_tools` (só existem `waiter`/`kitchen`). A trava do PDV v2 é `public._pdv_v2_enabled(tenant)`.
+- **Nenhum patch em função existente.** NÃO altere `pos_sale_v3`, `confirm_order_payment`, RPCs da E15/E16/E17, `_pdv_cash_settings`, `tenant_modules`, `public/pdv-sw.js` nem o `PDVModal.tsx` antigo. Regressão zero com `pdv_v2` desligado. O servidor continua sendo a autoridade do preço (`pos_sale_v3` recalcula).
+- Leia antes: `docs/pdv/plano_pdv.md` (seção **6. Balança** — 6.1 e 6.2 — linha E18, riscos R3/R4), migrações `20261208000400` (E3: `scale_plu`, `sold_by_weight`, `product_barcodes`), `20261208000700..0900` (E2 decimal), `20261215000100` (E17: padrão `_pdv_e17_require`, `pdv_get/save_cash_settings`), `20261216000100` (E15, padrão mais recente), `src/pdv/sale/SaleScreen.tsx` (painel `'Peso'`, `choose`, `submit`), `src/pdv/sale/quantity.ts`, `src/pdv/sale/pdvCatalogApi.ts`, `src/components/establishment/pdv/CashRulesPanel.tsx` / `CashAdmin.tsx` (padrão visual do painel do dono).
+- **Fonte da verdade do banco vivo:** `docs/pdv/codex/E18_live_definitions_staging.sql`. Se precisar de algo que não está lá, PARE e diga o quê (não invente).
+
+## 1. Parser puro — `src/pdv/sale/scaleLabel.ts` (+ `scaleLabel.test.ts`)
+- `ean13Valid(code)`: 13 dígitos e dígito verificador EAN-13 correto.
+- `parseScaleLabel(code, fmt)` com `fmt = { enabled, prefix: '2'|'20'..'29', pluDigits: 4|5|6, valueKind: 'WEIGHT'|'PRICE', valueDigits: 5|6 }`; regra: `prefix.length + pluDigits + valueDigits + 1 = 13` (ex.: `2 CCCCC VVVVV D`, `2 CCCC VVVVVV D` — cobre o `2 CCCC 0 VVVVV D` da Toledo, `20 CCCC VVVVVV D`...). Retorna `{ plu, grams }` (WEIGHT: valor em gramas) ou `{ plu, cents }` (PRICE: valor em centavos), ou `null` se não casar o prefixo/tamanho, ou erro tipado se o dígito verificador falhar ou o valor for 0.
+- PLU comparado sem zeros à esquerda contra `scale_plu` (4–6 dígitos) — documente e teste ("00123" × "123").
+- Tabela de testes com etiquetas reais típicas (Toledo Prix, Filizola, Elgin) nos dois modos, dígito errado, valor 0, prefixo diferente, código de 12/14 dígitos, EAN comum começando com 2 cadastrado no produto.
+
+## 2. Banco — `supabase/migrations/20261217000100_pdv_e18_scale_labels.sql` + `supabase/rollback/20261217000100_pdv_e18_scale_labels_down.sql`
+Padrão obrigatório: `BEGIN; SET LOCAL lock_timeout='5s';`; PRE com `PRECONDITION_FAILED: ...` se faltar `_pdv_e17_require(uuid,text)`, `_pdv_cash_lock(text,text)`, `_pdv_v2_enabled(uuid)`, colunas `products.scale_plu/sold_by_weight` ou se qualquer objeto novo já existir; nomes qualificados; `SECURITY DEFINER SET search_path=''`; `REVOKE ALL ... FROM PUBLIC, anon, authenticated, service_role` e `GRANT EXECUTE` só a `authenticated`; `NOTIFY pgrst, 'reload schema'`.
+- Tabela `public.pdv_scale_settings(tenant_id uuid PK REFERENCES tenants ON DELETE CASCADE, enabled boolean NOT NULL DEFAULT false, prefix text NOT NULL DEFAULT '2' CHECK (prefix ~ '^2[0-9]?$'), plu_digits smallint NOT NULL DEFAULT 5 CHECK 4..6, value_kind text NOT NULL DEFAULT 'WEIGHT' CHECK IN ('WEIGHT','PRICE'), value_digits smallint NOT NULL DEFAULT 5 CHECK 5..6, CHECK (length(prefix)+plu_digits+value_digits+1=13), updated_by uuid, updated_at timestamptz NOT NULL DEFAULT now())`. RLS ligado, **sem políticas**; REVOKE ALL de anon/authenticated/service_role (acesso só por RPC).
+- `pdv_get_scale_settings(p_tenant uuid) → jsonb` (`_pdv_e17_require(p_tenant,'pdv_view_other_registers')`): devolve a linha ou o padrão (desligado, `2`/5/WEIGHT/5).
+- `pdv_save_scale_settings(p_tenant uuid, p_settings jsonb) → jsonb` (`_pdv_e17_require(p_tenant,'pdv_reconcile')`): só as chaves `enabled, prefix, plu_digits, value_kind, value_digits` com tipos certos; chave desconhecida/tipo errado/soma ≠ 13 → `INVALID_INPUT: Confira o formato da etiqueta.`; upsert com `updated_by=auth.uid()`.
+- `pdv_device_scale_settings(p_device_token text) → jsonb`: usa `_pdv_cash_lock(p_device_token,NULL)` (aparelho POS pareado, operador ativo com caixa aberto) e devolve o formato da loja do aparelho (nunca de outra loja). O front chama **uma vez** ao abrir a venda e guarda em memória (o rate limit `pdv_cash` é compartilhado).
+- Rollback: recusa se o catálogo mudou (fingerprint como E15) e então `DROP` das 3 funções e da tabela. Documente que o rollback apaga os formatos salvos.
+- PGlite `supabase/tests/pdv_scale/run_e18_pglite.mjs` (usando o anexo): permissões (dono/gerente salvam; operador não salva; anon nega; outra loja `FORBIDDEN`), validação de chaves/tipos/soma, padrão quando não há linha, leitura pelo aparelho, rollback limpo e reaplicação. Todas as 23 suítes PGlite precisam passar.
+
+## 3. Front
+- **SaleScreen:** ao ler/digitar um código + Enter: (1) primeiro casa código exato (`barcode`/`product_barcodes`/SKU, como hoje — prioridade, para EAN interno da loja que começa com 2); (2) se não casou e o formato está ligado, tenta `parseScaleLabel` e acha o produto por `scale_plu` (adicione `scale_plu` ao select de `pdvCatalogApi`). WEIGHT → quantidade = gramas/1000 (3 casas). PRICE → quantidade = round(centavos ÷ preço do kg vigente, 3); se o subtotal recalculado diferir da etiqueta, mostre aviso discreto "Valor recalculado pelo preço atual: R$ x (etiqueta R$ y)" — o servidor manda.
+- Mensagens pt-BR claras: "Etiqueta inválida (dígito verificador)", "Nenhum produto com o código de balança 00123", "Produto não é vendido por peso", "Peso zerado na etiqueta". Bip de erro curto respeitando o volume do design (E9) se já existir helper.
+- O "Item atual" (E13) mostra peso (kg, 3 casas), preço/kg e subtotal.
+- **Painel "Peso" (digitado):** teclado numérico grande (reaproveite `MoneyPad`), alternar **kg / g**, prévia ao vivo "0,350 kg × R$ 39,90/kg = R$ 13,97", Enter confirma, Esc cancela, validação de `quantity.ts` (0,001–9999,999).
+- **Painel do dono → cartão "Balança e etiquetas"** (junto de "Regras do caixa"): liga/desliga, prefixo, dígitos do PLU, peso ou preço, dígitos do valor, desenho do formato (`2 CCCCC VVVVV D` com cores por campo) e **testador ao vivo**: cola/bipa uma etiqueta real e vê PLU, produto encontrado, peso/preço e subtotal antes de salvar. Visual polido, nada de cara de planilha, claro/escuro, tablet e celular.
+
+## 4. Verificação local antes do PR
+`npx tsc --noEmit` (0 erros), build com `VITE_SUPABASE_URL=https://placeholder.supabase.co VITE_SUPABASE_PUBLISHABLE_KEY=placeholder`, testes Vitest do que mudou (parser, SaleScreen, painel do dono, repositório) e TODAS as suítes PGlite. No PR (pt-BR): o que mudou, decisões, verificação e o que ficou fora (balança/leitor/etiqueta física real, navegador/celular reais).
