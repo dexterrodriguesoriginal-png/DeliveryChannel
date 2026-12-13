@@ -1,3 +1,4 @@
+import { cashMethods, statuses } from '../../repositories/cashReport';
 import React, { useState, useEffect } from 'react';
 import {
   channels,
@@ -14,7 +15,20 @@ const periods = {
   last: 'Mês passado',
   custom: 'Personalizado',
 };
-import { cashMethods, statuses } from '../../repositories/cashReport';
+export function switchReport(params: URLSearchParams, report: string) {
+  const payment = params.get('payment_method');
+  if (!payment || !report) return { report };
+  const aliases: Record<string, string> =
+    report === 'cash'
+      ? { CREDIT_CARD: 'CREDIT', DEBIT_CARD: 'DEBIT', MEAL_VOUCHER: 'VOUCHER' }
+      : { CREDIT: 'CREDIT_CARD', DEBIT: 'DEBIT_CARD', VOUCHER: 'MEAL_VOUCHER' };
+  return {
+    report,
+    payment_method: Object.hasOwn(aliases, payment)
+      ? aliases[payment]
+      : payment,
+  };
+}
 const cashLabels = {
   register_id: labels.register_id,
   operator_id: labels.operator_id,

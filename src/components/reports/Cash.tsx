@@ -79,6 +79,12 @@ function CashPage({ tenant, params, change, store, logo }: Props) {
             data={data}
             page={page}
           />
+          {data.count > 50 && (
+            <p className="hidden print:block">
+              Sessões na página {page} de {Math.ceil(data.count / 50)} ·
+              Indicadores do período completo
+            </p>
+          )}
           <CashCards data={data} open={open} />
           {session && (
             <CashDialog

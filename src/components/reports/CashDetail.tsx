@@ -10,6 +10,14 @@ import {
 } from '../../repositories/cashReport';
 import { money, dateTime } from '../../repositories/salesReport';
 import { SessionSummary } from './CashCards';
+import { toPdvError } from '../../pdv/pdvErrors';
+const outcomes: Record<string, string> = {
+  GRANTED: 'Aprovado',
+  DENIED: 'Negado',
+  BAD_CREDENTIALS: 'Credenciais inválidas',
+  LOCKED: 'Bloqueado',
+  RATE_LIMITED: 'Limite de tentativas',
+};
 const kinds: Record<string, string> = {
   OPENING: 'Abertura',
   SALE: 'Venda',
@@ -73,8 +81,7 @@ export function CashDialog({
       await cashAdmin.reconcile(tenant, s.id, note);
       changed();
     } catch (e) {
-      if (String((e as Error)?.message).includes('ALREADY_RECONCILED'))
-        changed();
+      if (toPdvError(e).code === 'ALREADY_RECONCILED') changed();
       else {
         warn(true);
         save(false);
@@ -137,8 +144,12 @@ export function CashDialog({
                 className="border-l-2 border-teal-500 py-2 pl-3 text-sm"
               >
                 <strong>
-                  {e.result ? 'Autorização · ' + e.result + ' · ' : ''}
-                  {kinds[e.kind] ?? e.kind}{' '}
+                  {e.result
+                    ? 'Autorização · ' +
+                      (outcomes[e.result] ?? e.result) +
+                      ' · '
+                    : ''}
+                  {kinds[e.kind] ?? e.kind} {e.number && 'Nº ' + e.number}{' '}
                   {e.amount != null &&
                     money(e.result ? e.amount : signedAmount(e.kind, e.amount))}
                 </strong>

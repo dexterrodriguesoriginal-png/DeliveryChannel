@@ -451,7 +451,7 @@ const Overview: React.FC = () => {
 
 
 import { canAccessEstTab } from '../../lib/navPermissions';
-import { useReportUrl } from '../../components/reports/Filters';
+import { switchReport, useReportUrl } from '../../components/reports/Filters';
 
 const Cash = React.lazy(() => import('../../components/reports/Cash'));
 const Sales = React.lazy(() => import('../../components/reports/Sales'));
@@ -468,7 +468,7 @@ export const ReportsPage: React.FC = () => {
       {['Visão geral', 'Vendas', 'Caixa'].map((label, i) =>
         <button key={label} aria-pressed={tab === i}
           className="min-h-11 rounded-xl px-3 sm:px-5 text-sm font-semibold text-slate-600 aria-pressed:bg-teal-700 aria-pressed:text-white dark:text-slate-200"
-          onClick={() => url.change({ report: ['', 'sales', 'cash'][i], ...(i && tab !== i ? { payment_method: '' } : {}) })}>{label}</button>)}
+          onClick={() => url.change(switchReport(url.params, ['', 'sales', 'cash'][i]))}>{label}</button>)}
     </nav>
     {tab ? <React.Suspense fallback={<div role="status">Carregando {tab === 2 ? 'caixa' : 'vendas'}…</div>}>
       <Report key={activeTenant.id} tenant={activeTenant.id} store={activeTenant.theme?.storeName || activeTenant.name}
