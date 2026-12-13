@@ -1,7 +1,7 @@
 import { buildStoreManifest, storeDisplayName, type StoreIdentityInput } from './storeManifest';
 
 export const PDV_MANIFEST_PATH = '/pdv/manifest.webmanifest';
-export const isPdvRoute = (path: string) => /^\/pdv\/?$/.test(path);
+export const isPdvRoute = (path: string) => /^\/pdv(?:\/cliente)?\/?$/.test(path);
 export const manifestFor = (slug?: string) => PDV_MANIFEST_PATH + (slug ? '?loja=' + encodeURIComponent(slug) : '');
 
 export function buildPdvManifest(store?: StoreIdentityInput | null) {

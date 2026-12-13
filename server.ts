@@ -79,7 +79,7 @@ async function start() {
         res.type('html').send(injectDriverHead(raw));
       } catch (e) { next(e); }
     });
-    app.get('/pdv', async (req, res, next) => {
+    app.get(['/pdv','/pdv/cliente'], async (req, res, next) => {
       if (!isHtmlNav(req)) return next();
       try {
         const raw = await vite.transformIndexHtml(req.originalUrl, await fs.readFile(path.resolve(process.cwd(), 'index.html'), 'utf8'));

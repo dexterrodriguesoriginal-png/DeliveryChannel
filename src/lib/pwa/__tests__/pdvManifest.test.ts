@@ -3,7 +3,7 @@ import { buildPdvManifest, injectPdvHead, isPdvRoute, PDV_MANIFEST_PATH } from '
 import { resolvePwaScope } from '../registerSw';
 
 it('separa a rota de venda da tela reservada', () => {
-  expect(['/pdv', '/pdv/', '/pdv/cliente', '/pdv2'].map(isPdvRoute)).toEqual([true, true, false, false]);
+  expect(['/pdv', '/pdv/', '/pdv/cliente', '/pdv2'].map(isPdvRoute)).toEqual([true, true, true, false]);
   expect(resolvePwaScope('/pdv/')).toBe('/pdv');
   expect(buildPdvManifest()).toMatchObject({
     scope: '/pdv', start_url: '/pdv', display: 'fullscreen', display_override: ['fullscreen', 'standalone'],
