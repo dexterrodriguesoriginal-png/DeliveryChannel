@@ -1,3 +1,4 @@
+import { ScalePanel } from '../scale/ScalePanel';
 import {useScale} from '../scale/useScale';
 import { WeightPanel, kilos } from './WeightPanel';
 import { scaleApi } from '../../repositories/pdvScaleRepository';
@@ -43,7 +44,7 @@ const labels = {
   F11: 'Excluir item',
 };
 type Key = keyof typeof labels;
-type Panel = 'Adicionais' | 'Quantidade' | 'Excluir item' | 'Nova venda' | 'Sair' | 'Cupom' | 'Peso';
+type Panel = 'Adicionais' | 'Quantidade' | 'Excluir item' | 'Nova venda' | 'Sair' | 'Cupom' | 'Peso' | 'Balança';
 type Props = {
   attempt?: React.RefObject<Attempt | null>;
   deviceToken?: string;
@@ -213,7 +214,8 @@ export function SaleScreen({ attempt: saved, deviceToken, onClosed, preview, cov
     if (preview || checkingOut) return;
     if (panel) {
       dialog.current?.showModal();
-      dialog.current?.querySelector('input')?.select();
+      if (panel === 'Peso' && liveWeight) dialog.current?.querySelector<HTMLButtonElement>('[type=submit]')?.focus();
+      else if (panel !== 'Balança') dialog.current?.querySelector('input')?.select();
     } else if (online) input.current?.focus();
   }, [panel, online, loading, checkingOut]);
   useEffect(() => {
@@ -647,6 +649,7 @@ export function SaleScreen({ attempt: saved, deviceToken, onClosed, preview, cov
         <span>Caixa {session.register.number} aberto</span>
         <span>{operator.name}</span>
         <span>PDV v2 · {ctx.deviceName}</span>
+        {ctx.deviceId && !preview && <button className="tile" disabled={!online} onClick={() => {setNotice('');setPanel('Balança');}}>Balança</button>}
         <Clock />
         <button
           className="tile"
@@ -696,9 +699,10 @@ export function SaleScreen({ attempt: saved, deviceToken, onClosed, preview, cov
         }} />}
       {receipt && <SaleDone receipt={receipt} close={() => setReceipt(undefined)} />}
       {panel && online && (
-        <dialog ref={dialog} className="sale-dialog" aria-label={panel} onCancel={close}>
-          <form onSubmit={confirm}>
+        <dialog ref={dialog} className={panel==='Balança'?'sale-dialog scale-settings':'sale-dialog'} aria-label={panel} onCancel={close}>
+          <form onSubmit={panel==='Balança'?e=>e.preventDefault():confirm}>
             <h2>{panel}</h2>
+            {panel==='Balança' && <ScalePanel scale={scale}/>}
             {panel === 'Adicionais' && pending && (
               <>
                 <b>{pending.name}</b>
@@ -746,12 +750,12 @@ export function SaleScreen({ attempt: saved, deviceToken, onClosed, preview, cov
             {notice && <p role="alert">{notice}</p>}
             <div className="flex gap-2">
               <button type="button" className="tile" onClick={close}>
-                Cancelar
+                {panel==='Balança'?'Fechar':'Cancelar'}
               </button>
-              <button type="submit" className="accent" autoFocus={panel==='Peso' && liveWeight}
+              {panel!=='Balança' && <button type="submit"  className="accent" autoFocus={panel==='Peso' && liveWeight}
                 disabled={panel==='Peso' && liveWeight && !scale.stable}>
                 {panel === 'Sair' ? 'Deixar aberto e sair' : 'Confirmar'}
-              </button>
+              </button>}
             </div>
           </form>
         </dialog>

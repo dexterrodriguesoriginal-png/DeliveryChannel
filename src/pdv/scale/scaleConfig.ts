@@ -26,7 +26,7 @@ export function valid(c: Config) {
   return (
     c &&
     typeof c.enabled === 'boolean' &&
-    Object.entries(choices).every(([k, values]) => (values as unknown[]).includes(c[k])) &&
+    Object.entries(choices).every(([k, values]) => (values as unknown[]).includes(c[k as keyof Config])) &&
     typeof c.command === 'string' &&
     /^(?:[a-fA-F0-9]{2}){0,16}$/.test(c.command) &&
     Number.isInteger(c.interval) &&
