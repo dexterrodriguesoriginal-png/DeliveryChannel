@@ -694,3 +694,27 @@
 .scale-reading [data-ready=true], .scale-chip[data-live=true] { background: #10b98130; }
 .sale-status button .scale-chip { display: inline-block; }
 .sale-status button + time + button { margin-left: 0; }
+
+.sale[data-pdv-layout]:not([data-pdv-layout=desktop]) :is(button, input:not([type=checkbox]), select) {
+  min-height: 48px;
+  min-width: 48px;
+}
+.sale[data-pdv-layout=tablet] > nav {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  white-space: normal;
+}
+.sale[data-pdv-layout=tablet] > nav button {
+  padding: 4px;
+  gap: 4px;
+  font-size: 14px;
+  flex-wrap: wrap;
+}
+.sale[data-pdv-layout=tablet] .sale-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(145px,100%),1fr));
+  gap: 12px;
+}
+.sale[data-pdv-layout=tablet] .sale-status {
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}

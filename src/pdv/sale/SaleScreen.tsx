@@ -107,7 +107,7 @@ export function SaleScreen({ attempt: saved, deviceToken, onClosed, preview, cov
   const [category, setCategory] = useState('');
   const [manualGrid, setGrid] = useState<boolean>();
   const [recent, setRecent] = useState(false);
-  const scale = useScale(preview ? undefined : ctx.deviceId);
+  const scale = useScale(preview || layout !== 'desktop' ? undefined : ctx.deviceId);
   const [manualWeight, setManualWeight] = useState(false);
   const liveWeight = scale.live && !manualWeight;
   const [panel, setPanel] = useState<Panel | null>(null);
@@ -459,6 +459,9 @@ export function SaleScreen({ attempt: saved, deviceToken, onClosed, preview, cov
     );
     return button;
   }
+  const cashButton = !preview && deviceToken && (
+    <button className="tile cash-trigger" disabled={!online} onClick={openDrawer}>Caixa <kbd>F1</kbd></button>
+  );
   return (
     <section className="sale" data-pdv-layout={layout} data-motion={design?.motion} data-testid="pdv-ready">
       <aside className="sale-find">
@@ -472,7 +475,7 @@ export function SaleScreen({ attempt: saved, deviceToken, onClosed, preview, cov
           </div>
         ))}
         <div className="flex gap-2">
-          {!preview && deviceToken && <button className="tile cash-trigger" disabled={!online} onClick={openDrawer}>Caixa <kbd>F1</kbd></button>}
+          {layout === 'desktop' && cashButton}
           <label className="reference">
             <ScanBarcode />
             <input
@@ -497,10 +500,10 @@ export function SaleScreen({ attempt: saved, deviceToken, onClosed, preview, cov
           </button>
         </div>
         {!term && !grid && <small>Código de barras, SKU ou nome · Exemplo: 3*123</small>}
-        <div className="flex gap-2">
+        {layout === 'desktop' && <div className="flex gap-2">
           {shortcut('F2')}
           {shortcut('F9')}
-        </div>
+        </div>}
         {!!reviews&&<p role="alert" className="pix-review">PIX recebido de venda cancelada — confira ({reviews})</p>}
         {!panel && notice && <p role="status">{notice}</p>}
         {loading ? (
@@ -641,7 +644,8 @@ export function SaleScreen({ attempt: saved, deviceToken, onClosed, preview, cov
         </footer>
       </article>
       <nav className="sale-tabs">
-        {(Object.keys(labels) as Key[]).filter((k) => k !== 'F2' && k !== 'F9').map(shortcut)}
+        {layout !== 'desktop' && cashButton}
+        {(Object.keys(labels) as Key[]).filter(k => layout !== 'desktop' || (k !== 'F2' && k !== 'F9')).map(shortcut)}
         <button className="tile" disabled title="Chega com a aprovação do gerente">
           Desconto
         </button>
@@ -706,7 +710,8 @@ export function SaleScreen({ attempt: saved, deviceToken, onClosed, preview, cov
         <dialog tabIndex={-1} ref={dialog} className={panel==='Balança'?'sale-dialog scale-settings':'sale-dialog'} aria-label={panel} onCancel={close}>
           <form onSubmit={panel==='Balança'?e=>e.preventDefault():confirm}>
             <h2>{panel}</h2>
-            {panel==='Balança' && <ScalePanel scale={scale}/>}
+            {panel==='Balança' && (layout === 'desktop' ? <ScalePanel scale={scale}/> :
+              <p>Balança conectada só funciona no Chrome ou Edge do computador. Use a etiqueta ou digite o peso.</p>)}
             {panel === 'Adicionais' && pending && (
               <>
                 <b>{pending.name}</b>
