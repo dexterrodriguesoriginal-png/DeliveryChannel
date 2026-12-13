@@ -486,3 +486,98 @@ it('encerra uma vez e mantém as duas linhas no comprovante até o protetor', as
   rerender(<SaleScreen {...props} covered cart={emptyCart}/>);
   expect(screen.queryByText('Venda concluída')).toBeNull();
 });
+
+import * as cash from '../../repositories/pdvCashRepository';
+import { totalPieces } from '../cash/Counting';
+vi.mock('../../repositories/pdvCashRepository', () => ({
+  getMyCashSummary: vi.fn(), createCashMovement: vi.fn(), grantApproval: vi.fn(), closeCashSession: vi.fn(),
+}));
+const now = new Date().toISOString();
+async function drawer() {
+  vi.mocked(cash.getMyCashSummary).mockResolvedValue({
+    register: 'Balcão', operator: 'Lia', opening_float: 20, opened_at: now, sale_count: 1,
+    sales: [{ number: 123, created_at: now, amount: 988 }], movements: [], pdv_blind_close: true,
+    pdv_show_difference: false, pdv_close_diff_limit: 5, pdv_withdrawal_limit: 200,
+  });
+  await mount();
+  expect(key('F1')).toBe(false);
+  await screen.findByText('Sangria');
+  expect(document.body.textContent).not.toContain('988,00');
+}
+it('soma cédulas e moedas em centavos', () => {
+  expect(totalPieces({20000:2, 500:1, 5:3})).toBe(40515);
+});
+it('F1 isola leitor e Esc volta um nível', async () => {
+  await drawer();
+  click('Suprimento');
+  key('Escape');
+  await screen.findByText('Sangria');
+  for (const digit of '123456') key(digit);
+  key('Enter');
+  expect(input().value).toBe('');
+  key('Escape');
+  expect(screen.queryByText('Sangria')).toBeNull();
+});
+it('bloqueia F1 com itens', async () => {
+  await mount();
+  scan('123456');
+  key('F1');
+  expect(cash.getMyCashSummary).not.toHaveBeenCalled();
+  expect(screen.getByText(/Conclua ou descarte/)).toBeTruthy();
+});
+it('reenvia sangria com a mesma chave sem exibir PIN ou token', async () => {
+  await drawer();
+  vi.mocked(cash.createCashMovement).mockRejectedValueOnce(new PdvError('Gerente','APPROVAL_REQUIRED'))
+    .mockResolvedValueOnce({id:'1',kind:'WITHDRAWAL',amount:250,reason:'Cofre',created_at:now,operator:'Lia',approved_by:'m',approver:'Ana',replayed:false});
+  vi.mocked(cash.grantApproval).mockResolvedValue({ok:true,approval_token:'private-value',expires_at:now,approver_name:'Ana'});
+  click('Sangria');
+  type(screen.getByLabelText('Valor (R$)'), '250');
+  key('Enter');
+  type(await screen.findByLabelText('Usuário do gerente'), 'ana');
+  const pin = screen.getByLabelText('PIN do gerente');
+  type(pin, '9372');
+  expect(document.body.innerHTML).not.toContain('9372');
+  fireEvent.submit(pin.closest('form')!);
+  await screen.findByText('Movimento registrado');
+  expect(document.body.innerHTML).not.toContain('private-value');
+  expect((pin as HTMLInputElement).value).toBe('');
+  const calls = vi.mocked(cash.createCashMovement).mock.calls;
+  expect(calls[1][5]).toBe(calls[0][5]);
+  expect(calls[1][6]).toBe('private-value');
+});
+it('fecha às cegas e imprime somente a contagem', async () => {
+  await drawer();
+  vi.mocked(cash.closeCashSession).mockResolvedValue({status:'CLOSED',closed_at:now,close_mode:'BLIND',difference_registered:true});
+  click('Fechar caixa');
+  type(screen.getByLabelText('Dinheiro'),'55,50');
+  key('Enter');
+  expect(screen.getByText(/Depois de fechado/)).toBeTruthy();
+  key('Enter');
+  await screen.findByText('Caixa fechado');
+  expect(screen.getByText('Diferença registrada')).toBeTruthy();
+  expect(document.querySelector('.pdv-receipt')?.textContent).toContain('55,50');
+  expect(document.body.textContent).not.toContain('Esperado');
+});
+it('autoriza o fechamento com a contagem sem consultar a diferença', async () => {
+  await drawer();
+  vi.mocked(cash.closeCashSession).mockRejectedValueOnce(new PdvError('Gerente','APPROVAL_REQUIRED'))
+    .mockResolvedValueOnce({status:'CLOSED',closed_at:now,close_mode:'BLIND'});
+  vi.mocked(cash.grantApproval).mockResolvedValueOnce({ok:false,reason:'BAD_CREDENTIALS'})
+    .mockResolvedValueOnce({ok:true,approval_token:'private-value',expires_at:now,approver_name:'Ana'});
+  click('Fechar caixa');
+  click('Cédulas e moedas');
+  fireEvent.click(screen.getByLabelText(/Adicionar .*200,00/));
+  click('Revisar contagem');
+  fireEvent.click(screen.getByRole('button',{name:'Confirmar fechamento'}));
+  type(await screen.findByLabelText('Usuário do gerente'), 'ana');
+  const pin = screen.getByLabelText('PIN do gerente');
+  type(pin,'3192');
+  fireEvent.submit(pin.closest('form')!);
+  await screen.findByText('Usuário ou PIN incorretos');
+  type(pin,'9372');
+  fireEvent.submit(pin.closest('form')!);
+  await screen.findByText('Caixa fechado');
+  expect(vi.mocked(cash.grantApproval).mock.calls[1].slice(1,3)).toEqual(['CLOSE_DIFFERENCE',20000]);
+  expect(vi.mocked(cash.closeCashSession).mock.calls[1][3]).toBe('private-value');
+  expect(document.body.textContent).not.toContain('Esperado');
+});

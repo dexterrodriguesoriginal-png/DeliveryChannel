@@ -1,3 +1,4 @@
+import './cash.css';
 import { Counting, initial, readCount, keys, methods } from './Counting';
 import { Proof } from './Proof';
 import { closeCashSession, type Closed } from '../../repositories/pdvCashRepository';
@@ -129,11 +130,17 @@ export function CashDrawer({
     };
   }, [device, version]);
   function choose(value: Kind) {
+    try {
+      key.current = newSaleKey();
+    } catch {
+      setError('Abra o PDV em uma conexão segura para registrar movimentos.');
+      return;
+    }
+    setError('');
     setKind(value);
     setReason(value === 'SUPPLY' ? 'REFORCO_TROCO' : 'COFRE');
     setRaw('');
     setDetail('');
-    key.current = newSaleKey();
   }
   function back() {
     if (busy) return;
@@ -206,6 +213,9 @@ export function CashDrawer({
     }
     return false;
   });
+  useLayoutEffect(() => {
+    if (error) ref.current?.querySelector('[role=alert]')?.scrollIntoView?.({ block: 'nearest' });
+  }, [error]);
   const title = approval
     ? 'Autorização do gerente'
     : closed
@@ -331,7 +341,13 @@ export function CashDrawer({
         ) : summary ? (
           <>
             <Overview summary={summary} choose={choose} />
-            <button className="cash-primary" onClick={() => setClosing(true)}>
+            <button
+              className="cash-primary"
+              onClick={() => {
+                setError('');
+                setClosing(true);
+              }}
+            >
               Fechar caixa
             </button>
           </>

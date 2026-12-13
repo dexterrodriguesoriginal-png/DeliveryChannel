@@ -1,0 +1,235 @@
+.sale .cash-trigger.tile {
+  flex: 0 0 auto;
+  color: var(--ink);
+}
+.cash-trigger kbd {
+  font: inherit;
+  opacity: 0.85;
+}
+.cash-drawer {
+  --surface: var(--pdv-panel, #101d32);
+  --line: color-mix(in srgb, currentColor 16%, transparent);
+  --wash: color-mix(in srgb, currentColor 6%, transparent);
+  --action: #65efca;
+  --on-action: #072c28;
+  position: fixed;
+  inset: 0 0 0 auto;
+  margin: 0;
+  width: min(100vw, 560px);
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--surface);
+  color: inherit;
+  border: 0;
+  border-left: 1px solid var(--line);
+  box-shadow: -20px 0 75px #0003;
+  font-size: 16px;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+}
+[data-pdv-mode='LIGHT'] .cash-drawer {
+  --action: #006a56;
+  --on-action: white;
+}
+.cash-drawer::backdrop {
+  background: #030c1ac2;
+  backdrop-filter: blur(5px);
+}
+.cash-drawer header,
+.cash-line,
+.cash-hero,
+.cash-units > div {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.cash-drawer header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+  padding: 16px 22px;
+}
+.sale .cash-drawer h2 {
+  font-size: 23px;
+  line-height: 1.25;
+  font-weight: 750;
+}
+.cash-drawer h3 {
+  font-size: 18px;
+  margin-top: 10px;
+  font-weight: 700;
+}
+.cash-drawer fieldset,
+.cash-drawer form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+.cash-drawer fieldset {
+  padding: 24px 24px max(24px, env(safe-area-inset-bottom));
+}
+.cash-drawer button,
+.sale .cash-drawer input {
+  min-width: 44px;
+  min-height: 48px;
+  padding: 10px 14px;
+  background: var(--wash);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  font-size: 16px;
+}
+.cash-drawer button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-weight: 650;
+  touch-action: manipulation;
+}
+.cash-drawer button:focus-visible,
+.cash-drawer input:focus-visible {
+  outline: 3px solid var(--action);
+  outline-offset: 2px;
+}
+.cash-drawer header button,
+.cash-units button {
+  padding: 8px;
+}
+.cash-drawer .cash-primary {
+  background: var(--action);
+  color: var(--on-action);
+  min-height: 56px;
+  font-size: 17px;
+  margin-top: 10px;
+}
+.cash-drawer button[aria-pressed='true'] {
+  border-color: var(--action);
+  background: color-mix(in srgb, var(--action) 14%, transparent);
+}
+.cash-hero {
+  padding: 20px;
+  border-radius: 20px;
+  background: linear-gradient(112deg, #063f43, #086b5a);
+  color: white;
+}
+.cash-hero svg,
+.cash-drawer form > svg,
+.cash-drawer fieldset > svg {
+  width: 44px;
+  height: 44px;
+  padding: 8px;
+  border-radius: 14px;
+  background: #65efca24;
+}
+.cash-drawer strong {
+  font-size: 20px;
+  display: block;
+  letter-spacing: -0.025em;
+}
+.cash-pair,
+.cash-units {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.cash-pair article {
+  padding: 16px;
+  background: var(--wash);
+  border-radius: 18px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.cash-pair article strong {
+  margin-top: 6px;
+  font-size: clamp(18px, 4vw, 24px);
+}
+.cash-pair button {
+  min-height: 58px;
+  padding: 8px;
+}
+.cash-pair svg {
+  color: var(--action);
+  flex: none;
+}
+.cash-line {
+  justify-content: space-between;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.cash-line strong {
+  flex: none;
+  font-size: 16px;
+}
+.cash-drawer p,
+.cash-drawer time {
+  font-size: 15px;
+  opacity: 0.85;
+  overflow-wrap: anywhere;
+}
+.cash-drawer label {
+  font-weight: 600;
+  font-size: 15px;
+  min-width: 0;
+}
+.sale .cash-drawer input {
+  margin-top: 6px;
+  display: block;
+  font-size: 18px;
+}
+.cash-drawer .pay-pad button {
+  font-size: 21px;
+}
+.cash-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.cash-chips button {
+  border-radius: 24px;
+  font-size: 15px;
+}
+.cash-units > div {
+  justify-content: space-between;
+  gap: 4px;
+  font-size: 14px;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 8px;
+}
+.cash-drawer [role='alert'] {
+  opacity: 1;
+  border-left: 4px solid #e99a41;
+  background: #ffab401c;
+  padding: 14px;
+}
+@media (max-width: 480px) {
+  .cash-trigger kbd {
+    display: none;
+  }
+  .cash-drawer fieldset,
+  .cash-drawer header {
+    padding: 14px;
+  }
+  .cash-pair button {
+    font-size: 14px;
+    gap: 4px;
+  }
+  .cash-pair svg {
+    width: 18px;
+  }
+  .cash-units {
+    grid-template-columns: 1fr;
+  }
+}
+@media print {
+  .cash-drawer,
+  .cash-drawer::backdrop {
+    display: none !important;
+  }
+}
