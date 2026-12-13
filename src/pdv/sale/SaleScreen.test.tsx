@@ -699,3 +699,55 @@ it('recusa PLU ausente ou ambíguo', async () => {
   expect(screen.getByText(/Nenhum produto com o código de balança 20123/)).toBeTruthy();
   expect(document.querySelector('.sale-line')).toBeNull();
 });
+
+it('orienta sobre navegadores sem porta serial', async () => {
+  await mount();
+  click('Balança');
+  expect(screen.getByText(/Chrome ou Edge/)).toBeTruthy();
+  key('Escape');
+  expect(screen.queryByRole('dialog')).toBeNull();
+});
+
+it('configura, testa, bloqueia Enter instável e confirma peso da porta', async () => {
+  let controller!: ReadableStreamDefaultController<Uint8Array>;
+  const port = {
+    getInfo: () => ({ usbVendorId: 1, usbProductId: 2 }),
+    open: async () => {},
+    close: async () => {},
+    readable: new ReadableStream<Uint8Array>({start(c){controller=c;}}),
+    writable: new WritableStream<Uint8Array>(),
+  };
+  const serial = Object.assign(new EventTarget(), {getPorts: async()=>[], requestPort: async()=>port});
+  Object.defineProperty(navigator,'serial',{value:serial, configurable:true});
+  try {
+    await mount();
+    click('Balança');
+    click('Usar balança neste aparelho');
+    fireEvent.click(screen.getByText('Salvar', {selector: '.scale-panel button'}));
+    click('Conectar balança');
+    await screen.findByText(/Balança conectada/,{selector:'p'});
+    click('Testar');
+    expect(screen.getByText('Estabilizando…')).toBeTruthy();
+    controller.enqueue(new TextEncoder().encode('\x02OL\x03'.repeat(51)));
+    await screen.findByText(/0 válidos · 51 inválidos/);
+    const rows = screen.getByRole('dialog').querySelector('pre')!.textContent!;
+    expect(rows.split('\n')).toHaveLength(50);
+    expect(rows).toContain('Sobrecarga');
+    expect(rows).toContain('02 4F 4C 03');
+    click('Fechar');
+    scan('P1');
+    key('Enter');
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    controller.enqueue(new TextEncoder().encode('\x0200350\x03'.repeat(3)));
+    await screen.findByText('Estável');
+    key('Enter');
+    await screen.findByText(/0,350 kg/,{selector:'.sale-line small'});
+    scan('P1');
+    click('Digitar peso');
+    expect(screen.getByRole('dialog').querySelector('input')).toBeTruthy();
+    key('Escape');
+  } finally {
+    Reflect.deleteProperty(navigator,'serial');
+    localStorage.removeItem('dc:pdv:scale:d');
+  }
+});
