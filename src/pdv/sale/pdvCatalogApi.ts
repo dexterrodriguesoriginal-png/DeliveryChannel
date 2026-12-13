@@ -17,6 +17,7 @@ export type Product = {
   listPriceCents: number;
   priceCents: number;
   soldByWeight: boolean;
+  scalePlu?: string | null;
   unit: string;
   sku: string;
   codes: string[];
@@ -78,7 +79,7 @@ export async function loadCatalog(tenantId: string) {
     const { data, error } = await client
       .from('products')
       .select(
-        'id,name,price,promotional_price,sku,unit,sold_by_weight,image_url,barcode,product_barcodes(code),categories(id,name,color,image_url,display_order)',
+        'id,name,price,promotional_price,sku,unit,sold_by_weight,scale_plu,image_url,barcode,product_barcodes(code),categories(id,name,color,image_url,display_order)',
       )
       .eq('tenant_id', tenantId)
       .eq('is_active', true)
@@ -102,6 +103,7 @@ export async function loadCatalog(tenantId: string) {
         soldByWeight: !!row.sold_by_weight,
         unit: row.unit || 'un',
         sku: row.sku || '',
+        scalePlu: row.scale_plu,
         codes: [row.barcode, ...row.product_barcodes.map((b) => b.code)].filter(Boolean),
         category: category?.name || 'Sem categoria',
         categoryId: category?.id ?? null,
