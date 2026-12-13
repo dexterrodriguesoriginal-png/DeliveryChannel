@@ -27,7 +27,7 @@ it('serve manifesto genérico e da loja sem cache persistente', async () => {
   } finally { server.close(); }
 });
 
-it('worker ignora APIs, dados de venda, outras origens e tela do cliente', async () => {
+it('worker cobre /pdv e /pdv/cliente e ignora APIs, dados de venda e outras origens', async () => {
   const { readFile } = await import('node:fs/promises');
   const { runInNewContext } = await import('node:vm');
   const handlers = new Map<string, Function[]>();
@@ -48,9 +48,12 @@ it('worker ignora APIs, dados de venda, outras origens e tela do cliente', async
     return intercepted;
   };
   expect(handles('/pdv')).toBe(true);
+  // E22: a tela do cliente usa o mesmo shell HTML do PDV (sem dados de venda) e abre offline.
+  expect(handles('/pdv/cliente')).toBe(true);
+  expect(handles('/pdv/cliente/x')).toBe(false);
   expect(handles('/assets/app-123.js')).toBe(true);
   expect(handles('/pdv', 'POST')).toBe(false);
-  for (const path of ['/pdv/cliente', '/api/orders', '/rest/v1/rpc/pos_sale_v3', '/pdv?x=1', 'https://example.net/assets/app.js']) {
+  for (const path of ['/api/orders', '/rest/v1/rpc/pos_sale_v3', '/pdv?x=1', 'https://example.net/assets/app.js']) {
     expect(handles(path)).toBe(false);
   }
 });
