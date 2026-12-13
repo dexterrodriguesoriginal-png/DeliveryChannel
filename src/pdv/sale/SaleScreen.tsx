@@ -1,3 +1,4 @@
+import { CashDrawer } from '../cash/CashDrawer';
 import { PaymentScreen, type Attempt } from '../payment/PaymentScreen';
 import { SaleDone, type Receipt } from '../payment/SaleDone';
 import type { Delivery } from '../screensaver/keyBuffer';
@@ -85,7 +86,14 @@ export function SaleScreen({ attempt: saved, deviceToken, onClosed, preview, cov
   const attempt = saved ?? local;
   const [paying, setPaying] = useState(() => !!attempt.current);
   const [receipt, setReceipt] = useState<Receipt>();
-  const checkingOut = paying || !!receipt;
+  const [cashOpen, setCashOpen] = useState(false);
+  const checkingOut = paying || !!receipt || cashOpen;
+  function openDrawer() {
+    if (!deviceToken || preview || checkingOut || !online) return;
+    if (cart.lines.length || attempt.current) return setNotice('Conclua ou descarte a venda antes de acessar o caixa.');
+    close();
+    setCashOpen(true);
+  }
   const reprice = useRef(false);
   const latestCart = useRef(cart);
   React.useLayoutEffect(() => { latestCart.current = cart; }, [cart]);
@@ -270,6 +278,11 @@ export function SaleScreen({ attempt: saved, deviceToken, onClosed, preview, cov
     if (preview || checkingOut) return;
     function keydown(e: KeyboardEvent) {
       if (e.altKey || e.ctrlKey || e.metaKey || e.isComposing) return;
+      if (e.key === 'F1') {
+        e.preventDefault();
+        if (!e.repeat && (!panel || panel === 'Sair')) openDrawer();
+        return;
+      }
       if (!online && (e.key !== 'F5' || panel)) return;
       if (e.key === 'Escape') {
         e.preventDefault();
@@ -317,6 +330,7 @@ export function SaleScreen({ attempt: saved, deviceToken, onClosed, preview, cov
   const [submitBuffered, setSubmitBuffered] = useState(false);
   React.useLayoutEffect(() => {
     if (!covered) return;
+    setCashOpen(false);
     setReceipt(undefined);
     close();
     search('');
@@ -369,6 +383,7 @@ export function SaleScreen({ attempt: saved, deviceToken, onClosed, preview, cov
           </div>
         ))}
         <div className="flex gap-2">
+          {!preview && deviceToken && <button className="tile cash-trigger" disabled={!online} onClick={openDrawer}>Caixa <kbd>F1</kbd></button>}
           <label className="reference">
             <ScanBarcode />
             <input
@@ -557,6 +572,8 @@ export function SaleScreen({ attempt: saved, deviceToken, onClosed, preview, cov
           Sair (trocar operador)
         </button>
       </div>
+      {cashOpen && deviceToken && <CashDrawer device={deviceToken} dismiss={() => setCashOpen(false)}
+        onClosed={() => { setCashOpen(false); onClosed?.(); }} />}
       {paying && deviceToken && <PaymentScreen attempt={attempt} deviceToken={deviceToken} cart={cart} online={online}
         total={total} coupon={coupon} removeCoupon={() => setCart({ ...cart, couponCode: undefined })}
         closed={() => { setPaying(false); onClosed?.(); }}
@@ -601,6 +618,7 @@ export function SaleScreen({ attempt: saved, deviceToken, onClosed, preview, cov
                 />
               </>
             )}
+            {panel === 'Sair' && deviceToken && <button className="tile" type="button" disabled={!online} onClick={openDrawer}>Caixa</button>}
             {panel === 'Sair' && 'Descartar a venda e sair? O caixa continuará aberto.'}
             {panel === 'Nova venda' && 'Descartar os itens deste pedido?'}
             {panel === 'Excluir item' && 'Excluir ' + selected?.product.name + ' do pedido?'}
