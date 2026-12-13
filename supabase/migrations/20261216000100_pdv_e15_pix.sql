@@ -4,6 +4,9 @@ DO $$
 BEGIN
  IF to_regclass('private.pdv_e17_restore') IS NULL OR to_regclass('private.pdv_e16_restore') IS NULL
  OR to_regclass('private.pdv_e6_receipts') IS NULL OR to_regclass('public.order_payments') IS NULL
+ OR to_regclass('public.pdv_sale_payments') IS NULL OR to_regclass('public.pdv_cash_movements') IS NULL
+ OR to_regprocedure('public._pdv_cash_lock(text,text)') IS NULL OR to_regprocedure('public._pdv_v2_enabled(uuid)') IS NULL
+ OR NOT EXISTS(SELECT FROM pg_trigger WHERE tgrelid=to_regclass('public.orders') AND tgname='trg_orders_promo_lifecycle' AND tgenabled IN ('O','A'))
  OR to_regprocedure('public._restock_order_items(uuid,text)') IS NULL
  OR to_regclass('private.pdv_e15_restore') IS NOT NULL OR to_regclass('private.pdv_pix_void') IS NOT NULL
  OR to_regclass('private.pdv_settled_movements') IS NOT NULL
@@ -25,7 +28,7 @@ DECLARE r record; src text; patched text;
 BEGIN
  FOR r IN SELECT * FROM (VALUES
  ('public._pdv_cash_expected(uuid)','89ffdb7eb606a8b12ab62dcb3878a6d7'),
- ('public._pdv_e17_card(pdv_cash_sessions)','6056f3255a353ae8d28da402bd086102'),
+ ('public._pdv_e17_card(public.pdv_cash_sessions)','6056f3255a353ae8d28da402bd086102'),
  ('public.pdv_cash_session_detail(uuid,uuid)','1b7df26f4b29336218e679be43faeef7'),
  ('public.pdv_my_cash_summary(text)','7841fafca082b5d9840678517c28aa55'),
  ('public.pdv_close_cash_session(text,jsonb,text,text)','5e7b97edf5148713bbd99e3cb9a3b0d4'),
@@ -60,7 +63,8 @@ BEGIN
  UPDATE public.orders SET payment_status=$p$);
   ELSE
    patched:=replace(patched,'public.pdv_cash_movements','private.pdv_settled_movements');
-   patched:=replace(patched,$a$'counted',s.counted$a$,$p$'pix_reviews',(SELECT count(*) FROM private.pdv_pix_void WHERE session_id=s.id AND review_at IS NOT NULL),'counted',s.counted$p$);
+   patched:=replace(patched,$a$'counted',s.counted$a$,$p$'pix_reviews',(SELECT string_agg('#'||o.order_number::text, ', ' ORDER BY v.review_at DESC)
+ FROM private.pdv_pix_void v JOIN public.orders o ON o.id=v.order_id WHERE v.session_id=s.id AND v.review_at IS NOT NULL),'counted',s.counted$p$);
   END CASE;
   IF md5(patched)=r.digest THEN RAISE EXCEPTION 'PRECONDITION_FAILED: patch %',r.sig; END IF;
   EXECUTE patched;
@@ -108,7 +112,8 @@ CREATE FUNCTION public.pdv_pending_pix(p_device_token text) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
 DECLARE s public.pdv_cash_sessions:=public._pdv_cash_lock(p_device_token,NULL);
 BEGIN
- RETURN jsonb_build_object('reviews',(SELECT count(*) FROM private.pdv_pix_void v JOIN public.pdv_cash_sessions c ON c.id=v.session_id
+ RETURN jsonb_build_object('reviews',(SELECT string_agg('#'||o.order_number::text, ', ' ORDER BY v.review_at DESC)
+ FROM private.pdv_pix_void v JOIN public.orders o ON o.id=v.order_id JOIN public.pdv_cash_sessions c ON c.id=v.session_id
  WHERE c.tenant_id=s.tenant_id AND c.register_id=s.register_id AND v.review_at IS NOT NULL),
  'sale',(SELECT r.summary FROM public.orders o JOIN private.pdv_e6_receipts r ON r.order_id=o.id
  WHERE o.cash_session_id=s.id AND o.operator_id=s.operator_id AND o.origin='pos' AND o.payment_method='PIX'
@@ -123,6 +128,11 @@ UPDATE private.pdv_e15_restore SET fingerprint=(SELECT md5(string_agg(item,'|' O
  WHERE p.pronamespace='public'::regnamespace AND (p.proname IN ('pdv_pix_ready','pdv_cancel_pix_sale','pdv_pending_pix')
  OR p.oid IN (SELECT to_regprocedure(sig) FROM private.pdv_e15_restore))
  UNION ALL SELECT pg_get_viewdef('private.pdv_settled_movements'::regclass)
+ UNION ALL SELECT a.attrelid::text||a.attname||a.atttypid::text||a.attnotnull::text
+ FROM pg_attribute a WHERE a.attrelid IN ('private.pdv_e15_restore'::regclass,'private.pdv_pix_void'::regclass)
+ AND a.attnum>0 AND NOT a.attisdropped
+ UNION ALL SELECT pg_get_constraintdef(oid) FROM pg_constraint
+ WHERE conrelid IN ('private.pdv_e15_restore'::regclass,'private.pdv_pix_void'::regclass)
  UNION ALL SELECT sig||original FROM private.pdv_e15_restore
  UNION ALL SELECT relname||coalesce(relacl::text,'') FROM pg_class WHERE relnamespace='private'::regnamespace
  AND relname IN ('pdv_pix_void','pdv_e15_restore','pdv_settled_movements')

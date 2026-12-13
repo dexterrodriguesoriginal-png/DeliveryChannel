@@ -12,6 +12,11 @@ BEGIN
  WHERE p.pronamespace='public'::regnamespace AND (p.proname IN ('pdv_pix_ready','pdv_cancel_pix_sale','pdv_pending_pix')
  OR p.oid IN (SELECT to_regprocedure(sig) FROM private.pdv_e15_restore))
  UNION ALL SELECT pg_get_viewdef('private.pdv_settled_movements'::regclass)
+ UNION ALL SELECT a.attrelid::text||a.attname||a.atttypid::text||a.attnotnull::text
+ FROM pg_attribute a WHERE a.attrelid IN ('private.pdv_e15_restore'::regclass,'private.pdv_pix_void'::regclass)
+ AND a.attnum>0 AND NOT a.attisdropped
+ UNION ALL SELECT pg_get_constraintdef(oid) FROM pg_constraint
+ WHERE conrelid IN ('private.pdv_e15_restore'::regclass,'private.pdv_pix_void'::regclass)
  UNION ALL SELECT sig||original FROM private.pdv_e15_restore
  UNION ALL SELECT relname||coalesce(relacl::text,'') FROM pg_class WHERE relnamespace='private'::regnamespace
  AND relname IN ('pdv_pix_void','pdv_e15_restore','pdv_settled_movements')
