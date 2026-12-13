@@ -4,6 +4,18 @@ SET LOCAL lock_timeout='5s';
 DO $$
 BEGIN
  IF to_regprocedure('public.pdv_my_cash_session(text)') IS NULL
+ OR to_regprocedure('public.pdv_open_cash_session(text,numeric,uuid)') IS NULL
+ OR to_regprocedure('public.pdv_list_cash_sessions(uuid,text,integer)') IS NULL
+ OR to_regprocedure('public._pdv_can_view_cash(uuid,uuid)') IS NULL
+ OR to_regprocedure('public._pdv_device_by_token(text)') IS NULL
+ OR to_regprocedure('public._pdv_v2_enabled(uuid)') IS NULL
+ OR to_regprocedure('public._pdv_operator_name(uuid,uuid)') IS NULL
+ OR to_regprocedure('public._rate_limit_hit(text,text,uuid,integer,integer)') IS NULL
+ OR to_regprocedure('public._store_user_permission(uuid,uuid,text)') IS NULL
+ OR to_regprocedure('public._sha256_hex(text)') IS NULL
+ OR to_regprocedure('extensions.gen_random_bytes(integer)') IS NULL
+ OR to_regclass('private.pdv_e6_receipts') IS NULL
+ OR to_regclass('public.pdv_cash_sessions') IS NULL
  OR to_regprocedure('public.pos_sale_v3(text,jsonb,jsonb,uuid,text,text,uuid,text,text)') IS NULL
  OR to_regprocedure('public.get_pdv_design(uuid)') IS NULL
  OR to_regprocedure('public.staff_verify_pin(uuid,text,text)') IS NULL
@@ -93,7 +105,7 @@ CREATE FUNCTION public._pdv_cash_settings(p_tenant uuid) RETURNS jsonb LANGUAGE 
  'pdv_withdrawal_limit',CASE WHEN jsonb_typeof(w)='number' AND w>='0'::jsonb THEN w ELSE '200'::jsonb END,
  'pdv_close_diff_limit',CASE WHEN jsonb_typeof(d)='number' AND d>='0'::jsonb THEN d ELSE '5'::jsonb END)
  FROM (SELECT config c,config->'pdv_withdrawal_limit' w,config->'pdv_close_diff_limit' d
- FROM public.tenant_modules WHERE tenant_id=p_tenant AND module_key='pos') m
+ FROM (SELECT (SELECT config FROM public.tenant_modules WHERE tenant_id=p_tenant AND module_key='pos') config) settings) m
 $$;
 
 CREATE FUNCTION public._pdv_cash_lock(token text,perm text) RETURNS public.pdv_cash_sessions
@@ -253,7 +265,7 @@ BEGIN
  'register',(SELECT name FROM public.pdv_registers WHERE id=s.register_id),
  'operator',public._pdv_operator_name(s.tenant_id,s.operator_id),
  'sale_count',(SELECT count(DISTINCT order_id) FROM public.pdv_cash_movements WHERE session_id=s.id AND kind='SALE'),
- 'sales',coalesce((SELECT jsonb_agg(CASE WHEN (cfg->>'pdv_blind_close')::boolean THEN to_jsonb(v)-'amount' ELSE to_jsonb(v) END ORDER BY number DESC)
+ 'sales',coalesce((SELECT jsonb_agg(CASE WHEN (cfg->>'pdv_blind_close')::boolean THEN to_jsonb(v)-'amount' ELSE to_jsonb(v) END ORDER BY created_at DESC,number DESC)
  FROM (SELECT (r.summary->>'order_number')::integer number,min(created_at) created_at,sum(amount) amount
  FROM public.pdv_cash_movements JOIN private.pdv_e6_receipts r USING(order_id) WHERE session_id=s.id AND kind='SALE' GROUP BY order_id,r.summary ORDER BY min(created_at) DESC LIMIT 5) v),'[]'),
  'movements',coalesce((SELECT jsonb_agg(jsonb_build_object('kind',kind,'reason',reason,'amount',amount,'created_at',created_at) ORDER BY created_at DESC)

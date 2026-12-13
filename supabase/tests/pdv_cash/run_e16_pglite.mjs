@@ -14,7 +14,7 @@ const files = readdirSync(root + '/' + migrations)
   .sort();
 assert.equal(files.length, 9);
 const up = read(migrations + files.pop());
-const down = read('supabase/rollback/20261208001000_pdv_e6_sale_down.sql');
+
 const live = read('docs/pdv/codex/E6_live_definitions_staging.sql');
 const constraint = live.match(/CONSTRAINT store_role_permissions_permission_check .*/)[0];
 await db.exec(`
@@ -117,7 +117,7 @@ const pair = async (uid, reg, kind = 'POS', tenant = T) => {
 };
 const P1 = await pair(OWNER, R1);
 const P2 = await pair(OWNER, R2);
-const PFREE = await pair(OWNER, null);
+
 const PDISPLAY = await pair(OWNER, R3, 'CUSTOMER_DISPLAY');
 const PO = await pair(OTHER_OWNER, RO, 'POS', O);
 const open = (uid, token, amount, reg = null) =>
@@ -126,7 +126,7 @@ const open = (uid, token, amount, reg = null) =>
   ).then((r) => r.rows[0].s);
 const pix = (amount) => ({ method: 'PIX', amount });
 const cash = (amount, received) => ({ method: 'CASH', amount, received });
-const custom = { kind: 'CUSTOM', name: 'Avulso', unitPrice: 3, quantity: 1 };
+
 const sell = async ({
   uid = CASHIER,
   device = P1,
@@ -210,7 +210,14 @@ await fails('APPROVAL_REQUIRED', () => move(210));
 for (const id of [CASHIER, IDS.STAFF_MANAGER])
   await as('authenticated', id, () => q("select staff_set_pin($1,$2,'2948')", [T, id]));
 ok('autoaprovação', (await grant(210, 'WITHDRAWAL', 'bia')).reason === 'DENIED');
+await q("insert into store_role_permissions values ($1,'MANAGER','pdv_approve',false)", [T]);
+ok('negação explícita do gerente', (await grant()).reason === 'DENIED');
+await q("delete from store_role_permissions where permission='pdv_approve'");
 const token = (await grant()).approval_token;
+await open(CASHIER2, P2.device_token, 500);
+await fails('APPROVAL_INVALID', () =>
+  rpc('pdv_cash_movement', ['WITHDRAWAL', 210, 'COFRE', null, randomUUID(), token], CASHIER2, P2),
+);
 await fails('APPROVAL_INVALID', () => move(211, randomUUID(), token));
 await fails('APPROVAL_INVALID', () => close(340, token));
 const key = randomUUID();
@@ -224,8 +231,14 @@ await db.exec(
   "alter table pdv_approvals disable trigger approval_guard; update pdv_approvals set expires_at=now()-interval '1 minute' where consumed_at is null and result='GRANTED'; alter table pdv_approvals enable trigger approval_guard",
 );
 await fails('APPROVAL_INVALID', () => move(210, randomUUID(), expired));
-await sell({ payments: [cash(2, 10)] });
+const sold = await sell({ payments: [cash(2, 10)] });
 const report = await summary();
+ok(
+  'número do recibo',
+  Number.isInteger(report.sales[0].number) && report.sales[0].number === sold.order_number,
+);
+for (const invalid of [{}, { CASH: 0, UNKNOWN: 1 }, { CASH: -1 }, { CASH: 0.001 }, { CASH: '0' }])
+  await fails('INVALID_COUNT', () => rpc('pdv_close_cash_session', [JSON.stringify(invalid)]));
 ok('venda cega', report.sale_count === 1 && !('amount' in report.sales[0]) && !('expected' in report));
 await fails('APPROVAL_REQUIRED', () => close(300));
 const future = (await grant()).approval_token;
@@ -262,4 +275,14 @@ await fails('permission denied', () => as('authenticated', CASHIER, () => q('sel
 await q('update pdv_devices set revoked_at=now() where register_id=$1', [R1]);
 await fails('DEVICE_NOT_PAIRED', () => summary());
 await resetError(rollback, /ROLLBACK_REFUSED/);
+await q(
+  `update tenant_modules set config=config||'{"pdv_blind_close":0,"pdv_show_difference":"true","pdv_withdrawal_limit":-1,"pdv_close_diff_limit":"0"}'::jsonb where tenant_id=$1`,
+  [T],
+);
+assert.deepEqual((await one(q('select _pdv_cash_settings($1) config', [T]))).config, {
+  pdv_blind_close: true,
+  pdv_show_difference: false,
+  pdv_withdrawal_limit: 200,
+  pdv_close_diff_limit: 5,
+});
 done();
