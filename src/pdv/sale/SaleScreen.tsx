@@ -1,3 +1,4 @@
+import { usePdvLayout } from '../device/usePdvLayout';
 import { ScalePanel } from '../scale/ScalePanel';
 import { useScale } from '../scale/useScale';
 import { WeightPanel, kilos } from './WeightPanel';
@@ -75,6 +76,7 @@ function Clock() {
 }
 
 export function SaleScreen({ attempt: saved, deviceToken, onClosed, preview, covered, delivery, onSaleEnded, design, ctx, session, operator, online, cart, setCart, onLogout }: Props) {
+  const { layout } = usePdvLayout();
   const logo = (design?.colors.mode === 'DARK' && design.brand.logo_dark) || design?.brand.logo || ctx.logoUrl;
   const [products, setProducts] = useState<Product[]>(preview?.products ?? []);
   const [labelFormat, setScale] = useState<ScaleFormat>();
@@ -458,7 +460,7 @@ export function SaleScreen({ attempt: saved, deviceToken, onClosed, preview, cov
     return button;
   }
   return (
-    <section className="sale" data-motion={design?.motion} data-testid="pdv-ready">
+    <section className="sale" data-pdv-layout={layout} data-motion={design?.motion} data-testid="pdv-ready">
       <aside className="sale-find">
         {!grid && !term && (showItem && selected ? (
           <CurrentItem line={selected} money={money} orderSubtotal={orderSubtotal} />
