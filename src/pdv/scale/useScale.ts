@@ -13,6 +13,7 @@ export function useScale(id?: string) {
   const [stable, setStable] = useState<number | null>(null);
   const [expired, setExpired] = useState(true);
   const service = useRef<SerialScale | null>(null);
+  const closing = useRef(Promise.resolve());
   const stability = useRef(new Stability());
   useEffect(() => {
     const options = loadConfig(id || '');
@@ -55,6 +56,8 @@ export function useScale(id?: string) {
           bad: prev.bad + Number(!reading.grams),
         }));
       },
+      webSerial(),
+      closing.current,
     );
     service.current = serial;
     void serial.start();
@@ -62,7 +65,7 @@ export function useScale(id?: string) {
       active = false;
       clearTimeout(timeout);
       service.current = null;
-      void serial.dispose();
+      closing.current = serial.dispose();
     };
   }, [id, revision]);
   return {

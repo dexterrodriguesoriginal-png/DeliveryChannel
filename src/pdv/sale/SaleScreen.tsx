@@ -1,5 +1,5 @@
 import { ScalePanel } from '../scale/ScalePanel';
-import {useScale} from '../scale/useScale';
+import { useScale } from '../scale/useScale';
 import { WeightPanel, kilos } from './WeightPanel';
 import { scaleApi } from '../../repositories/pdvScaleRepository';
 import { parseScaleLabel, type ScaleFormat } from './scaleLabel';
@@ -77,7 +77,7 @@ function Clock() {
 export function SaleScreen({ attempt: saved, deviceToken, onClosed, preview, covered, delivery, onSaleEnded, design, ctx, session, operator, online, cart, setCart, onLogout }: Props) {
   const logo = (design?.colors.mode === 'DARK' && design.brand.logo_dark) || design?.brand.logo || ctx.logoUrl;
   const [products, setProducts] = useState<Product[]>(preview?.products ?? []);
-  const [scale, setScale] = useState<ScaleFormat>();
+  const [labelFormat, setScale] = useState<ScaleFormat>();
   const formatRequest = useRef<{ token: string; session?: string; result: Promise<ScaleFormat> }>(null);
   useEffect(() => {
     setScale(undefined);
@@ -106,7 +106,7 @@ export function SaleScreen({ attempt: saved, deviceToken, onClosed, preview, cov
   const [manualGrid, setGrid] = useState<boolean>();
   const [recent, setRecent] = useState(false);
   const scale = useScale(preview ? undefined : ctx.deviceId);
-  const [manualWeight,setManualWeight] = useState(false);
+  const [manualWeight, setManualWeight] = useState(false);
   const liveWeight = scale.live && !manualWeight;
   const [panel, setPanel] = useState<Panel | null>(null);
   const [value, setValue] = useState('');
@@ -214,7 +214,7 @@ export function SaleScreen({ attempt: saved, deviceToken, onClosed, preview, cov
     if (preview || checkingOut) return;
     if (panel) {
       dialog.current?.showModal();
-      if (panel === 'Peso' && liveWeight) dialog.current?.querySelector<HTMLButtonElement>('[type=submit]')?.focus();
+      if (panel === 'Peso' && liveWeight) dialog.current?.focus();
       else if (panel !== 'Balança') dialog.current?.querySelector('input')?.select();
     } else if (online) input.current?.focus();
   }, [panel, online, loading, checkingOut]);
@@ -276,9 +276,9 @@ export function SaleScreen({ attempt: saved, deviceToken, onClosed, preview, cov
   }
   function submit() {
     if (ambiguous && cursor < 0) return setNotice('Mais de um produto com este SKU. Escolha na lista.');
-    if (cursor < 0 && !exact && scale?.enabled && !loading) {
+    if (cursor < 0 && !exact && labelFormat?.enabled && !loading) {
       try {
-        const label = parseScaleLabel(term, scale);
+        const label = parseScaleLabel(term, labelFormat);
         if (label) {
           const item = scaleItem(label, products);
           insert(item.product, item.qty);
@@ -649,7 +649,9 @@ export function SaleScreen({ attempt: saved, deviceToken, onClosed, preview, cov
         <span>Caixa {session.register.number} aberto</span>
         <span>{operator.name}</span>
         <span>PDV v2 · {ctx.deviceName}</span>
-        {ctx.deviceId && !preview && <button className="tile" disabled={!online} onClick={() => {setNotice('');setPanel('Balança');}}>Balança</button>}
+        {ctx.deviceId && !preview && <button className="tile" disabled={!online} onClick={() => {setNotice('');setPanel('Balança');}}>
+          {scale.enabled ? <span className="scale-chip" data-live={scale.live}>Balança: {!scale.live ? 'desconectada' : scale.grams && !scale.stable ? 'estabilizando' : 'conectada'}</span> : 'Balança'}
+        </button>}
         <Clock />
         <button
           className="tile"
@@ -699,7 +701,7 @@ export function SaleScreen({ attempt: saved, deviceToken, onClosed, preview, cov
         }} />}
       {receipt && <SaleDone receipt={receipt} close={() => setReceipt(undefined)} />}
       {panel && online && (
-        <dialog ref={dialog} className={panel==='Balança'?'sale-dialog scale-settings':'sale-dialog'} aria-label={panel} onCancel={close}>
+        <dialog tabIndex={-1} ref={dialog} className={panel==='Balança'?'sale-dialog scale-settings':'sale-dialog'} aria-label={panel} onCancel={close}>
           <form onSubmit={panel==='Balança'?e=>e.preventDefault():confirm}>
             <h2>{panel}</h2>
             {panel==='Balança' && <ScalePanel scale={scale}/>}
@@ -731,7 +733,7 @@ export function SaleScreen({ attempt: saved, deviceToken, onClosed, preview, cov
             {panel === 'Peso' && pending && (
               <WeightPanel live={liveWeight} reading={scale.grams} stable={scale.stable}
                 offline={scale.enabled && !scale.live} manual={() => {setManualWeight(true);setNotice('');}} name={pending.name} price={pending.priceCents} value={value} grams={grams}
-                unit={setGrams} change={text => { setValue(text); setNotice(''); }} />
+                unit={setGrams} change={text => { setManualWeight(true); setValue(text); setNotice(''); }} />
             )}
             {(panel === 'Quantidade' || panel === 'Cupom') && (
               <label>
@@ -752,7 +754,7 @@ export function SaleScreen({ attempt: saved, deviceToken, onClosed, preview, cov
               <button type="button" className="tile" onClick={close}>
                 {panel==='Balança'?'Fechar':'Cancelar'}
               </button>
-              {panel!=='Balança' && <button type="submit"  className="accent" autoFocus={panel==='Peso' && liveWeight}
+              {panel!=='Balança' && <button type="submit" className="accent"
                 disabled={panel==='Peso' && liveWeight && !scale.stable}>
                 {panel === 'Sair' ? 'Deixar aberto e sair' : 'Confirmar'}
               </button>}

@@ -24,12 +24,12 @@ export class SerialScale {
   private writer?: WritableStreamDefaultWriter<Uint8Array>;
   private timer?: ReturnType<typeof setInterval>;
   private generation = 0;
-  private closing = Promise.resolve();
   constructor(
     private config: Settings,
     private status: (s: string) => void,
     private receive: (r: ScaleReading) => void,
     private serial = webSerial(),
+    private closing = Promise.resolve(),
   ) {}
   private lost = (e: Event) => {
     if (e.target === (this.port as unknown)) this.stop();
