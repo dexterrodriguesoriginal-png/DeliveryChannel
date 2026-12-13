@@ -22,3 +22,28 @@ it('projeta apenas campos públicos, inclusive em PIX', () => {
   expect(derive(cart, 150, extra)).toEqual({ mode: 'PIX', pix });
   expect(derive(cart, 150, { ...pix, status: 'PAID' })).toEqual({ mode: 'PAID' });
 });
+it('limita itens e bytes mantendo seleção e totais integrais', () => {
+  const cart = {
+    selected: '35',
+    lines: Array.from({ length: 80 }, (_, i) => ({
+      key: String(i),
+      product: {
+        name: i + '🍒'.repeat(90),
+        unit: 'kg',
+        priceCents: 100,
+        groups: [],
+        photo: 'https://example.invalid/' + 'a'.repeat(380),
+      },
+      qty: 1,
+      options: [],
+    })),
+  } as unknown as Cart;
+  const state = derive(cart, 0);
+  expect(state.mode).toBe('SALE');
+  if (state.mode === 'SALE') {
+    expect(state.items.length).toBeLessThanOrEqual(60);
+    expect(state.items[state.current].name.startsWith('35')).toBe(true);
+    expect(state.total).toBe(80);
+    expect(new TextEncoder().encode(JSON.stringify(state)).length).toBeLessThan(16384);
+  }
+});

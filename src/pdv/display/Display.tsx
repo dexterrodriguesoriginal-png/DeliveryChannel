@@ -84,11 +84,13 @@ export function Display({
   state,
   branding,
   notice,
+  justPaired = false,
   paired = false,
 }: {
   state: DisplayState;
   branding?: Branding;
   notice?: string;
+  justPaired?: boolean;
   paired?: boolean;
 }) {
   const [hidden, hide] = useState(false);
@@ -133,7 +135,7 @@ export function Display({
     const d = { ...resolveDesign(), ...branding?.design };
     const c = { ...d.screensaver };
     if (c.content === 'OFF') c.content = 'IMAGES';
-    if (paired && !active) c.sound = 'MUTED';
+    if (paired && !active && !justPaired) c.sound = 'MUTED';
     return { ...d, screensaver: c };
   }, [branding, active, paired]);
   const media = useMemo(
@@ -146,13 +148,18 @@ export function Display({
   const name = design.brand.name || branding?.name || 'Boas-vindas';
   const logo =
     (design.colors.mode === 'DARK' && design.brand.logo_dark) || design.brand.logo || branding?.logo || null;
-  const sound = paired && !active && branding?.design.screensaver.sound === 'ON';
+  const sound = paired && !active && !justPaired && branding?.design.screensaver.sound === 'ON';
   const paid = state.mode === 'PAID' || (state.mode === 'PIX' && state.pix.status === 'PAID');
   return (
     <main
       className="cd-screen"
       data-theme={design.colors.mode}
-      style={{ ...designToCssVars(design).style, cursor: hidden ? 'none' : 'auto' }}
+      style={{
+        ...designToCssVars(design).style,
+        ...{ '--brand': design.colors.accent },
+        fontFamily: design.type.family === 'inherit' ? 'system-ui' : design.type.family,
+        cursor: hidden ? 'none' : 'auto',
+      }}
       onClick={() => {
         if (!active) {
           activate(true);

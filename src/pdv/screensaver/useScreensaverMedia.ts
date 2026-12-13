@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { supabaseUrl } from '../../lib/supabase';
 import { getScreensaver, type Item } from './pdvScreensaverApi';
-function valid(items: Item[], tenant: string) {
+export function valid(items: Item[], tenant: string) {
   const prefix = new URL('/storage/v1/object/public/marketing-public/' + tenant + '/published/', supabaseUrl)
     .href;
   return (

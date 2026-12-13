@@ -1,3 +1,4 @@
+import {PairedDisplay} from '../display/PairedDisplay';
 import { Screensaver } from '../screensaver/Screensaver';
 import { useSaver } from '../screensaver/useSaver';
 import { useScreensaverMedia } from '../screensaver/useScreensaverMedia';
@@ -51,6 +52,7 @@ export function PdvShell({ api = defaultApi }: { api?: PdvDeviceApi }) {
       window.removeEventListener('offline', sync);
     };
   }, []);
+  const justPaired = useRef(false);
   const paired = useRef<PairedDevice | null>(null);
 
   const identity = 'ctx' in phase ? phase.ctx : undefined;
@@ -61,7 +63,7 @@ export function PdvShell({ api = defaultApi }: { api?: PdvDeviceApi }) {
     switch (err.code) {
       case 'DEVICE_NOT_PAIRED':
         api.forget();
-        setPhase({ kind: 'revoked', notice: 'Este aparelho foi desconectado pela loja. Peça um código novo ao gerente.' });
+        setPhase({ kind: 'revoked', notice: paired.current?.kind === 'CUSTOMER_DISPLAY' ? 'Esta tela foi desconectada pela loja' : 'Este aparelho foi desconectado pela loja. Peça um código novo ao gerente.' });
         break;
       case 'PDV_V2_DISABLED': setPhase({ kind: 'disabled' }); break;
       case 'FORBIDDEN': setPhase({ kind: 'denied' }); break;
@@ -79,7 +81,11 @@ export function PdvShell({ api = defaultApi }: { api?: PdvDeviceApi }) {
     commit({ kind: 'loading' });
     try {
       const ctx = await api.context(p.token);
-      if (ctx.kind === 'CUSTOMER_DISPLAY') return commit({ kind: 'display', ctx });
+      if (ctx.kind === 'CUSTOMER_DISPLAY') {
+        if (location.pathname === '/pdv' || location.pathname === '/pdv/') history.replaceState(null,'','/pdv/cliente');
+        return commit({ kind: 'display', ctx });
+      }
+      if (location.pathname.startsWith('/pdv/cliente')) return commit({kind:'error',message:'Este aparelho está pareado como PDV. Abra a tela pelo menu da venda.'});
       const operator = await api.currentOperator();
       if (!operator || (authenticated && operator.userId !== authenticated.userId)) return commit({ kind: 'login', ctx });
       if (!await api.canSell(ctx.tenantId)) return commit({ kind: 'denied' });
@@ -149,6 +155,14 @@ export function PdvShell({ api = defaultApi }: { api?: PdvDeviceApi }) {
     return () => { ++generation.current; };
   }, [resolve]);
 
+  if (phase.kind === 'display' && !phase.ctx.register?.customerDisplayEnabled)
+    return <main className="grid min-h-dvh place-items-center bg-slate-950 text-3xl text-white">Tela do cliente desligada neste caixa</main>;
+  if (phase.kind === 'display' && paired.current) return <PairedDisplay justPaired={justPaired.current} key={phase.ctx.deviceId}
+    token={paired.current.token} ctx={phase.ctx} revoke={() => {
+      api.forget();
+      setPhase({kind:'revoked',notice:'Esta tela foi desconectada pela loja'});
+    }} />;
+
   return (
     <main className={shell} style={tokens?.style} {...tokens?.attributes} data-testid="pdv-device">
       {!online && <div role="alert" className="sticky top-0 z-10 bg-red-700 p-3 text-center font-bold">Sem conexão — vendas pausadas</div>}
@@ -199,7 +213,7 @@ export function PdvShell({ api = defaultApi }: { api?: PdvDeviceApi }) {
               <button type="button" className={`${primary} mt-6`} onClick={() => { setPhase({ kind: 'loading' }); void resolve(); }}>Tentar de novo</button>
             </div>
           )}
-          {(phase.kind === 'pair' || phase.kind === 'revoked') && <PairScreen api={api} notice={phase.notice} onPaired={() => void resolve()} />}
+          {(phase.kind === 'pair' || phase.kind === 'revoked') && <PairScreen api={api} notice={phase.notice} onPaired={() => {justPaired.current=true; void resolve();}} />}
           {phase.kind === 'login' && <LoginScreen api={api} ctx={phase.ctx} onLogged={resolve}
             onForget={() => { api.forget(); void resolve(); }} />}
           {phase.kind === 'open' && <OpenScreen failure={failure} api={api} token={paired.current!.token} ctx={phase.ctx} operator={phase.operator} info={phase.info}
@@ -209,12 +223,6 @@ export function PdvShell({ api = defaultApi }: { api?: PdvDeviceApi }) {
             covered={covered} delivery={saver.delivery} onSaleEnded={saver.onSaleEnded}
             cart={cart} design={design} setCart={cart => setDraft({ owner, cart, attempt: { current: null } })}
             onLogout={logout} />}
-          {phase.kind === 'display' && (
-            <div className={`${panel} text-center`}>
-              <p className="text-lg font-semibold">Tela do cliente conectada</p>
-              <p className="mt-1 text-sm text-slate-300">{phase.ctx.register ? `Acompanha o Caixa ${phase.ctx.register.number}. ` : ''}A apresentação para o cliente chega numa próxima etapa.</p>
-            </div>
-          )}
         </div>
       </div>
       {ready && covered && empty && <Screensaver design={design} items={media}

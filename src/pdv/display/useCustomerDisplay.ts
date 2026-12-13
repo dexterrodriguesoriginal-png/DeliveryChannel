@@ -10,25 +10,26 @@ export function useCustomerDisplay(
   cart: Cart,
   discount: number,
   pix: Pix | undefined,
-  receipt: unknown,
+  receipt: { paymentId?: string } | undefined,
 ) {
   const enabled = !!(register && token && branding);
-  const [thanks, setThanks] = useState(false);
+  const [ending, finish] = useState<'PAID' | 'THANKS'>();
   const child = useRef<Window | null>(null);
   const send = useRef<(() => void) | undefined>(undefined);
   useEffect(() => {
-    if (!enabled || cart.lines.length) {
-      setThanks(false);
-      return;
-    }
-    if (receipt) setThanks(true);
+    if (!enabled || cart.lines.length) finish(undefined);
+    else if (receipt) finish(receipt.paymentId ? 'PAID' : 'THANKS');
   }, [enabled, receipt, cart.lines.length]);
   useEffect(() => {
-    if (!thanks) return;
-    const timer = setTimeout(() => setThanks(false), 5000);
+    if (!ending) return;
+    // E15 já exibe Pago por 1,1 s. Estenda para cobrir um ciclo de polling.
+    const timer = setTimeout(
+      () => finish(ending === 'PAID' ? 'THANKS' : undefined),
+      ending === 'PAID' ? 1100 : 5000,
+    );
     return () => clearTimeout(timer);
-  }, [thanks]);
-  const state: DisplayState = !enabled ? idle : thanks ? { mode: 'THANKS' } : derive(cart, discount, pix);
+  }, [ending]);
+  const state: DisplayState = !enabled ? idle : ending ? { mode: ending } : derive(cart, discount, pix);
   const key = JSON.stringify(state);
   const latest = useRef({ state, branding });
   latest.current = { state, branding };
@@ -50,7 +51,8 @@ export function useCustomerDisplay(
         child.current?.postMessage({ register }, location.origin);
     }
     window.addEventListener('message', connect);
-    let stopped = false,
+    let sent = false,
+      stopped = false,
       busy = false,
       pending = false;
     let retry: ReturnType<typeof setTimeout>;
@@ -69,6 +71,7 @@ export function useCustomerDisplay(
       busy = false;
     };
     send.current = () => {
+      sent = true;
       local();
       pending = true;
       void flush();
@@ -82,6 +85,7 @@ export function useCustomerDisplay(
       channel?.postMessage({ state: idle, branding: latest.current.branding });
       channel?.close();
       stopped = true;
+      if (!sent) return;
       pending = true;
       void flush();
     };

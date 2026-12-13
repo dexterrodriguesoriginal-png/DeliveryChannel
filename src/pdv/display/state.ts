@@ -51,11 +51,20 @@ export function derive(cart: Cart, discount: number, pix?: Pix): DisplayState {
   // Reserva espaço para a representação jsonb do servidor.
   if (new TextEncoder().encode(JSON.stringify(items)).length > 14500)
     for (const item of items) item.photo = null;
+  let current = index - start;
+  // Nomes multibyte podem exceder o limite mesmo sem fotos. Preserve o item atual.
+  const bytes = new TextEncoder();
+  while (items.length > 1 && bytes.encode(JSON.stringify(items)).length > 14500) {
+    if (current > 0) {
+      items.shift();
+      current--;
+    } else items.pop();
+  }
   const cents = subtotal(cart);
   return {
     mode: 'SALE',
     items,
-    current: index - start,
+    current,
     subtotal: cents / 100,
     discount: discount / 100,
     total: (cents - discount) / 100,
