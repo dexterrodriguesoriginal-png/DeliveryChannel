@@ -254,8 +254,8 @@ BEGIN
  'operator',public._pdv_operator_name(s.tenant_id,s.operator_id),
  'sale_count',(SELECT count(DISTINCT order_id) FROM public.pdv_cash_movements WHERE session_id=s.id AND kind='SALE'),
  'sales',coalesce((SELECT jsonb_agg(CASE WHEN (cfg->>'pdv_blind_close')::boolean THEN to_jsonb(v)-'amount' ELSE to_jsonb(v) END ORDER BY number DESC)
- FROM (SELECT row_number() OVER(ORDER BY min(created_at),order_id) number,min(created_at) created_at,sum(amount) amount
- FROM public.pdv_cash_movements WHERE session_id=s.id AND kind='SALE' GROUP BY order_id ORDER BY number DESC LIMIT 5) v),'[]'),
+ FROM (SELECT (r.summary->>'order_number')::integer number,min(created_at) created_at,sum(amount) amount
+ FROM public.pdv_cash_movements JOIN private.pdv_e6_receipts r USING(order_id) WHERE session_id=s.id AND kind='SALE' GROUP BY order_id,r.summary ORDER BY min(created_at) DESC LIMIT 5) v),'[]'),
  'movements',coalesce((SELECT jsonb_agg(jsonb_build_object('kind',kind,'reason',reason,'amount',amount,'created_at',created_at) ORDER BY created_at DESC)
  FROM public.pdv_cash_movements WHERE session_id=s.id AND kind IN ('SUPPLY','WITHDRAWAL')),'[]'));
 END $$;
