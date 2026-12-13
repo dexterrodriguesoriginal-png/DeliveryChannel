@@ -1,5 +1,6 @@
 .pdv-receipt { display: none; }
 @media print {
+  .pdv-pay.pay-done, .pdv-pay.pay-done::backdrop { display: none !important; }
   body:has(> .pdv-receipt) > :not(.pdv-receipt) { display: none !important; }
   body:has(> .pdv-receipt) { margin: 0; height: auto; overflow: visible; }
   body > .pdv-receipt {

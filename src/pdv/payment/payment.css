@@ -11,7 +11,10 @@
   border-radius: var(--pdv-radius);
   background: var(--pdv-panel);
   color: var(--pdv-text);
-  font: 500 max(15px, 1rem)/1.35 var(--pdv-family, sans-serif);
+  font-family: inherit;
+  font-size: max(15px, 1rem);
+  font-weight: 500;
+  line-height: 1.35;
   font-variant-numeric: tabular-nums;
   overscroll-behavior: contain;
   overflow-wrap: anywhere;
@@ -90,7 +93,7 @@
 .pay-methods, .pay-fields, .pay-pad { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
 .pay-methods button { justify-content: start; text-align: left; }
 .pay-methods kbd { margin-left: auto; }
-.pay-methods button:last-child, .pay-fields label:only-child, .pay-pad button:last-child { grid-column: 1 / -1; }
+.pay-methods button:last-child, .pay-fields label:only-child { grid-column: 1 / -1; }
 .pay-methods button:last-child { justify-content: center; border-style: dashed; }
 .pay-pad { grid-template-columns: repeat(4,minmax(0,1fr)); }
 .pay-pad button { font-size: 21px; touch-action: manipulation; }
@@ -138,4 +141,22 @@
   .pay-layout aside { border: none; padding-bottom: max(20px, env(safe-area-inset-bottom)); }
   .pay-methods button { font-size: 14px; }
   .pay-quick button { padding-inline: 6px; }
+}
+.sale .sale-tabs button.accent { min-height: 48px; background: var(--pdv-primary); }
+.sale .pdv-pay kbd { font-size: 14px; }
+.sale .pdv-pay input::placeholder { color: var(--pdv-muted); }
+.sale .pdv-pay button:disabled { color: var(--pdv-muted); }
+.pdv-pay button.pay-main { min-height: 60px; }
+@media (min-width: 741px) {
+  .pay-layout aside {
+    position: sticky;
+    top: clamp(108px, 12vw, 138px);
+    align-self: start;
+    max-height: calc(96dvh - 142px);
+    overflow: auto;
+  }
+}
+@media (max-width: 740px) {
+  .pdv-pay header strong { font-size: clamp(23px, 6vw, 34px); }
+  .pdv-pay header { grid-template-columns: minmax(84px, 32%) minmax(0, 1fr); }
 }
