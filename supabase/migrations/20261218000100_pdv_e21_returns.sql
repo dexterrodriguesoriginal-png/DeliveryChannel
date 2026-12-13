@@ -10,7 +10,8 @@ BEGIN
  OR EXISTS (SELECT FROM pg_type WHERE typnamespace IN ('public'::regnamespace,'private'::regnamespace)
  AND typname IN ('pdv_returns','pdv_return_items','pdv_e21_restore','pdv_return_receipts'))
  OR EXISTS (SELECT FROM pg_proc WHERE pronamespace IN ('public'::regnamespace,'private'::regnamespace)
- AND proname IN ('pdv_find_sale_for_return','pdv_list_returns','pdv_create_return','pdv_return_quote'))
+ AND proname IN ('pdv_find_sale_for_return','pdv_list_returns','pdv_create_return','pdv_return_quote','pdv_own_return_session','pdv_prevent_double_return'))
+ OR EXISTS (SELECT FROM pg_trigger WHERE tgname='pdv_prevent_double_return')
  OR EXISTS (SELECT FROM pg_constraint WHERE conname='pdv_cash_return_fk')
  THEN RAISE EXCEPTION 'PRECONDITION_FAILED: dependências ou objetos E21'; END IF;
 END $$;
@@ -42,8 +43,33 @@ ALTER TABLE public.pdv_returns ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.pdv_return_items ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON private.pdv_e21_restore,public.pdv_returns,public.pdv_return_items FROM PUBLIC,anon,authenticated,service_role;
 GRANT SELECT ON public.pdv_returns,public.pdv_return_items TO authenticated;
+-- A política de sessões E17 é exclusiva da gestão. Verifique a sessão própria sem abri-la ao caixa.
+CREATE FUNCTION private.pdv_own_return_session(t uuid,sid uuid) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
+ SELECT public._pdv_v2_enabled(t) AND public._store_user_permission(auth.uid(),t,'pdv_sell')
+ AND EXISTS(SELECT FROM public.pdv_cash_sessions s WHERE s.id=sid AND s.tenant_id=t
+ AND s.operator_id=auth.uid() AND s.status='OPEN')
+$$;
+REVOKE ALL ON FUNCTION private.pdv_own_return_session(uuid,uuid) FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION private.pdv_own_return_session(uuid,uuid) TO authenticated;
+
+-- Cancelar por inteiro após uma devolução somaria novamente estoque e abateria o cliente duas vezes.
+CREATE FUNCTION private.pdv_prevent_double_return() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+BEGIN
+ IF EXISTS(SELECT FROM public.pdv_returns r WHERE r.order_id=OLD.id) THEN
+  RAISE EXCEPTION 'RETURN_NOT_ALLOWED: venda com devolução. Devolva o saldo pelo F6.';
+ END IF;
+ RETURN NEW;
+END $$;
+REVOKE ALL ON FUNCTION private.pdv_prevent_double_return() FROM PUBLIC,anon,authenticated,service_role;
+CREATE TRIGGER pdv_prevent_double_return BEFORE UPDATE OF status,payment_status ON public.orders
+ FOR EACH ROW WHEN (OLD.origin='pos' AND ((NEW.status='CANCELLED' AND OLD.status IS DISTINCT FROM NEW.status)
+ OR (NEW.payment_status='REFUNDED' AND OLD.payment_status IS DISTINCT FROM NEW.payment_status)))
+ EXECUTE FUNCTION private.pdv_prevent_double_return();
+
 CREATE POLICY pdv_returns_read ON public.pdv_returns FOR SELECT TO authenticated
- USING ((operator_id=auth.uid() AND public.has_store_permission(tenant_id,'pdv_sell'))
+ USING ((operator_id=auth.uid() AND private.pdv_own_return_session(tenant_id,session_id))
  OR (public.pdv_cash_access(tenant_id)->>'view')::boolean);
 CREATE POLICY pdv_return_items_read ON public.pdv_return_items FOR SELECT TO authenticated
  USING (EXISTS(SELECT FROM public.pdv_returns r WHERE r.id=return_id));
@@ -197,7 +223,15 @@ BEGIN
  IF total<>paid THEN RAISE EXCEPTION 'PAYMENT_TOTAL_MISMATCH: confira o total do reembolso.'; END IF;
  IF (quote->>'self')::boolean THEN manager:=s.operator_id;
  ELSE
-  manager:=public._pdv_consume(s.id,'RETURN',total,p_approval_token,rid);
+  BEGIN
+   manager:=public._pdv_consume(s.id,'RETURN',total,p_approval_token,rid);
+  EXCEPTION WHEN raise_exception THEN
+   IF split_part(SQLERRM,':',1) NOT IN ('APPROVAL_REQUIRED','APPROVAL_INVALID') THEN RAISE; END IF;
+   -- Devolver erro estruturado mantém a auditoria da negação na transação.
+   INSERT INTO public.pdv_approvals(tenant_id,session_id,action,amount,requested_by,result,device_id)
+   VALUES(s.tenant_id,s.id,'RETURN',total,s.operator_id,'DENIED',(public._pdv_device_by_token(p_device_token)).id);
+   RETURN jsonb_build_object('ok',false,'code',split_part(SQLERRM,':',1),'message',btrim(split_part(SQLERRM,':',2)));
+  END;
   SELECT id INTO approval FROM public.pdv_approvals WHERE consumed_ref=rid AND session_id=s.id;
  END IF;
  INSERT INTO public.pdv_returns(id,tenant_id,order_id,session_id,operator_id,self_authorized,kind,reason,total_amount,refunds,approval_id,approved_by,client_key,request)

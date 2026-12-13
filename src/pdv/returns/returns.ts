@@ -45,7 +45,7 @@ export const methods: Record<string, string> = {
 async function call<T>(device: string, name: string, args = {}) {
   try {
     const { data, error } = await pdvClient().rpc(name, { p_device_token: device, ...args });
-    if (error || data == null) throw error;
+    if (error || data == null || data.ok === false) throw error ?? data;
     return data as T;
   } catch (e) {
     throw toPdvError(e);

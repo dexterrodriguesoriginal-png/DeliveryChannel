@@ -19,3 +19,11 @@ it('vincula troca e aprovação à chave e preserva erro de lote', async () => {
     expect.objectContaining({ p_kind: 'EXCHANGE', p_client_key: 'k', p_approval_token: 'a' }),
   );
 });
+it('trata negativa auditada como erro sem concluir a devolução', async () => {
+  rpc.mockResolvedValue({
+    data: { ok: false, code: 'APPROVAL_INVALID', message: 'Solicite nova autorização.' },
+  });
+  await expect(returnsApi.create('d', 'o', [], 'Troca', { CASH: 2 }, 'k', 'a')).rejects.toMatchObject({
+    code: 'APPROVAL_INVALID',
+  });
+});

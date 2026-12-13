@@ -15,5 +15,7 @@ DROP FUNCTION public.pdv_find_sale_for_return(text,text),public.pdv_create_retur
 DROP VIEW private.pdv_return_receipts;
 ALTER TABLE public.pdv_cash_movements DROP CONSTRAINT pdv_cash_return_fk;
 DROP TABLE public.pdv_return_items,public.pdv_returns,private.pdv_e21_restore;
+DROP TRIGGER pdv_prevent_double_return ON public.orders;
+DROP FUNCTION private.pdv_prevent_double_return(),private.pdv_own_return_session(uuid,uuid);
 NOTIFY pgrst,'reload schema';
 COMMIT;

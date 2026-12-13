@@ -203,7 +203,12 @@ const rpc = (name, args = [], user = CASHIER, device = P1) =>
 const summary = (user, device) => rpc('pdv_my_cash_summary', [], user, device);
 const close = (amount, token = null) =>
   rpc('pdv_close_cash_session', [JSON.stringify({ CASH: amount }), null, token]);
-const fails = (code, fn) => expectErr(code, fn, new RegExp(code));
+const fails = async (code, fn) => {
+  if (!code.startsWith('APPROVAL_')) return expectErr(code, fn, new RegExp(code));
+  const result = await fn();
+  assert.equal(result.ok, false);
+  assert.equal(result.code, code);
+};
 const admin = (name, args = [], user = MANAGER, tenant = T) =>
   rpc(name, args, user, { device_token: tenant });
 const detail = (id) => admin('pdv_cash_session_detail', [id]);
@@ -304,10 +309,22 @@ const stock = async () =>
   Number((await one(q('select stock_quantity from products where id=$1', [product]))).stock_quantity);
 const startStock = await stock();
 const receipt = await create(info, { token, key });
+const visible = async (user) =>
+  (await as('authenticated', user, () => q('select * from pdv_return_items'))).rows.length;
+assert.equal(await visible(CASHIER), 1);
+assert.equal(await visible(CASHIER2), 0);
+assert.equal(await visible(OTHER_OWNER), 0);
+assert.equal(await visible(MANAGER), 1);
+await assert.rejects(q("update orders set status='CANCELLED' where id=$1", [info.id]), /RETURN_NOT_ALLOWED/);
+await assert.rejects(q('delete from pdv_return_items'), /CASH_MOVEMENT_IMMUTABLE/);
 assert.equal(await stock(), startStock + 1);
 assert.deepEqual(await create(info, { key }), receipt);
 await fails('IDEMPOTENCY_CONFLICT', () => create(info, { key, damaged: true }));
 await fails('APPROVAL_INVALID', () => create(info, { token }));
+assert.equal(
+  (await one(q("select count(*)::int n from pdv_approvals where action='RETURN' and result='DENIED'"))).n,
+  6,
+);
 await fails('RETURN_EXCEEDS_SOLD', () => create(info, { qty: 2 }));
 assert.equal((await find(sale)).items[0].returned, 1);
 await q("insert into store_role_permissions values ($1,'CASHIER','pdv_return',true)", [T]);
@@ -423,5 +440,6 @@ await q('update tenant_modules set enabled=false where tenant_id=$1', [T]);
 await fails('PDV_V2_DISABLED', () => find(sale));
 await q('update tenant_modules set enabled=true where tenant_id=$1', [T]);
 await close(0);
+assert.equal(await visible(CASHIER), 0);
 await fails('CASH_SESSION_CLOSED', () => rpc('pdv_list_returns'));
 done();
