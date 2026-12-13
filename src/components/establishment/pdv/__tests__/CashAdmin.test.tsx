@@ -151,3 +151,16 @@ it('testa antes de ligar, impede formato curto e salva', async () => {
   await screen.findByText(/Formato salvo/);
   expect(scaleApi.save).toHaveBeenCalledWith('t', expect.objectContaining({ enabled: true }));
 });
+it('separa devoluções da venda e mostra item, motivo e aprovador', async () => {
+  repo.detail.mockResolvedValue({ ...session, return_count: 1, return_total: 2, returns: [{
+    id: 'r', number: 44, reason: 'Defeito', total: 2, operator: 'Ana Lima', approver: 'Gil',
+    created_at: session.opened_at, refunds: { CASH: 2 },
+    items: [{ name: 'Copo', quantity: 1, amount: 2, restocked: false }],
+  }] });
+  mount();
+  await click('Histórico');
+  await click('Balcão · Ana Lima');
+  expect(await screen.findByText('Venda #44 · Defeito')).toBeTruthy();
+  expect(screen.getByText(/Copo \(avariado\)/)).toBeTruthy();
+  expect(screen.getByText(/Aprovador Gil/)).toBeTruthy();
+});

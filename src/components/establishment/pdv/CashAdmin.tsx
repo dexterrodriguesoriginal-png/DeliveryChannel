@@ -60,6 +60,7 @@ function Register({ s }: { s: CashCard }) {
         </span>
         <strong>{brl(s.total)}</strong>
       </div>
+      <div className="ca-row"><span>Devoluções ({s.return_count ?? 0})</span><strong>{brl(s.return_total ?? 0)}</strong></div>
       <div className="ca-tags">
         {Object.entries(s.methods ?? {}).map(([k, v]) => (
           <small key={k}>

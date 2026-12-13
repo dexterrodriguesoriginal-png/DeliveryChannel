@@ -11,6 +11,7 @@ import { formatBRL as brl, toPdvError } from '../../../pdv/pdvErrors';
 import { time, zone, labels, Loading, Failure } from './cashUi';
 const words: Record<string, string> = {
   SALE: 'Venda',
+  RETURN: 'Devolução',
   OPENING: 'Abertura',
   SUPPLY: 'Suprimento',
   WITHDRAWAL: 'Sangria',
@@ -138,6 +139,7 @@ export function CashHistory({ tenant, can }: Props) {
           <span>
             <small>{s.sale_count} vendas</small>
             {brl(s.total)}
+              <small>Devoluções ({s.return_count ?? 0}) · {brl(s.return_total ?? 0)}</small>
           </span>
           {s.difference && (
             <span>
@@ -254,6 +256,7 @@ function Drawer({
             <div className="ca-balance">
               <small>{s.sale_count} vendas</small>
               <strong>{brl(s.total)}</strong>
+              <small>Devoluções ({s.return_count ?? 0}) · {brl(s.return_total ?? 0)}</small>
               <small>
                 Fundo {brl(s.opening_float)} · Sangrias {brl(s.withdrawal)} · Suprimentos {brl(s.supply)}
               </small>
@@ -285,6 +288,24 @@ function Drawer({
               </p>
             )}
             {!!s.pix_reviews && <p role="alert" style={{fontWeight:700, border:"2px solid currentColor", padding:12}}>PIX recebido de venda cancelada — confira ({s.pix_reviews})</p>}
+            <h3>Devoluções</h3>
+            {!s.returns?.length && <small>Nenhuma devolução neste turno.</small>}
+            <ol>
+              {s.returns?.map(r => (
+                <li key={r.id}>
+                  <div className="ca-row">
+                    <strong>Venda #{r.number} · {r.reason}</strong>
+                    <strong>{brl(r.total)}</strong>
+                  </div>
+                  <small>{time(r.created_at, true)} · {r.operator} · Aprovador {r.approver}</small>
+                  {r.items.map((item, index) => (
+                    <div key={index}>{item.quantity.toLocaleString('pt-BR')} × {item.name}
+                      {!item.restocked && ' (avariado)'} · {brl(item.amount)}</div>
+                  ))}
+                  <small>{Object.entries(r.refunds).map(([k,v]) => (labels[k] ?? k) + ' ' + brl(v)).join(' + ')}</small>
+                </li>
+              ))}
+            </ol>
             <h3>Atividade do turno</h3>
             <ol>
               {s.events.map((e, i) => (
