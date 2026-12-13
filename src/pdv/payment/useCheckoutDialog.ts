@@ -13,7 +13,7 @@ export function useCheckoutDialog(handle: (event: KeyboardEvent) => boolean) {
       if (event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return;
       const dialog = ref.current!;
       if (event.key === 'Tab') {
-        const controls = Array.from(dialog.querySelectorAll<HTMLElement>('button:enabled,input:enabled'));
+        const controls = Array.from(dialog.querySelectorAll<HTMLElement>('button:not([disabled]),input:not([disabled])')).filter(control => !control.closest('fieldset[disabled]'));
         const first = controls[0] ?? dialog;
         const last = controls.at(-1) ?? dialog;
         if (!dialog.contains(document.activeElement) || document.activeElement === dialog ||
