@@ -1,3 +1,4 @@
+import { CommissionRules } from "../../components/reports/CommissionRules";
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { financeRepository, FinancialSummary } from '../../repositories/financeRepository';
@@ -91,6 +92,7 @@ export const FinancePage: React.FC = () => {
 
   return (
     <div className="space-y-6">
+      <CommissionRules />
       {/* ========================================================================= */}
       {/* 1. CABEÇALHO E FILTROS DE PERÍODO TEMPORAL REAL                           */}
       {/* ========================================================================= */}
