@@ -29,7 +29,7 @@ REVOKE ALL ON public.commission_rules FROM PUBLIC,anon,authenticated,service_rol
 CREATE FUNCTION public.list_commission_rules(p_tenant uuid)
 RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=''
 AS $$
-DECLARE 
+DECLARE
  today date := (now() AT TIME ZONE 'America/Sao_Paulo')::date;
 BEGIN
  IF auth.uid() IS NULL OR public.has_store_permission(p_tenant,'view_finances') IS NOT TRUE
@@ -225,7 +225,7 @@ GRANT EXECUTE ON FUNCTION public.report_commission(uuid,timestamptz,timestamptz,
 CREATE FUNCTION public.report_commission_detail(p_tenant uuid,p_from timestamptz,p_to timestamptz,p_staff uuid,p_page int DEFAULT 1)
 RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=''
 AS $$
-DECLARE 
+DECLARE
 BEGIN
  IF auth.uid() IS NULL OR public.has_store_permission(p_tenant,'view_reports') IS NOT TRUE
  THEN RAISE EXCEPTION 'FORBIDDEN' USING ERRCODE='42501'; END IF;
