@@ -33,6 +33,11 @@ vi.mock('../../../repositories/tenantModuleRepository', () => ({
 vi.mock('../../../repositories/productOptionRepository', () => ({
   productOptionRepository: { getPublicForProducts: (...args: unknown[]) => h.options(...args) },
 }));
+// The local demo path is what this suite covers; keep it independent of VITE_SUPABASE_* in the shell.
+vi.mock('../../../lib/supabase', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../lib/supabase')>()),
+  isSupabaseConfigured: false,
+}));
 
 import { TotemSalaoApp } from '../TotemSalaoApp';
 import { resetTotemFullscreenSession } from '../../../lib/menu/fullscreen';
