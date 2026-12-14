@@ -53,3 +53,19 @@ it('preserves the selected payment across tabs', () => {
     p.toString(),
   );
 });
+it('preserva a URL de comissão e restringe os filtros por aba', () => {
+  const params = new URLSearchParams(
+    'report=commission&role=MANAGER&channel=MESA&status=OPEN',
+  );
+  expect(readFilters(params).query.filters).toEqual({
+    role: 'MANAGER',
+    channel: 'MESA',
+  });
+  params.set('report', 'sales');
+  expect(readFilters(params).query.filters).toEqual({ channel: 'MESA' });
+  params.set('report', 'commission');
+  expect(readFilters(params).query.filters).toEqual({
+    role: 'MANAGER',
+    channel: 'MESA',
+  });
+});

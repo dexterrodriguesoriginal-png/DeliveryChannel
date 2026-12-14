@@ -453,25 +453,27 @@ const Overview: React.FC = () => {
 import { canAccessEstTab } from '../../lib/navPermissions';
 import { switchReport, useReportUrl } from '../../components/reports/Filters';
 
+const Commission = React.lazy(() => import('../../components/reports/Commission'));
 const Cash = React.lazy(() => import('../../components/reports/Cash'));
 const Sales = React.lazy(() => import('../../components/reports/Sales'));
 
-export const ReportsPage: React.FC = () => {
+export const ReportsPage: React.FC<{onConfigure?:()=>void}> = ({onConfigure}) => {
   const { activeTenant, activeRole, storePermissions } = useAuth();
   const url = useReportUrl();
   if (!activeTenant || !canAccessEstTab(activeRole, 'est-reports', storePermissions)) return null;
   const report = url.params.get('report');
-  const tab = report === 'cash' ? 2 : report === 'sales' ? 1 : 0;
-  const Report = tab === 2 ? Cash : Sales;
+  const allowed = activeRole === 'OWNER' || activeRole === 'MANAGER';
+  const tab = allowed && report === 'commission' ? 3 : report === 'cash' ? 2 : report === 'sales' ? 1 : 0;
+  const Report = tab === 3 ? Commission : tab === 2 ? Cash : Sales;
   return <div className="min-w-0 space-y-5">
-    <nav aria-label="Relatórios" className="inline-flex rounded-2xl bg-slate-100 p-1 dark:bg-slate-800 print:hidden">
-      {['Visão geral', 'Vendas', 'Caixa'].map((label, i) =>
+    <nav aria-label="Relatórios" className="inline-flex flex-wrap rounded-2xl bg-slate-100 p-1 dark:bg-slate-800 print:hidden">
+      {['Visão geral', 'Vendas', 'Caixa', ...(allowed ? ['Comissão'] : [])].map((label, i) =>
         <button key={label} aria-pressed={tab === i}
           className="min-h-11 rounded-xl px-3 sm:px-5 text-sm font-semibold text-slate-600 aria-pressed:bg-teal-700 aria-pressed:text-white dark:text-slate-200"
-          onClick={() => url.change(switchReport(url.params, ['', 'sales', 'cash'][i]))}>{label}</button>)}
+          onClick={() => url.change(switchReport(url.params, ['', 'sales', 'cash', 'commission'][i]))}>{label}</button>)}
     </nav>
-    {tab ? <React.Suspense fallback={<div role="status">Carregando {tab === 2 ? 'caixa' : 'vendas'}…</div>}>
-      <Report key={activeTenant.id} tenant={activeTenant.id} store={activeTenant.theme?.storeName || activeTenant.name}
+    {tab ? <React.Suspense fallback={<div role="status">Carregando {tab === 3 ? 'comissão' : tab === 2 ? 'caixa' : 'vendas'}…</div>}>
+      <Report onConfigure={activeRole === 'OWNER' ? onConfigure : undefined} key={activeTenant.id} tenant={activeTenant.id} store={activeTenant.theme?.storeName || activeTenant.name}
         logo={activeTenant.theme?.logoUrl} {...url}/>
     </React.Suspense> : <Overview/>}
   </div>;
