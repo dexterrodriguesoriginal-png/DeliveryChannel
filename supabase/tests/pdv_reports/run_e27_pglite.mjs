@@ -11,9 +11,7 @@ const db = new PGlite();
 const scalar = async (sql, args = []) =>
   Object.values((await db.query(sql, args)).rows[0])[0];
 const id = (n) => '00000000-0000-0000-0000-' + String(n).padStart(12, '0');
-const [tenant, owner, cashier, other, reg, closed, open, done] = [
-  1, 2, 3, 4, 5, 6, 7, 8,
-].map(id);
+const [tenant, owner, cashier, other, reg] = [1, 2, 3, 4, 5].map(id);
 const tables = [
   'orders',
   'order_items',
@@ -151,6 +149,24 @@ select gen_random_uuid(),tenant_id,id,current_date+1,k,10 from orders cross join
 const next = t + ',current_date+1,current_date+2';
 const refunds = await run(`report_commission(${next})`);
 assert.equal(refunds.kpis.commission, -1.1);
+const combined = t + ',current_date,current_date+2';
+const both = await run(`report_commission(${combined})`);
+const net = await run(`report_sales(${combined})`);
+assert.equal(
+  both.kpis.base + both.kpis.unassigned_sales,
+  net.kpis.net_revenue - 20,
+);
+assert.equal(
+  Number(
+    (both.kpis.gross_commission - both.kpis.returns_commission).toFixed(2),
+  ),
+  both.kpis.commission,
+);
+assert.equal(both.kpis.returns, 2);
+assert.equal(refunds.kpis.orders, 0);
+assert.equal(refunds.series.length, 24);
+assert.equal(refunds.delta.orders, -100);
+
 assert.equal(refunds.by_staff[0].user_id, cashier);
 assert.equal(
   (await run(`report_commission_detail(${next},'${cashier}')`)).rows.reduce(
@@ -176,6 +192,18 @@ for (const d of [-1, 367])
     run(`report_commission(${t},current_date,current_date+${d})`),
     /INVALID_PERIOD/,
   );
+// A past start may only be shortened from today onwards.
+await db.exec(
+  "update commission_rules set valid_from=current_date-4 where scope='DEFAULT'",
+);
+await save(def, 9);
+const past = (await run(list)).history[0];
+assert.equal(past.percent, 1);
+assert.equal(past.valid_to, await run('(current_date-1)::text'));
+await assert.rejects(
+  run(`end_commission_rule(${t},'${past.id}',current_date)`),
+  /INVALID_DATE/,
+);
 await db.exec('set role authenticated');
 await assert.rejects(
   db.exec('select * from commission_rules'),
