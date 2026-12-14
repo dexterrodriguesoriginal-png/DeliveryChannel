@@ -18,7 +18,7 @@ vi.mock('../../context/AuthContext', () => ({ useAuth: () => auth }));
 import { CommissionRules } from './CommissionRules';
 afterEach(() => {
   cleanup();
-  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
   rpc.mockReset();
 });
 it('oculta regras do gerente', () => {
@@ -33,10 +33,8 @@ it('valida e confirma o percentual antes de salvar', async () => {
       data: { rules: [], staff: [], roles: [], history: [] },
     })
     .mockResolvedValueOnce({ error: {} });
-  const confirm = vi
-    .spyOn(window, 'confirm')
-    .mockReturnValueOnce(false)
-    .mockReturnValue(true);
+  const confirm = vi.fn().mockReturnValueOnce(false).mockReturnValue(true);
+  vi.stubGlobal('confirm', confirm);
   const v = render(<CommissionRules />);
   fireEvent.click(await v.findByText('Padrão da loja'));
   expect(v.getByText(/não altera comissões passadas/)).toBeTruthy();

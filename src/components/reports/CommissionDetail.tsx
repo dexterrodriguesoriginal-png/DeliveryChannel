@@ -1,3 +1,4 @@
+import { CommissionExport } from './CommissionExport';
 import React, { useRef, useEffect, useState } from 'react';
 import {
   fetchDetail,
@@ -77,6 +78,12 @@ export function CommissionDetail({
         <p role="status">Carregando lançamentos…</p>
       ) : (
         <>
+          <CommissionExport
+            tenant={tenant}
+            query={query}
+            count={data.count}
+            staff={member.user_id}
+          />
           {data.rows.map((r, i) => (
             <article
               key={i}

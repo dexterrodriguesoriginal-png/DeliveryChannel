@@ -1,3 +1,4 @@
+import { CommissionExport } from './CommissionExport';
 import { CommissionDetail } from './CommissionDetail';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
@@ -106,6 +107,11 @@ function CommissionPage({
               completo
             </p>
           )}
+          <CommissionExport
+            tenant={tenant}
+            query={state.query}
+            count={data.kpis.staff_count}
+          />
           <CommissionCards data={data} open={open} />
           {member && (
             <CommissionDetail
