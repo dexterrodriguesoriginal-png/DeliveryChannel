@@ -1,3 +1,4 @@
+import { CommissionDetail } from './CommissionDetail';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   cards,
@@ -106,6 +107,14 @@ function CommissionPage({
             </p>
           )}
           <CommissionCards data={data} open={open} />
+          {member && (
+            <CommissionDetail
+              member={member}
+              tenant={tenant}
+              query={state.query}
+              close={() => open(undefined)}
+            />
+          )}
           {data.kpis.staff_count > 50 && (
             <div className="flex items-center justify-between print:hidden">
               <button
