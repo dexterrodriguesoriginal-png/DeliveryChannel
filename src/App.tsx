@@ -756,7 +756,7 @@ function AppContent() {
       case 'est-finance':
         return <FinancePage />;
       case 'est-reports':
-        return <ReportsPage />;
+        return <ReportsPage onConfigure={() => setActiveTab('est-finance')} />;
       case 'est-team':
         return <TeamPage />;
       case 'est-settings':

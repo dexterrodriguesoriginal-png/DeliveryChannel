@@ -20,6 +20,7 @@ export function switchReport(
   report: string,
 ): Record<string, string> {
   const payment = params.get('payment_method');
+  if (report === 'commission') return { report };
   if (!payment || !report) return { report };
   const aliases: Record<string, string> =
     report === 'cash'
@@ -39,9 +40,17 @@ const cashLabels = {
   payment_method: labels.payment_method,
   status: 'Situação',
 };
-type Key = keyof Filters | 'status';
-const filterKeys = (cash: boolean) =>
-  Object.keys(cash ? cashLabels : labels) as Key[];
+const commissionLabels = {
+  operator_id: 'Funcionário',
+  role: 'Função',
+  channel: labels.channel,
+  register_id: labels.register_id,
+};
+type Key = keyof Filters | 'status' | 'role';
+const filterKeys = (cash: boolean, commission: boolean) =>
+  Object.keys(
+    commission ? commissionLabels : cash ? cashLabels : labels,
+  ) as Key[];
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 const shift = (day: string, n: number) =>
   iso(new Date(Date.parse(day) + n * 86400000));
@@ -87,12 +96,14 @@ export function readFilters(params: URLSearchParams, now = new Date()) {
     if (b && valid(b)) end = b;
   }
   const cash = params.get('report') === 'cash';
-  const keys = filterKeys(cash);
-  const filters: Filters & { status?: string } = {};
+  const commission = params.get('report') === 'commission';
+  const keys = filterKeys(cash, commission);
+  const filters: Filters & { status?: string; role?: string } = {};
   for (const k of keys) if (params.get(k)) filters[k] = params.get(k)!;
   const query = { from: midnight(start), to: midnight(shift(end, 1)), filters };
   return {
     cash,
+    commission,
     start,
     end,
     period,
@@ -143,8 +154,13 @@ export function FilterBar({
     end,
     query: { filters },
   } = state;
-  const keys = filterKeys(state.cash);
-  const names = { ...labels, ...cashLabels };
+  const keys = filterKeys(state.cash, state.commission);
+  const names = {
+    ...labels,
+    ...cashLabels,
+    role: 'Função',
+    ...(state.commission ? commissionLabels : {}),
+  };
   const lists = {
     ...options,
     channel: channels,
