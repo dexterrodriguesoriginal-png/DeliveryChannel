@@ -451,24 +451,27 @@ const Overview: React.FC = () => {
 
 
 import { canAccessEstTab } from '../../lib/navPermissions';
-import { useReportUrl } from '../../components/reports/Filters';
+import { switchReport, useReportUrl } from '../../components/reports/Filters';
 
+const Cash = React.lazy(() => import('../../components/reports/Cash'));
 const Sales = React.lazy(() => import('../../components/reports/Sales'));
 
 export const ReportsPage: React.FC = () => {
   const { activeTenant, activeRole, storePermissions } = useAuth();
   const url = useReportUrl();
   if (!activeTenant || !canAccessEstTab(activeRole, 'est-reports', storePermissions)) return null;
-  const sales = url.params.get('report') === 'sales';
+  const report = url.params.get('report');
+  const tab = report === 'cash' ? 2 : report === 'sales' ? 1 : 0;
+  const Report = tab === 2 ? Cash : Sales;
   return <div className="min-w-0 space-y-5">
     <nav aria-label="Relatórios" className="inline-flex rounded-2xl bg-slate-100 p-1 dark:bg-slate-800 print:hidden">
-      {['Visão geral', 'Vendas'].map((label, i) =>
-        <button key={label} aria-pressed={sales === !!i}
-          className="min-h-11 rounded-xl px-5 text-sm font-semibold text-slate-600 aria-pressed:bg-teal-700 aria-pressed:text-white dark:text-slate-200"
-          onClick={() => url.change({ report: i ? 'sales' : '' })}>{label}</button>)}
+      {['Visão geral', 'Vendas', 'Caixa'].map((label, i) =>
+        <button key={label} aria-pressed={tab === i}
+          className="min-h-11 rounded-xl px-3 sm:px-5 text-sm font-semibold text-slate-600 aria-pressed:bg-teal-700 aria-pressed:text-white dark:text-slate-200"
+          onClick={() => url.change(switchReport(url.params, ['', 'sales', 'cash'][i]))}>{label}</button>)}
     </nav>
-    {sales ? <React.Suspense fallback={<div role="status">Carregando vendas…</div>}>
-      <Sales key={activeTenant.id} tenant={activeTenant.id} store={activeTenant.theme?.storeName || activeTenant.name}
+    {tab ? <React.Suspense fallback={<div role="status">Carregando {tab === 2 ? 'caixa' : 'vendas'}…</div>}>
+      <Report key={activeTenant.id} tenant={activeTenant.id} store={activeTenant.theme?.storeName || activeTenant.name}
         logo={activeTenant.theme?.logoUrl} {...url}/>
     </React.Suspense> : <Overview/>}
   </div>;

@@ -36,3 +36,15 @@
     font-size: 16pt;
   }
 }
+@media print {
+  .cash-sheet > .grid:first-of-type {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .cash-sheet article,
+  .cash-sheet button {
+    break-inside: avoid;
+  }
+  .cash-sheet svg {
+    max-height: 42mm;
+  }
+}

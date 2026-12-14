@@ -11,7 +11,7 @@ import {
 } from '../../repositories/salesReport';
 import './print.css';
 
-function quote(value: string) {
+export function quote(value: string) {
   const safe = /^\s*[=+@-]/.test(value) ? "'" + value : value;
   return '"' + safe.replaceAll('"', '""') + '"';
 }

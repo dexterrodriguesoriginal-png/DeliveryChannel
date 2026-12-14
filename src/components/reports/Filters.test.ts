@@ -1,5 +1,5 @@
 import { it, expect } from 'vitest';
-import { readFilters, updateParams } from './Filters';
+import { readFilters, updateParams, switchReport } from './Filters';
 it('round trips filters and keeps unrelated params', () => {
   const p = updateParams(new URLSearchParams('a=1'), {
     channel: 'MESA',
@@ -28,4 +28,28 @@ it('uses São Paulo calendar boundaries', () => {
         new Date('2026-04-01T01:00Z'),
       ).start,
     ).toBe(start);
+});
+it('round trips cash status without leaking sales-only keys', () => {
+  const p = updateParams(new URLSearchParams('channel=MESA'), {
+    report: 'cash',
+    status: 'PENDING',
+    payment_method: 'DEBIT',
+  });
+  expect(readFilters(new URLSearchParams(p.toString())).query.filters).toEqual({
+    status: 'PENDING',
+    payment_method: 'DEBIT',
+  });
+  expect(
+    readFilters(updateParams(p, { report: 'sales', payment_method: '' })).query
+      .filters,
+  ).toEqual({ channel: 'MESA' });
+});
+
+it('preserves the selected payment across tabs', () => {
+  const p = new URLSearchParams('report=sales&payment_method=CREDIT_CARD');
+  const cash = updateParams(p, switchReport(p, 'cash'));
+  expect(cash.get('payment_method')).toBe('CREDIT');
+  expect(updateParams(cash, switchReport(cash, 'sales')).toString()).toBe(
+    p.toString(),
+  );
 });
