@@ -164,7 +164,7 @@ BEGIN
  IF EXISTS (SELECT FROM jsonb_each(f) WHERE NOT CASE
    WHEN key IN ('operator_id','register_id') THEN jsonb_typeof(value)='string' AND f->>key ~* '^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$'
    WHEN key='role' THEN EXISTS(SELECT FROM public.roles WHERE id=f->>key)
-   WHEN key='channel' THEN f->>key IN ('TOTEM','MESA','BALCAO_PDV','DELIVERY','RETIRADA','OUTROS')
+   WHEN key='channel' THEN jsonb_typeof(value)='string' AND f->>key IN ('TOTEM','MESA','BALCAO_PDV','DELIVERY','RETIRADA','OUTROS')
    WHEN key='page' THEN jsonb_typeof(value)='number' AND f->>key ~ '^[1-9][0-9]{0,8}$'
    ELSE false END) THEN RAISE EXCEPTION 'INVALID_FILTER'; END IF;
  grain := CASE WHEN p_to-p_from<=interval '2 days' THEN 'hour' ELSE 'day' END;
