@@ -4,8 +4,8 @@ import { readdirSync } from 'node:fs';
 import { createDb, IDS, read, root } from '../pdv_registers/bootstrap.mjs';
 import { prepareDecimalDb } from '../pdv_decimal/bootstrap.mjs';
 
-const { db, ok, q, as, expectErr, done } = await createDb();
-const { T, O, OWNER, MANAGER, OTHER_OWNER, CASHIER, CASHIER2, KITCHEN } = IDS;
+const { db, ok, q, as, done } = await createDb();
+const { T, O, OWNER, MANAGER, OTHER_OWNER, CASHIER } = IDS;
 const one = async (p) => (await p).rows[0];
 const { product, weighed } = await prepareDecimalDb(db);
 const migrations = 'supabase/migrations/';
@@ -77,6 +77,13 @@ await db.exec(e6);
 const up = read('supabase/migrations/20261226000100_pdv_e30_cutover.sql');
 const down = read('supabase/rollback/20261226000100_pdv_e30_cutover_down.sql');
 const source = read('docs/pdv/codex/E30_live_definitions_staging.sql');
+// Run the snapshot's actual v3 and cash opening code on E6's local fixtures.
+for (const name of ['pos_sale_v3', 'pdv_open_cash_session', '_pdv_v2_enabled']) {
+  const start = source.indexOf('CREATE OR REPLACE FUNCTION public.' + name + '(');
+  const end = source.indexOf('\n$function$', start);
+  assert.ok(start >= 0 && end > start);
+  await db.exec(source.slice(start, end) + '\n$function$');
+}
 const definitions = [
   ...source.matchAll(
     /CREATE OR REPLACE FUNCTION public\.(process_pos_sale_atomic(?:_v2)?|set_tenant_module)\([\s\S]*?\$function\$[\s\S]*?\$function\$/g,
@@ -128,6 +135,13 @@ for (const variant of [2, 3])
     assert.deepEqual(await write({ pdv_v2: true }, 'pickup'), other);
     assert.deepEqual(await write({ pdv_v2: true, x: 1 }), normal);
     assert.deepEqual(await write({}), normal);
+    for (const key of [null, false, 'true', { value: true }]) {
+      await q("update tenant_modules set config=$2 where tenant_id=$1 and module_key='pos'", [
+        T,
+        JSON.stringify({ pdv_v2: key }),
+      ]);
+      assert.deepEqual(await write({ pdv_v2: true, x: 1 }), { pdv_v2: key, x: 1 });
+    }
     await q(
       `update tenant_modules set config='{"pdv_v2":true}' where tenant_id=$1 and module_key='pos'`,
       [T],
@@ -204,43 +218,21 @@ const pair = async (uid, reg, kind = 'POS', tenant = T) => {
   return r;
 };
 const P1 = await pair(OWNER, R1);
-const P2 = await pair(OWNER, R2);
-const PFREE = await pair(OWNER, null);
-const PDISPLAY = await pair(OWNER, R3, 'CUSTOMER_DISPLAY');
-const PO = await pair(OTHER_OWNER, RO, 'POS', O);
+await pair(OWNER, R2);
+await pair(OWNER, null);
+await pair(OWNER, R3, 'CUSTOMER_DISPLAY');
+await pair(OTHER_OWNER, RO, 'POS', O);
 const open = (uid, token, amount, reg = null) =>
   as('authenticated', uid, () =>
     q(`SELECT public.pdv_open_cash_session($1,$2,$3) s`, [token, amount, reg]),
   ).then((r) => r.rows[0].s);
-const pix = (amount) => ({ method: 'PIX', amount });
-const cash = (amount, received) => ({ method: 'CASH', amount, received });
-const custom = { kind: 'CUSTOM', name: 'Avulso', unitPrice: 3, quantity: 1 };
-const sell = async ({
-  uid = CASHIER,
-  device = P1,
-  items = [unit],
-  payments = [pix(2)],
-  key = randomUUID(),
-  coupon = null,
-} = {}) =>
-  (
-    await one(
-      as(uid ? 'authenticated' : 'anon', uid, () =>
-        q('SELECT pos_sale_v3($1,$2,$3,$4,p_coupon_code=>$5) result', [
-          device.device_token,
-          JSON.stringify(items),
-          JSON.stringify(payments),
-          key,
-          coupon,
-        ]),
-      ),
-    )
-  ).result;
 assert.deepEqual(
   (await check()).items.filter((i) => i.status === 'pendente').map((i) => i.id),
   ['rules'],
 );
-await toggle(false);
+assert.equal((await toggle(false)).enabled, false);
+assert.equal((await toggle(false)).enabled, false);
+assert.deepEqual(await config(), { x: 2 });
 const rules = {
   pdv_show_difference: true,
   pdv_blind_close: true,
@@ -277,7 +269,18 @@ for (let i = 0; i < 2; i++) assert.equal((await toggle(true)).enabled, true);
 assert.deepEqual(await config(), { ...rules, pdv_v2: true });
 assert.equal((await q("select * from audit where action='PDV_V2_CHANGED'")).rows.length, 1);
 await open(CASHIER, P1.device_token, 0);
-await sell();
+const sale = await one(
+  as('authenticated', CASHIER, () =>
+    q('select pos_sale_v3($1,$2,$3,$4) result', [
+      P1.device_token,
+      JSON.stringify([unit]),
+      JSON.stringify([{ method: 'PIX', amount: 2 }]),
+      randomUUID(),
+    ]),
+  ),
+);
+assert.ok(sale.result.cashSessionId);
+assert.equal((await check()).open, true);
 await assert.rejects(toggle(false), /CASH_SESSION_OPEN/);
 await db.exec('grant execute on function pdv_set_v2(uuid,boolean) to anon');
 await assert.rejects(db.exec(down), /ROLLBACK_REFUSED/);
