@@ -1,3 +1,4 @@
+import { StockExport } from './StockExport';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   fetchBook,
@@ -75,6 +76,12 @@ export function StockDetail({
         <p role="status">Carregando lançamentos…</p>
       ) : (
         <>
+          <StockExport
+            tenant={tenant}
+            count={data.count}
+            query={query}
+            product={product.id}
+          />
           {onInventory && (
             <button onClick={onInventory} className="min-h-11 underline">
               Abrir no Estoque

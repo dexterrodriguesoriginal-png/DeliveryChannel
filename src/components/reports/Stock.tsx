@@ -1,3 +1,4 @@
+import { StockExport } from './StockExport';
 import { StockDetail } from './StockDetail';
 import React, { useMemo, useState, useEffect } from 'react';
 import { Package } from 'lucide-react';
@@ -97,6 +98,7 @@ function StockPage({
               Indicadores do período completo
             </p>
           )}
+          <StockExport tenant={tenant} count={data.count} query={state.query} />
           <StockCards data={data} open={open} />
           {product && (
             <StockDetail
