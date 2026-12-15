@@ -1,3 +1,5 @@
+import {stockLow,type Low} from '../../repositories/stockReport';
+import {canAccessEstTab} from '../../lib/navPermissions';
 import { useIsDashboardOpen } from '../../lib/dashboardPresence';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Bell, BellOff, Bike, Check, CheckCheck, CreditCard, GripVertical, LocateFixed, MessageSquare, ShoppingBag, UtensilsCrossed, Volume2, VolumeX, X, type LucideIcon } from 'lucide-react';
@@ -24,6 +26,7 @@ const TYPE_META: Record<NotificationType, { Icon: LucideIcon; fg: string; label:
 };
 
 interface ListProps {
+  stock?: React.ReactNode;
   rows: OwnerNotification[]; onRead: (n: OwnerNotification) => void; onOpen: (n: OwnerNotification) => void;
   briefs?: Record<string, OrderBrief>; now?: number; error?: string;
   onReadAll?: () => void; sound?: boolean; onToggleSound?: () => void; onRestore?: () => void; onClose?: () => void;
@@ -31,7 +34,7 @@ interface ListProps {
 }
 
 /** Cartão do painel: cabeçalho, filtros (Todas / Não lidas), lista de cartões com ícone por tipo e estado vazio. */
-export function NotificationList({ rows, onRead, onOpen, briefs = {}, now = Date.now(), error, onReadAll, sound, onToggleSound, onRestore, onClose, style }: ListProps) {
+export function NotificationList({ stock, rows, onRead, onOpen, briefs = {}, now = Date.now(), error, onReadAll, sound, onToggleSound, onRestore, onClose, style }: ListProps) {
   const [filter, setFilter] = useState<'all' | 'unread'>('all');
   const unread = rows.filter(n => !n.read_at);
   const shown = filter === 'unread' ? unread : rows;
@@ -58,7 +61,8 @@ export function NotificationList({ rows, onRead, onOpen, briefs = {}, now = Date
     </header>
     {error && <p role="alert" className="mx-4 mb-2 shrink-0 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700">{error}</p>}
     <div className="dcn-scroll min-h-0 flex-1 overflow-y-auto border-t border-slate-100">
-      {!shown.length
+      {stock}
+      {!shown.length && !stock
         ? <div className="flex flex-col items-center gap-2 px-6 py-10 text-center" data-testid="notifications-empty">
           <span className="flex h-14 w-14 items-center justify-center rounded-full bg-slate-100 text-slate-400"><BellOff size={26} strokeWidth={1.6} /></span>
           {filter === 'unread' && rows.length ? <><p className="text-sm font-semibold text-slate-700">Nenhuma notificação não lida.</p><p className="text-xs text-slate-400">Você já viu tudo por aqui.</p></>
@@ -94,11 +98,15 @@ const readViewport = (): Viewport => {
   return { w: window.innerWidth, h: window.innerHeight, bottomOffset: Number.isFinite(raw) ? raw : 0 };
 };
 
-export function OwnerNotifications({ onOpen }: { onOpen: (n: OwnerNotification) => void }) {
+export function OwnerNotifications({ onStock, onOpen }: { onStock?: () => void; onOpen: (n: OwnerNotification) => void }) {
   const onDashboard = useIsDashboardOpen();
-  const { activeTenant, supabaseUser, activeRole, securityContext } = useAuth();
+  const { activeTenant, supabaseUser, activeRole, storePermissions, securityContext } = useAuth();
   const tenant = activeTenant?.id, user = supabaseUser?.id;
   const allowed = activeRole === 'OWNER' || activeRole === 'MANAGER';
+  const canStock = (allowed && canAccessEstTab(activeRole, 'est-reports', storePermissions)) ||
+    (['OWNER','MANAGER','OPERATOR'].includes(activeRole || '') && canAccessEstTab(activeRole, 'est-inventory', storePermissions));
+  const [low, setLow] = useState<Low>();
+  const stockKey = 'dc:stock-dismissed:' + tenant;
   const [rows, setRows] = useState<OwnerNotification[]>([]);
   const [balloons, setBalloons] = useState<OwnerNotification[]>([]);
   const [accepting, setAccepting] = useState<string | null>(null);
@@ -124,8 +132,27 @@ export function OwnerNotifications({ onOpen }: { onOpen: (n: OwnerNotification) 
 
   useEffect(() => {
     setRows([]); setBalloons([]); setBriefs({}); setOpen(false); setError(''); setLoaded(false);
-    if (!tenant || !user || !allowed) return;
+    setLow(undefined);
+    if (!tenant || !user || (!allowed && !canStock)) return;
     let alive = true, initialized = false, loadNumber = 0;
+    let pending = false;
+    const refreshStock = async () => {
+      if (!canStock || pending) return;
+      pending = true;
+      try {
+        const summary = await stockLow(tenant);
+        if (!alive) return;
+        const dismissed = localStorage.getItem(stockKey);
+        if (dismissed && dismissed !== summary.signature) localStorage.removeItem(stockKey);
+        setLow(summary.below_minimum && dismissed !== summary.signature ? summary : undefined);
+      } catch { /* Falha isolada do ciclo de pedidos. */ }
+      finally { pending = false; }
+    };
+    void refreshStock();
+    if (!allowed) {
+      const timer = window.setInterval(refreshStock, 15000);
+      return () => { alive = false; window.clearInterval(timer); };
+    }
     const seen = new Set<string>();
     const initialStatus = new Map<string, string>();
     const announce = (notifications: OwnerNotification[]) => {
@@ -174,9 +201,9 @@ export function OwnerNotifications({ onOpen }: { onOpen: (n: OwnerNotification) 
       void load();
     }).subscribe(() => { void load(); });
     void load();
-    const timer = window.setInterval(() => { void load(); }, 15000);
+    const timer = window.setInterval(() => { void refreshStock(); void load(); }, 15000);
     return () => { alive = false; window.clearInterval(timer); void supabase.removeChannel(channel); };
-  }, [tenant, user, allowed]);
+  }, [tenant, user, allowed, canStock, stockKey]);
 
   // Tempo relativo atualiza sozinho.
   useEffect(() => { const t = window.setInterval(() => setNow(Date.now()), 30000); return () => window.clearInterval(t); }, []);
@@ -187,7 +214,7 @@ export function OwnerNotifications({ onOpen }: { onOpen: (n: OwnerNotification) 
     sync(); window.addEventListener('dc:notification-preferences', sync);
     return () => window.removeEventListener('dc:notification-preferences', sync);
   }, [tenant, user]);
-  const unreadCount = rows.filter(n => !n.read_at).length;
+  const unreadCount = rows.filter(n => !n.read_at).length + (low ? 1 : 0);
   useEffect(() => {
     if (loaded && unreadCount > prevUnread.current) { setRing(true); const t = window.setTimeout(() => setRing(false), 1000); prevUnread.current = unreadCount; return () => window.clearTimeout(t); }
     prevUnread.current = unreadCount;
@@ -228,7 +255,7 @@ export function OwnerNotifications({ onOpen }: { onOpen: (n: OwnerNotification) 
     if (!custom) setMeasured(prev => prev && Math.abs(prev.x - r.left) < .5 && Math.abs(prev.y - r.top) < .5 && Math.abs(prev.w - r.width) < .5 && Math.abs(prev.h - r.height) < .5 ? prev : { x: r.left, y: r.top, w: r.width, h: r.height });
   });
 
-  if (!allowed || !tenant || !user) return null;
+  if ((!allowed && !canStock) || !tenant || !user) return null;
 
   const pillRect = point ? { x: point.x, y: point.y, w: pillSize.w, h: pillSize.h } : (measured || { x: vp.w - pillSize.w - 12, y: vp.h - vp.bottomOffset - pillSize.h - 12, w: pillSize.w, h: pillSize.h });
   const panelPlace = placePanel(pillRect, vp, PANEL);
@@ -321,7 +348,13 @@ export function OwnerNotifications({ onOpen }: { onOpen: (n: OwnerNotification) 
     </aside>
     {mounted && <div ref={panelRef} data-testid="notification-panel" data-state={open ? 'open' : 'closed'} data-up={panelPlace.openUp} className="dcn-panel z-[61] flex"
       style={{ ...placeStyle(panelPlace), transformOrigin: `${panelPlace.alignRight ? 'right' : 'left'} ${panelPlace.openUp ? 'bottom' : 'top'}` }}>
-      <NotificationList rows={rows} briefs={briefs} now={now} error={open ? error : ''} onRead={n => { void read(n); }} onOpen={view} onReadAll={readAll}
+      <NotificationList stock={canStock && low && <div className="m-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-950">
+        <button className="min-h-11 w-full text-left" onClick={() => { setOpen(false); onStock?.(); }}>
+          <b>Estoque: {low.below_minimum} abaixo do mínimo · {low.out_of_stock} esgotados</b>
+          <span className="block">{low.top.slice(0,3).map(p => p.name).join(', ')}</span>
+        </button>
+        <button className="min-h-11 underline" onClick={() => { localStorage.setItem(stockKey, low.signature); setLow(undefined); }}>Dispensar</button>
+      </div>} rows={rows} briefs={briefs} now={now} error={open ? error : ''} onRead={n => { void read(n); }} onOpen={view} onReadAll={readAll}
         sound={prefs.sound} onToggleSound={toggleSound} onClose={() => { setOpen(false); bellRef.current?.focus(); }} onRestore={pos ? restore : undefined} />
     </div>}
     {visibleBalloons.length > 0 && <div aria-label="Avisos de novas notificações" className="pointer-events-auto z-[62] flex flex-col gap-2 overflow-y-auto" style={placeStyle(toastPlace)}>
