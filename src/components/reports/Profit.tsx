@@ -1,3 +1,4 @@
+import { ProfitExport } from './ProfitExport';
 import { ProfitDetail } from './ProfitDetail';
 import {
   fetchProfit,
@@ -98,6 +99,17 @@ function ProfitPage({ tenant, params, change, store, logo }: Props) {
               close={() => open(undefined)}
             />
           )}
+          <ProfitExport
+            tenant={tenant}
+            count={data.count}
+            query={state.query}
+          />
+          <p className="hidden print:block">
+            Visão ·{' '}
+            {views[state.query.filters.view as keyof typeof views] ?? 'Produto'}{' '}
+            · Margem baixa abaixo de{' '}
+            {percentage(Number(state.query.filters.low_margin ?? 20))}
+          </p>
           <ProfitCards
             open={open}
             data={data}

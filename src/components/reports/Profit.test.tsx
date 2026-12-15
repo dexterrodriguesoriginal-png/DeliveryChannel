@@ -152,25 +152,23 @@ it.each([360, 1280])('renders cards and charts at %i', async (width) => {
   }
 });
 it('opens sale lines and closes with Escape', async () => {
-  rpc
-    .mockResolvedValueOnce({ data })
-    .mockResolvedValueOnce({
-      data: {
-        count: 1,
-        totals: item,
-        rows: [
-          {
-            ...item,
-            order_number: 7,
-            created_at: '2026-12-08T03:00Z',
-            channel: 'MESA',
-            unit_cost: 3,
-            origin_label: 'Estimado pelo custo de 08/12',
-            restocked: false,
-          },
-        ],
-      },
-    });
+  rpc.mockResolvedValueOnce({ data }).mockResolvedValueOnce({
+    data: {
+      count: 1,
+      totals: item,
+      rows: [
+        {
+          ...item,
+          order_number: 7,
+          created_at: '2026-12-08T03:00Z',
+          channel: 'MESA',
+          unit_cost: 3,
+          origin_label: 'Estimado pelo custo de 08/12',
+          restocked: false,
+        },
+      ],
+    },
+  });
   const ui = page();
   fireEvent.click(
     await ui.findByRole('button', { name: 'Ver detalhes de Café' }),
@@ -178,4 +176,24 @@ it('opens sale lines and closes with Escape', async () => {
   expect(await ui.findByText(/Estimado pelo custo/)).toBeTruthy();
   fireEvent.keyDown(ui.getByRole('dialog'), { key: 'Escape' });
   expect(ui.queryByRole('dialog')).toBeNull();
+});
+import { profitCsv, lineCsv } from './ProfitExport';
+it('exports safe pt-BR CSV for both levels', () => {
+  const csv = profitCsv([{ ...item, name: '=a;"b"' }]);
+  expect(csv.startsWith('\uFEFFNome;')).toBe(true);
+  expect(csv).toContain('"\'=a;""b"""');
+  expect(csv).toContain(';4,00;6,00;-2,00;-50,0;100,0;"Estimado"');
+  const detail = lineCsv([
+    {
+      ...item,
+      order_number: 9,
+      created_at: '2026-12-08T02:59:00Z',
+      channel: 'MESA',
+      restocked: false,
+      unit_cost: 3.125,
+      origin_label: 'Estimado',
+    },
+  ]);
+  expect(detail).toContain('07/12/2026');
+  expect(detail).toContain('Devolução com avaria;2,000;4,00;3,1250');
 });

@@ -1,3 +1,4 @@
+import { ProfitExport } from './ProfitExport';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   fetchProfitDetail,
@@ -81,6 +82,12 @@ export function ProfitDetail({
         <p role="status">Carregando lançamentos…</p>
       ) : (
         <>
+          <ProfitExport
+            tenant={tenant}
+            count={data.count}
+            query={query}
+            product={product.product_id!}
+          />
           <p className="my-3">
             Receita {money(data.totals.revenue ?? 0)} · Lucro{' '}
             {data.totals.profit == null ? '—' : money(data.totals.profit)} ·
