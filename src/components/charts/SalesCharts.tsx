@@ -5,7 +5,12 @@ import {
   metrics,
   type Metric,
 } from '../../repositories/salesReport';
-type Props = { label: string; points: { name: string; value: number }[] };
+type Props = {
+  format?: (v: number) => string;
+  overlays?: { name: string; values: number[] }[];
+  label: string;
+  points: { name: string; value: number }[];
+};
 const palette = [
   '#0d9488',
   '#6366f1',
@@ -15,6 +20,8 @@ const palette = [
   '#9333ea',
 ];
 function Plot({
+  format = money,
+  overlays = [],
   label,
   points,
   kind,
@@ -22,14 +29,19 @@ function Plot({
   const [focus, setFocus] = useState<number | null>(null);
   if (!points.length) return <p>Sem movimento</p>;
   const values = points.map((p) => p.value);
-  const min = Math.min(0, ...values),
-    max = Math.max(0, ...values),
+  const scale = values.concat(...overlays.map((o) => o.values));
+  const min = Math.min(0, ...scale),
+    max = Math.max(0, ...scale),
     range = max - min || 1;
   const sum = values.reduce((a, b) => a + Math.max(0, b), 0);
   const x = (i: number) =>
     points.length === 1 ? 160 : 8 + (304 * i) / (points.length - 1);
   const y = (n: number) => 116 - ((n - min) * 106) / range;
-  const describe = (i: number) => points[i].name + ' · ' + money(values[i]);
+  const describe = (i: number) =>
+    points[i].name +
+    ' · ' +
+    format(values[i]) +
+    overlays.map((o) => ' · ' + o.name + ' ' + format(o.values[i])).join('');
   const active = focus === null ? null : Math.min(focus, points.length - 1);
   const donut = kind === 'donut',
     bar = kind === 'bar',
@@ -91,6 +103,24 @@ function Plot({
                     opacity=".16"
                   />
                 ))}
+              {overlays.map((o, j) => (
+                <g key={o.name}>
+                  <polyline
+                    fill="none"
+                    stroke={palette[j + 1]}
+                    strokeWidth="2"
+                    points={o.values.map((v, i) => x(i) + ',' + y(v)).join(' ')}
+                  />
+                  {o.values.length === 1 && (
+                    <circle
+                      cx={160}
+                      cy={y(o.values[0])}
+                      r={3}
+                      fill={palette[j + 1]}
+                    />
+                  )}
+                </g>
+              ))}
               <polyline
                 fill="none"
                 stroke="#0d9488"
@@ -134,7 +164,7 @@ function Plot({
               >
                 <text y="12">{points[i].name}</text>
                 <text x="318" y="12" textAnchor="end">
-                  {money(v)}
+                  {format(v)}
                 </text>
                 <rect y="18" width="320" height="7" rx="3" opacity=".08" />
                 <rect
@@ -181,7 +211,7 @@ function Plot({
               style={{ background: palette[i] }}
             />
             {p.name}
-            <b className="ml-auto">{money(p.value)}</b>
+            <b className="ml-auto">{format(p.value)}</b>
           </figcaption>
         ))}
       {kind === 'line' && (
@@ -198,6 +228,7 @@ export const Bar = (p: Props) => <Plot {...p} kind="bar" />;
 export const Donut = (p: Props) => <Plot {...p} kind="donut" />;
 export const Sparkline = (p: Props) => <Plot {...p} kind="spark" />;
 export function Indicator({
+  display,
   metric,
   title,
   tone,
@@ -207,6 +238,7 @@ export function Indicator({
   delta,
   children,
 }: {
+  display?: string;
   metric?: Metric;
   title?: string;
   tone?: string;
@@ -227,10 +259,11 @@ export function Indicator({
           (tone ?? '')
         }
       >
-        {count ||
-        ['orders', 'customers', 'items_per_sale'].includes(metric ?? '')
-          ? decimal(value)
-          : money(value)}
+        {display ??
+          (count ||
+          ['orders', 'customers', 'items_per_sale'].includes(metric ?? '')
+            ? decimal(value)
+            : money(value))}
       </strong>
       <span
         className={
