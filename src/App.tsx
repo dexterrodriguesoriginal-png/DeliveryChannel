@@ -756,7 +756,7 @@ function AppContent() {
       case 'est-finance':
         return <FinancePage />;
       case 'est-reports':
-        return <ReportsPage onConfigure={() => setActiveTab('est-finance')} />;
+        return <ReportsPage onInventory={() => setActiveTab('est-inventory')} onConfigure={() => setActiveTab('est-finance')} />;
       case 'est-team':
         return <TeamPage />;
       case 'est-settings':
@@ -791,7 +791,17 @@ function AppContent() {
 
       {/* 19/10: loja atual bem visível + seletor com pedidos novos de cada loja */}
       <StoreContextBar />
-      <OwnerNotifications key={`${activeTenant?.id}:${supabaseUser?.id}`} onOpen={n => {
+      <OwnerNotifications onStock={() => {
+        if (!canAccessEstTab(activeRole, 'est-reports', storePermissions)) return setActiveTab('est-inventory');
+        if (activeTab !== 'est-reports' && !confirmPendingDesignNavigation()) return;
+        const url = new URL(window.location.href);
+        url.search = '?report=stock&status=BELOW_MINIMUM';
+        url.hash = panelRouteHash({ page: 'est-reports' });
+        history.pushState(history.state, '', url);
+        setActiveTabState('est-reports');
+        setActiveSubTab('');
+        window.dispatchEvent(new PopStateEvent('popstate'));
+      }} key={`${activeTenant?.id}:${supabaseUser?.id}`} onOpen={n => {
         if (n.kind === 'DRIVER_JOIN_REQUEST') {
           sessionStorage.setItem(`dc:focus-driver:${n.tenant_id}`, n.ref_id);
           setActiveTab('est-drivers');

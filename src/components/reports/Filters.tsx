@@ -1,3 +1,11 @@
+import { movementLabels, situations } from '../../repositories/stockReport';
+const stockLabels = {
+  category_id: 'Categoria',
+  product_id: 'Produto',
+  location_id: 'Local',
+  status: 'Situação',
+  movement_group: 'Movimento',
+};
 import { cashMethods, statuses } from '../../repositories/cashReport';
 import React, { useState, useEffect } from 'react';
 import {
@@ -19,6 +27,9 @@ export function switchReport(
   params: URLSearchParams,
   report: string,
 ): Record<string, string> {
+  if (report === 'stock' && params.get('report') === 'stock') return { report };
+  if (report === 'stock' || params.get('report') === 'stock')
+    return { report, status: '', payment_method: '' };
   const payment = params.get('payment_method');
   if (report === 'commission') return { report };
   if (!payment || !report) return { report };
@@ -46,10 +57,16 @@ const commissionLabels = {
   channel: labels.channel,
   register_id: labels.register_id,
 };
-type Key = keyof Filters | 'status' | 'role';
-const filterKeys = (cash: boolean, commission: boolean) =>
+type Key = keyof typeof stockLabels | keyof Filters | 'status' | 'role';
+const filterKeys = (cash: boolean, commission: boolean, stock: boolean) =>
   Object.keys(
-    commission ? commissionLabels : cash ? cashLabels : labels,
+    stock
+      ? stockLabels
+      : commission
+        ? commissionLabels
+        : cash
+          ? cashLabels
+          : labels,
   ) as Key[];
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 const shift = (day: string, n: number) =>
@@ -97,11 +114,13 @@ export function readFilters(params: URLSearchParams, now = new Date()) {
   }
   const cash = params.get('report') === 'cash';
   const commission = params.get('report') === 'commission';
-  const keys = filterKeys(cash, commission);
-  const filters: Filters & { status?: string; role?: string } = {};
+  const stock = params.get('report') === 'stock';
+  const keys = filterKeys(cash, commission, stock);
+  const filters: Partial<Record<Key, string>> = {};
   for (const k of keys) if (params.get(k)) filters[k] = params.get(k)!;
   const query = { from: midnight(start), to: midnight(shift(end, 1)), filters };
   return {
+    stock,
     cash,
     commission,
     start,
@@ -146,7 +165,9 @@ export function FilterBar({
 }: {
   state: ReturnType<typeof readFilters>;
   change: ReportUrl['change'];
-  options?: SalesReport['options'];
+  options?:
+    | SalesReport['options']
+    | Partial<Record<Key, Record<string, string> | null>>;
 }) {
   const {
     period,
@@ -154,18 +175,22 @@ export function FilterBar({
     end,
     query: { filters },
   } = state;
-  const keys = filterKeys(state.cash, state.commission);
+  const keys = filterKeys(state.cash, state.commission, state.stock);
   const names = {
+    ...stockLabels,
     ...labels,
     ...cashLabels,
     role: 'Função',
-    ...(state.commission ? commissionLabels : {}),
+    ...(state.stock ? stockLabels : state.commission ? commissionLabels : {}),
   };
   const lists = {
     ...options,
     channel: channels,
     payment_method: state.cash ? cashMethods : methods,
-    status: statuses,
+    status: state.stock ? situations : statuses,
+    movement_group: Object.fromEntries(
+      Object.entries(movementLabels).filter(([key]) => key !== 'RESERVATION'),
+    ),
   } as Partial<Record<Key, Record<string, string> | null>>;
   const control =
     'block w-full min-w-0 min-h-11 rounded-xl border border-slate-200 bg-white px-3 text-sm dark:bg-slate-900 dark:border-slate-700';

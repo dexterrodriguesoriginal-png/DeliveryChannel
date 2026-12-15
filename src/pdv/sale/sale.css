@@ -857,3 +857,20 @@
   .pdv-pay .phone-total button { flex-basis: 46%; padding: 6px; }
   .pdv-pay .phone-total kbd { display: none; }
 }
+
+.sale-photo .sale-stock {
+  position: absolute;
+  bottom: 5%;
+  left: 4%;
+  max-width: 92%;
+  padding: 4px 7px;
+  border-radius: 9px;
+  background: #fef3c7;
+  color: #78350f;
+  font-size: 14px;
+  font-weight: 700;
+}
+.sale-photo .sale-stock[data-out=true] {
+  background: #f1f5f9;
+  color: #1e293b;
+}
