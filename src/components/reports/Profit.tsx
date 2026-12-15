@@ -1,3 +1,4 @@
+import { ProfitDetail } from './ProfitDetail';
 import {
   fetchProfit,
   origins,
@@ -23,6 +24,7 @@ export default function Profit(props: Props) {
 }
 function ProfitPage({ tenant, params, change, store, logo }: Props) {
   const state = useMemo(() => readFilters(params), [params]);
+  const [product, open] = useState<ProfitRow>();
   const [page, setPage] = useState(1);
   const [revision, reload] = useState(0);
   const [data, set] = useState<ProfitReport>();
@@ -88,7 +90,19 @@ function ProfitPage({ tenant, params, change, store, logo }: Props) {
               Indicadores do período completo
             </p>
           )}
-          <ProfitCards data={data} view={state.query.filters.view} />
+          {product?.product_id && (
+            <ProfitDetail
+              tenant={tenant}
+              query={state.query}
+              product={product}
+              close={() => open(undefined)}
+            />
+          )}
+          <ProfitCards
+            open={open}
+            data={data}
+            view={state.query.filters.view}
+          />
           {data.count > 50 && (
             <div className="flex items-center justify-between print:hidden">
               <button
@@ -116,7 +130,15 @@ function ProfitPage({ tenant, params, change, store, logo }: Props) {
 const panel =
   'min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-900';
 const amount = (v: number | null) => (v == null ? '—' : money(v));
-function ProfitCards({ data, view }: { data: ProfitReport; view?: string }) {
+function ProfitCards({
+  data,
+  view,
+  open,
+}: {
+  open: (r: ProfitRow) => void;
+  data: ProfitReport;
+  view?: string;
+}) {
   const { kpis: k, delta, rows, series, low_margin } = data;
   if (!data.count)
     return (
@@ -143,7 +165,19 @@ function ProfitCards({ data, view }: { data: ProfitReport; view?: string }) {
               ) : r.product_id ? (
                 <Package aria-hidden />
               ) : null}
-              <h4 className="min-w-0 break-words font-semibold">{r.name}</h4>
+              <h4 className="min-w-0 break-words font-semibold">
+                {r.product_id ? (
+                  <button
+                    className="min-h-11 text-left underline decoration-teal-500 underline-offset-4"
+                    aria-label={'Ver detalhes de ' + r.name}
+                    onClick={() => open(r)}
+                  >
+                    {r.name}
+                  </button>
+                ) : (
+                  r.name
+                )}
+              </h4>
             </div>
             <div className="my-3 flex flex-wrap items-baseline justify-between gap-2">
               <strong

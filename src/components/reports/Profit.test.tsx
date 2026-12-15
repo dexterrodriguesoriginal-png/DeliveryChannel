@@ -139,7 +139,9 @@ it.each([360, 1280])('renders cards and charts at %i', async (width) => {
     },
   });
   const ui = page();
-  expect(await ui.findByRole('heading',{name:'Café'})).toBeTruthy();
+  expect(
+    await ui.findByRole('button', { name: 'Ver detalhes de Café' }),
+  ).toBeTruthy();
   expect(ui.getByRole('img', { name: /Receita por origem/ })).toBeTruthy();
   expect(ui.getAllByText('Estimado').length).toBeGreaterThan(0);
   expect(ui.getByText(/Margem -50,0%/)).toBeTruthy();
@@ -148,4 +150,32 @@ it.each([360, 1280])('renders cards and charts at %i', async (width) => {
     expect(ui.getAllByText(/Cadastre o custo/)).toHaveLength(49);
     expect(ui.getByText('Próxima')).toBeTruthy();
   }
+});
+it('opens sale lines and closes with Escape', async () => {
+  rpc
+    .mockResolvedValueOnce({ data })
+    .mockResolvedValueOnce({
+      data: {
+        count: 1,
+        totals: item,
+        rows: [
+          {
+            ...item,
+            order_number: 7,
+            created_at: '2026-12-08T03:00Z',
+            channel: 'MESA',
+            unit_cost: 3,
+            origin_label: 'Estimado pelo custo de 08/12',
+            restocked: false,
+          },
+        ],
+      },
+    });
+  const ui = page();
+  fireEvent.click(
+    await ui.findByRole('button', { name: 'Ver detalhes de Café' }),
+  );
+  expect(await ui.findByText(/Estimado pelo custo/)).toBeTruthy();
+  fireEvent.keyDown(ui.getByRole('dialog'), { key: 'Escape' });
+  expect(ui.queryByRole('dialog')).toBeNull();
 });
