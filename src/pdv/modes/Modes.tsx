@@ -18,11 +18,20 @@ const states: Record<string, string> = {
   WAITER_AUTHORIZED: 'Garçom autorizado',
   AWAITING_PAYMENT: 'Aguardando pagamento',
   PENDING: 'Pendente',
-  ACCEPTED: 'Aceito',
+  CONFIRMED: 'Confirmado',
+  WAITING_FOR_DRIVER: 'Aguardando entregador',
   PREPARING: 'Em preparo',
   READY: 'Pronto',
   OUT_FOR_DELIVERY: 'Em entrega',
   DELIVERED: 'Entregue',
+};
+const agreed: Record<string, string> = {
+  CASH: 'Dinheiro',
+  CREDIT_CARD: 'Crédito',
+  DEBIT_CARD: 'Débito',
+  MEAL_VOUCHER: 'Vale-refeição',
+  OTHER: 'Outro',
+  PIX: 'Pix',
 };
 const title = (b: Bill) =>
   b.guests === null
@@ -45,8 +54,9 @@ type Props = {
   online: boolean;
   cash: () => void;
   paused: boolean;
+  onActive?: (open: boolean) => void;
 };
-export function Modes({ token, online, cash, paused }: Props) {
+export function Modes({ token, online, cash, paused, onActive }: Props) {
   const [mode, setMode] = useState<Mode>();
   const [query, search] = useState('');
   const [data, setData] = useState<Partial<Record<Mode, Bill[]>>>({});
@@ -60,8 +70,12 @@ export function Modes({ token, online, cash, paused }: Props) {
     if (!mode) return;
     const node = dialog.current!;
     node.showModal();
-    return () => node.close();
-  }, [!!mode]);
+    onActive?.(true);
+    return () => {
+      node.close();
+      onActive?.(false);
+    };
+  }, [!!mode, onActive]);
   useEffect(() => {
     if (!online || paused || selected) return;
     let live = true;
@@ -154,9 +168,10 @@ export function Modes({ token, online, cash, paused }: Props) {
           aria-label={modes[mode]}
           onCancel={(e) => {
             e.preventDefault();
-            selected ? go(mode) : go();
+            if (e.target === e.currentTarget) selected ? go(mode) : go();
           }}
           onKeyDown={(e) => {
+            if ((e.target as Element).closest('.pdv-pay')) return;
             if (e.key === 'F1') {
               e.preventDefault();
               if (online) {
@@ -298,10 +313,10 @@ export function Modes({ token, online, cash, paused }: Props) {
                       <strong>{title(b)}</strong>
                       <small>
                         {b.guests !== null
-                          ? b.guests + ' pessoa(s)'
+                          ? b.guests + (b.guests === 1 ? ' pessoa' : ' pessoas')
                           : (mode === 'DELIVERY' ? 'Entrega' : 'Retirada') +
                             ' · ' +
-                            b.agreed}{' '}
+                            (agreed[b.agreed ?? ''] ?? 'A combinar')}{' '}
                         ·{' '}
                         {Math.max(
                           0,

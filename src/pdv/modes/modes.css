@@ -7,8 +7,8 @@
   padding: 3px;
 }
 .sale .mode-bar button,
-.sale .mode-page button,
-.sale .mode-page input {
+.sale .mode-page button:not(.pdv-pay *),
+.sale .mode-page > input {
   font-size: 16px;
   min-height: 48px;
   min-width: 44px;
@@ -21,7 +21,7 @@
 }
 .sale .mode-bar button {
   font-size: 14px;
-  flex: auto;
+  flex: 1 0 auto;
   white-space: nowrap;
   padding: 8px;
 }
@@ -111,4 +111,11 @@
 }
 .bill-detail button:disabled {
   opacity: 0.5;
+}
+
+@media print {
+  .mode-page,
+  .mode-page::backdrop {
+    display: none !important;
+  }
 }
