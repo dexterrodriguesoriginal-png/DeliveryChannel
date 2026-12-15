@@ -1,3 +1,4 @@
+import { Modes } from '../modes/Modes';
 import {useCustomerDisplay} from '../display/useCustomerDisplay';
 import type {Pix, Branding} from '../display/state';
 import { ReturnDialog } from '../returns/ReturnDialog';
@@ -136,13 +137,14 @@ export function SaleScreen({ media, attempt: saved, deviceToken, onClosed, previ
   }
   const [receipt, setReceipt] = useState<Receipt>();
   const [returnOpen, setReturnOpen] = useState(false);
+  const [modeOpen, setModeOpen] = useState(false);
   const [cashOpen, setCashOpen] = useState(false);
   const [pix,setPix]=useState<PixAttempt>();
   const [reviews,setReviews]=useState<string|null>(null);
   const [renew,setRenew]=useState(false);
   const pixKey='pdv-pix:'+session.id;
   useEffect(()=>{
-    if(!online||!deviceToken||preview||pix||paying||receipt||returnOpen||cashOpen)return;
+    if(!online||!deviceToken||preview||pix||paying||receipt||returnOpen||cashOpen||modeOpen)return;
     let live=true;
     async function resume(){
       if(document.hidden)return;
@@ -162,11 +164,11 @@ export function SaleScreen({ media, attempt: saved, deviceToken, onClosed, previ
     void resume();
     const timer=setInterval(resume,15000);
     return ()=>{live=false;clearInterval(timer);};
-  },[pixKey,deviceToken,online,preview,!!pix,paying,!!receipt,returnOpen,cashOpen]);
+  },[pixKey,deviceToken,online,preview,!!pix,paying,!!receipt,returnOpen,cashOpen,modeOpen]);
   const checkingOut = !!pix || paying || !!receipt || returnOpen || cashOpen;
   useEffect(() => {
-    if (checkingOut || panel || covered || viewingCart || !online || layout === 'desktop') closeCamera();
-  }, [checkingOut, panel, covered, viewingCart, online, layout, closeCamera]);
+    if (modeOpen || checkingOut || panel || covered || viewingCart || !online || layout === 'desktop') closeCamera();
+  }, [modeOpen, checkingOut, panel, covered, viewingCart, online, layout, closeCamera]);
   function openDrawer() {
     if (!deviceToken || preview || checkingOut || !online) return;
     if (cart.lines.length || attempt.current) return setNotice('Conclua ou descarte a venda antes de acessar o caixa.');
@@ -414,7 +416,7 @@ export function SaleScreen({ media, attempt: saved, deviceToken, onClosed, previ
   useEffect(() => {
     if (preview || checkingOut) return;
     function keydown(e: KeyboardEvent) {
-      if (menu.current?.open || e.altKey || e.ctrlKey || e.metaKey || e.isComposing) return;
+      if (modeOpen || menu.current?.open || e.altKey || e.ctrlKey || e.metaKey || e.isComposing) return;
       if (e.key === 'F1') {
         e.preventDefault();
         if (!e.repeat && (!panel || panel === 'Sair')) openDrawer();
@@ -487,7 +489,7 @@ export function SaleScreen({ media, attempt: saved, deviceToken, onClosed, previ
     setGrid(undefined);
   }, [covered]);
   React.useLayoutEffect(() => {
-    if (!delivery || checkingOut) return;
+    if (!delivery || checkingOut || modeOpen) return;
     delivery.current = (text, key) => {
       if (key === 'F2' || key === 'F9') return action(key);
       if (layout === 'desktop') input.current?.focus();
@@ -519,7 +521,7 @@ export function SaleScreen({ media, attempt: saved, deviceToken, onClosed, previ
     );
     return button;
   }
-  const cashButton = !preview && deviceToken && (
+  const cashButton = !preview && deviceToken && phone && (
     <button className="tile cash-trigger" disabled={!online} onClick={openDrawer}>Caixa <kbd>F1</kbd></button>
   );
   const actions = (
@@ -561,6 +563,7 @@ export function SaleScreen({ media, attempt: saved, deviceToken, onClosed, previ
         {viewingCart && <button className="tile" onClick={() => setStep(transition(step, 'back', cart.lines.length))}>Voltar</button>}
       </header>}
       {!viewingCart && <aside className="sale-find">
+        {!phone && !preview && deviceToken && <Modes key={session.id} onActive={setModeOpen} token={deviceToken} online={online} cash={openDrawer} paused={checkingOut || !!panel || !!covered} />}
         {phone && showItem && selected && !term && <CurrentItem line={selected} money={money} orderSubtotal={orderSubtotal} />}
         {!grid && !term && (showItem && selected ? (
           <CurrentItem line={selected} money={money} orderSubtotal={orderSubtotal} />

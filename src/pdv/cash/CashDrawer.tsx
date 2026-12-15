@@ -1,3 +1,4 @@
+import { breakdown, type Breakdown } from '../modes/api';
 import './cash.css';
 import { Counting, initial, readCount, keys, methods } from './Counting';
 import { Proof } from './Proof';
@@ -32,7 +33,7 @@ const reasons: Record<Reason, string> = {
 const time = (iso: string) =>
   new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 
-function Overview({ summary: s, choose }: { summary: Summary; choose: (kind: Kind) => void }) {
+function Overview({ summary: s, receipts, choose }: { summary: Summary; receipts?: Breakdown; choose: (kind: Kind) => void }) {
   return (
     <>
       <div className="cash-hero">
@@ -49,9 +50,13 @@ function Overview({ summary: s, choose }: { summary: Summary; choose: (kind: Kin
           Fundo de abertura<strong>{formatBRL(s.opening_float)}</strong>
         </article>
         <article>
-          Vendas no turno<strong>{s.sale_count}</strong>
+          Vendas no turno<strong>{Math.max(0,s.sale_count-(receipts?.orders ?? 0))}</strong>
         </article>
       </div>
+      {receipts && <div className="cash-pair">
+        <article>Recebimentos de mesas/comandas<strong>{receipts.tabs}{!s.pdv_blind_close && receipts.tab_total != null && ' · ' + formatBRL(receipts.tab_total)}</strong></article>
+        <article>Recebimentos de pedidos<strong>{receipts.orders}{!s.pdv_blind_close && receipts.order_total != null && ' · ' + formatBRL(receipts.order_total)}</strong></article>
+      </div>}
       <div className="cash-pair">
         <button onClick={() => choose('SUPPLY')}>
           <ArrowDownLeft />
@@ -99,6 +104,7 @@ export function CashDrawer({
   dismiss: () => void;
   onClosed: () => void;
 }) {
+  const [receipts,setReceipts] = useState<Breakdown>();
   const [summary, setSummary] = useState<Summary>();
   const [version, reload] = useState(0);
   const [closing, setClosing] = useState(false);
@@ -118,6 +124,7 @@ export function CashDrawer({
   const cents = parseMoney(raw);
   useEffect(() => {
     let active = true;
+    void breakdown(device).then(value => { if(active) setReceipts(value); }).catch(() => { if(active) setReceipts(undefined); });
     getMyCashSummary(device)
       .then((s) => {
         if (active) setSummary(s);
@@ -340,7 +347,7 @@ export function CashDrawer({
           </>
         ) : summary ? (
           <>
-            <Overview summary={summary} choose={choose} />
+            <Overview receipts={receipts} summary={summary} choose={choose} />
             <button
               className="cash-primary"
               onClick={() => {

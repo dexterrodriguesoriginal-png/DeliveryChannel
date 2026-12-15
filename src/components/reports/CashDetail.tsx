@@ -131,6 +131,10 @@ export function CashDialog({
         <p role="status">Carregando turno…</p>
       ) : (
         <>
+          {detail.receipts && <>
+            <p>Recebimentos de mesas/comandas ({detail.receipts.tabs}) · {money(detail.receipts.tab_total ?? 0)}</p>
+            <p>Recebimentos de pedidos ({detail.receipts.orders}) · {money(detail.receipts.order_total ?? 0)}</p>
+          </>}
           {detail.pix_reviews && (
             <p role="alert">
               Confira PIX de venda cancelada ({detail.pix_reviews})

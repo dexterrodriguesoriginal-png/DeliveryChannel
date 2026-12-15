@@ -16,7 +16,7 @@ import { useCheckoutDialog } from './useCheckoutDialog';
 export const labels = {
   CASH: 'Dinheiro', CREDIT_CARD: 'Cartão de crédito', DEBIT_CARD: 'Cartão de débito', OTHER: 'Outro', PIX: 'PIX',
 };
-const methods = ['CASH', 'CREDIT_CARD', 'DEBIT_CARD', 'OTHER'] as const;
+const saleMethods = ['CASH', 'CREDIT_CARD', 'DEBIT_CARD', 'OTHER'] as const;
 const icons = [Banknote, CreditCard, Landmark, Wallet];
 type Field = 'amount' | 'received';
 // A mesma promessa pode ser observada de novo após o desbloqueio do caixa.
@@ -27,6 +27,7 @@ export type Attempt = {
   request: Promise<PdvSaleSummary>;
 };
 type Props = {
+  collection?: {paidPix:boolean;send:(lines:PaymentLine[])=>Promise<void>};
   phone?: boolean;
   slug: string; startPix:(a:PixAttempt)=>void; renew?:boolean;
   attempt: React.RefObject<Attempt | null>;
@@ -43,7 +44,10 @@ type Props = {
 
 const decimal = (value: number) => (value / 100).toFixed(2).replace('.', ',');
 
-export function PaymentScreen({ phone, slug, startPix, renew, attempt, cart, deviceToken, total: currentTotal, online, coupon, removeCoupon, back, closed, done }: Props) {
+export function PaymentScreen({ collection, phone, slug, startPix, renew, attempt, cart, deviceToken, total: currentTotal, online, coupon, removeCoupon, back, closed, done }: Props) {
+  const methods = collection ? saleMethods.slice(0,3) : saleMethods;
+  const [collecting,setCollecting] = useState(false);
+  const [collectionError,setCollectionError] = useState('');
   const [request, setRequest] = useState(() => attempt.current?.request);
   const [draft, setDraft] = useState<PaymentLine[] | undefined>(() => attempt.current?.lines ?? (renew ? [{method:'PIX',amount:currentTotal}] : undefined));
   const total = attempt.current?.total ?? currentTotal;
@@ -51,7 +55,7 @@ export function PaymentScreen({ phone, slug, startPix, renew, attempt, cart, dev
   const [field, setField] = useState<Field>('received');
   const [editing, edit] = useState<string>();
   const [error, setError] = useState<ReturnType<typeof paymentError>>();
-  const busy = !!request;
+  const busy = collecting || !!request;
   const sending = useRef(busy);
   const replaceValue = useRef(false);
   const lines: PaymentLine[] = draft ?? [{ method: 'CASH', amount: total }];
@@ -73,7 +77,7 @@ export function PaymentScreen({ phone, slug, startPix, renew, attempt, cart, dev
   const pending = !!cart.couponCode && coupon.message === 'Validando cupom…';
   const rejected = cart.couponCode && (!coupon.discount || error?.action === 'coupon');
   const reason = !online ? 'Sem conexão. A venda só é finalizada com internet.'
-    : pix && !provider && !attempt.current ? 'Conecte uma conta PIX em Configurações → Pagamentos online'
+    : pix && !collection && !provider && !attempt.current ? 'Conecte uma conta PIX em Configurações → Pagamentos online'
     : pix && provider==='pagbank' && !validDocument(taxId) ? 'Para o PagBank, informe um CPF ou CNPJ válido.'
     : retry ? '' : pending ? 'Validando cupom…'
     : rejected ? error?.message || coupon.message || 'Cupom sem desconto.'
@@ -123,7 +127,24 @@ export function PaymentScreen({ phone, slug, startPix, renew, attempt, cart, dev
     </label>;
   }
   function finish() {
-    if (sending.current || disabled || !cart.idempotencyKey || !deviceToken) return;
+    if (sending.current || disabled || !deviceToken) return;
+    if (collection) {
+      sending.current = true;
+      setCollecting(true);
+      setCollectionError('');
+      collection.send(lines).catch((e) => {
+        const message = String(e?.message || '');
+        setCollectionError(message.includes('PAYMENT_TOTAL_MISMATCH')
+          ? 'O total mudou. Volte à lista e confira a conta.'
+          : message.includes('PIX_NOT_CONFIRMED') ? 'Pix ainda não confirmado.'
+          : /FORBIDDEN/.test(message) ? 'Sem permissão para receber esta conta.'
+          : 'Recebimento não confirmado. Confira a conta antes de tentar novamente.');
+        sending.current = false;
+        setCollecting(false);
+      });
+      return;
+    }
+    if (!cart.idempotencyKey) return;
     sending.current = true;
     const input = attempt.current?.input ?? {
       ...buildSaleInput(cart, { deviceToken, idempotencyKey: cart.idempotencyKey, couponCode: cart.couponCode }),
@@ -167,8 +188,8 @@ export function PaymentScreen({ phone, slug, startPix, renew, attempt, cart, dev
     }
     if (locked || pending || e.target instanceof HTMLInputElement) return false;
     const step = ['ArrowLeft','ArrowUp'].includes(e.key) ? -1 : ['ArrowRight','ArrowDown'].includes(e.key) ? 1 : 0;
-    const i = step ? (methods.findIndex(m => m === line.method) + step + 4) % 4 : Number(e.key) - 1;
-    if (!(i >= 0 && i < 4)) return false;
+    const i = step ? (methods.findIndex(m => m === line.method) + step + methods.length) % methods.length : Number(e.key) - 1;
+    if (!(i >= 0 && i < methods.length)) return false;
     choose(i);
     dialog.current?.querySelectorAll<HTMLButtonElement>('[data-method]')[i].focus();
     return true;
@@ -177,7 +198,7 @@ export function PaymentScreen({ phone, slug, startPix, renew, attempt, cart, dev
   const primaryAction = error?.action === 'session' ? <button className="pay-main" onClick={closed}>Abrir caixa</button> :
           <button className="pay-main" disabled={disabled} onClick={finish}>
             {busy ? <><LoaderCircle className="animate-spin"/> Finalizando…</> :
-              retry ? 'Tentar de novo' : pix ? <>Gerar PIX <kbd>F5</kbd></> : pending && online ? 'Validando cupom…' : <>Finalizar venda <kbd>Enter</kbd></>}
+              collection ? <>Confirmar recebimento <kbd>Enter</kbd></> : retry ? 'Tentar de novo' : pix ? <>Gerar PIX <kbd>F5</kbd></> : pending && online ? 'Validando cupom…' : <>Finalizar venda <kbd>Enter</kbd></>}
           </button>;
   return <dialog ref={dialog} className="pdv-pay" role="dialog" aria-modal="true" aria-label="Pagamento"
     aria-busy={busy} onCancel={e => e.preventDefault()}>
@@ -197,7 +218,7 @@ export function PaymentScreen({ phone, slug, startPix, renew, attempt, cart, dev
               <Icon/><span>{labels[method]}</span><kbd>{i + 1}</kbd>
             </button>;
           })}
-          <button disabled={!provider || !online} data-start={pix ? '' : undefined} aria-pressed={pix} title={provider?'PIX':'Conecte uma conta PIX em Configurações → Pagamentos online'}
+          <button disabled={!(collection ? collection.paidPix : provider) || !online} data-start={pix ? '' : undefined} aria-pressed={pix} title={collection ? 'Somente Pix já confirmado' : provider?'PIX':'Conecte uma conta PIX em Configurações → Pagamentos online'}
            onClick={()=>{const item={method:'PIX' as const,amount:total};activate(0,item);setDraft([item]);setError(undefined);}}><QrCode/> PIX</button>
         </div>
         {pix?<div className="pay-fields"><p>Pagamento integral via PIX</p>
@@ -214,8 +235,8 @@ export function PaymentScreen({ phone, slug, startPix, renew, attempt, cart, dev
           </button>)}
         </div>}
         <MoneyPad pad={pad} />
-        <label>Observação do pagamento<input maxLength={120} placeholder="Opcional" value={line.reference ?? ''}
-          onChange={e => update({ ...line, reference: e.target.value })}/></label>
+        {!collection && <label>Observação do pagamento<input maxLength={120} placeholder="Opcional" value={line.reference ?? ''}
+          onChange={e => update({ ...line, reference: e.target.value })}/></label>}
         </>}
       </fieldset>
       <aside>
@@ -237,6 +258,7 @@ export function PaymentScreen({ phone, slug, startPix, renew, attempt, cart, dev
         }}><Plus/> Adicionar outra forma</button>}
         {!pix && !due && lines.length === 1 && <p>Para dividir, reduza o valor a pagar da primeira forma.</p>}
         {totalChange(lines) > 0 && <strong className="pay-change" aria-live="polite">Troco {money(totalChange(lines))}</strong>}
+        {collectionError && <p role="alert">{collectionError}</p>}
         {reason && <p role="alert">{reason}</p>}
         {error && reason !== error.message && <p role="alert">{error.message}</p>}
         {error?.action === 'conflict' && <button onClick={() => {
