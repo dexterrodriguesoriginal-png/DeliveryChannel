@@ -12,6 +12,7 @@ async function operatorClient() {
 }
 
 export type Product = {
+  stock_quantity?: number; min_stock?: number;
   id: string;
   name: string;
   listPriceCents: number;
@@ -79,7 +80,7 @@ export async function loadCatalog(tenantId: string) {
     const { data, error } = await client
       .from('products')
       .select(
-        'id,name,price,promotional_price,sku,unit,sold_by_weight,scale_plu,image_url,barcode,product_barcodes(code),categories(id,name,color,image_url,display_order)',
+        'id,name,price,promotional_price,sku,unit,stock_quantity,min_stock,sold_by_weight,scale_plu,image_url,barcode,product_barcodes(code),categories(id,name,color,image_url,display_order)',
       )
       .eq('tenant_id', tenantId)
       .eq('is_active', true)
@@ -93,6 +94,7 @@ export async function loadCatalog(tenantId: string) {
       products.push({
         id: row.id,
         name: row.name,
+        stock_quantity: row.stock_quantity, min_stock: row.min_stock,
         listPriceCents: Math.round(100 * row.price),
         priceCents: Math.round(
           100 *
