@@ -1,3 +1,4 @@
+import { Modes } from '../modes/Modes';
 import {useCustomerDisplay} from '../display/useCustomerDisplay';
 import type {Pix, Branding} from '../display/state';
 import { ReturnDialog } from '../returns/ReturnDialog';
@@ -414,7 +415,7 @@ export function SaleScreen({ media, attempt: saved, deviceToken, onClosed, previ
   useEffect(() => {
     if (preview || checkingOut) return;
     function keydown(e: KeyboardEvent) {
-      if (menu.current?.open || e.altKey || e.ctrlKey || e.metaKey || e.isComposing) return;
+      if (root.current?.querySelector('.mode-page[open]') || menu.current?.open || e.altKey || e.ctrlKey || e.metaKey || e.isComposing) return;
       if (e.key === 'F1') {
         e.preventDefault();
         if (!e.repeat && (!panel || panel === 'Sair')) openDrawer();
@@ -519,7 +520,7 @@ export function SaleScreen({ media, attempt: saved, deviceToken, onClosed, previ
     );
     return button;
   }
-  const cashButton = !preview && deviceToken && (
+  const cashButton = !preview && deviceToken && phone && (
     <button className="tile cash-trigger" disabled={!online} onClick={openDrawer}>Caixa <kbd>F1</kbd></button>
   );
   const actions = (
@@ -561,6 +562,7 @@ export function SaleScreen({ media, attempt: saved, deviceToken, onClosed, previ
         {viewingCart && <button className="tile" onClick={() => setStep(transition(step, 'back', cart.lines.length))}>Voltar</button>}
       </header>}
       {!viewingCart && <aside className="sale-find">
+        {!phone && !preview && deviceToken && <Modes token={deviceToken} online={online} cash={openDrawer} paused={checkingOut || !!panel || !!covered} />}
         {phone && showItem && selected && !term && <CurrentItem line={selected} money={money} orderSubtotal={orderSubtotal} />}
         {!grid && !term && (showItem && selected ? (
           <CurrentItem line={selected} money={money} orderSubtotal={orderSubtotal} />
