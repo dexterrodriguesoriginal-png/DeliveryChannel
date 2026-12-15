@@ -6,7 +6,7 @@ BEGIN
  OR EXISTS(SELECT FROM unnest(ARRAY['dining_tab_tables', 'dining_tables', 'dining_tabs', 'order_items', 'order_payments', 'orders', 'pdv_cash_movements', 'pdv_cash_sessions', 'pdv_devices', 'pdv_registers', 'pdv_sale_payments', 'tab_events', 'tab_payments', 'tab_pix_charges', 'tab_sessions', 'tenant_modules', 'waiter_calls']) x WHERE to_regclass('public.'||x) IS NULL)
  OR EXISTS(SELECT FROM unnest(ARRAY['_dine_in_config(uuid)', '_dining_tabs_close_sessions()', '_garcom_v3_tab_guard()', '_online_payment_transition_guard()', '_pdv_cash_expected(uuid)', '_pdv_cash_lock(text,text)', '_pdv_cash_movements_immutable()', '_pdv_cash_session_json(uuid)', '_pdv_cash_settings(uuid)', '_pdv_consume(uuid,text,numeric,text,uuid)', '_pdv_device_by_token(text)', '_pdv_e17_card(pdv_cash_sessions)', '_pdv_operator_name(uuid,uuid)', '_pdv_sale_payments_immutable()', '_pdv_v2_enabled(uuid)', '_salon_lock_tenant(uuid)', '_salon_tab_for_table(uuid)', '_store_role_defaults(text)', '_store_user_permission(uuid,uuid,text)', '_tab_can_collect(uuid,uuid)', '_tab_total_cents(uuid,uuid)', '_table_active_tab(uuid,uuid)', '_tenant_role_of_caller(uuid)', 'cancel_tab_pix(uuid,uuid)', 'close_tab(uuid,jsonb)', 'confirm_order_payment(uuid,jsonb,uuid)', 'confirm_tab_pix(uuid,jsonb)', 'e23_channel(uuid,uuid,uuid,text,text)', 'get_dine_in_order_table_labels(uuid,uuid[])', 'get_tab_pix_charge(uuid,uuid)', 'guard_online_payment_status()', 'has_store_permission(uuid,text)', 'list_payments_to_confirm(uuid)', 'log_audit_event(character varying,character varying,text,character varying,text,text,uuid)', 'pdv_cash_movement(text,text,numeric,text,text,uuid,text)', 'pdv_cash_session_detail(uuid,uuid)', 'pdv_close_cash_session(text,jsonb,text,text)', 'pdv_grant_approval(text,text,numeric,text,text)', 'pdv_my_cash_summary(text)', 'pdv_pending_pix(text)', 'pos_sale_v3(text,jsonb,jsonb,uuid,text,text,uuid,text,text)', 'report_cash(uuid,timestamp with time zone,timestamp with time zone,jsonb)', 'report_sales(uuid,timestamp with time zone,timestamp with time zone,jsonb)', 'reserve_tab_pix(uuid,uuid)', 'reserve_tab_receipt(uuid,uuid,text)', 'reserve_tab_receipt(uuid,uuid)', 'staff_open_tab(uuid)', 'staff_submit_table_round(uuid,jsonb,uuid)', 'update_order_payment_status(uuid,text,text)', 'update_order_status(uuid,text,text)', 'pdv_cash_access(uuid)', 'report_profitability(uuid,timestamptz,timestamptz,jsonb)']) x WHERE to_regprocedure('public.'||x) IS NULL)
  OR to_regclass('private.pdv_e24_restore') IS NOT NULL OR to_regclass('public.pdv_tab_receipts') IS NOT NULL
- OR EXISTS(SELECT FROM pg_proc WHERE pronamespace::regnamespace::text||'.'||proname=ANY(ARRAY['private.e24_immutable', 'private.e24_bills', 'public.pdv_list_receivables', 'public.pdv_receipt', 'public.pdv_receipt_summary', 'private.e24_receive', 'public.pdv_receive_tab', 'public.pdv_receive_order']))
+ OR EXISTS(SELECT FROM pg_proc WHERE pronamespace::regnamespace::text||'.'||proname=ANY(ARRAY['private.e24_immutable', 'private.e24_bills', 'public.pdv_list_receivables', 'public.pdv_receipt', 'public.pdv_receipt_summary', 'private.e24_receive', 'public.pdv_receive_tab', 'public.pdv_receive_order', 'public.pdv_receipts_detail']))
  THEN RAISE EXCEPTION 'PRECONDITION_FAILED'; END IF;
 END $$;
 CREATE TABLE private.pdv_e24_restore(signature text PRIMARY KEY, digest text NOT NULL);
@@ -186,6 +186,16 @@ CREATE FUNCTION public.pdv_receive_order(p_device_token text,p_order uuid,p_paym
 RETURNS jsonb LANGUAGE sql SECURITY DEFINER SET search_path='' AS $$
  SELECT private.e24_receive($1,NULL,$2,$3,$4)
 $$;
+
+-- The existing detail RPC enforces the panel permission and tenant boundary.
+CREATE FUNCTION public.pdv_receipts_detail(p_tenant uuid,p_session uuid)
+RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
+ SELECT public.pdv_cash_session_detail(p_tenant,p_session) || jsonb_build_object(
+   'receipts',jsonb_build_object('tabs',count(tab_id),'orders',count(order_id),
+   'tab_total',coalesce(sum(total) FILTER(WHERE tab_id IS NOT NULL),0),
+   'order_total',coalesce(sum(total) FILTER(WHERE order_id IS NOT NULL),0)))
+ FROM public.pdv_tab_receipts WHERE tenant_id=p_tenant AND session_id=p_session
+$$;
 REVOKE ALL ON FUNCTION private.e24_immutable FROM PUBLIC,anon,authenticated,service_role;
 REVOKE ALL ON FUNCTION private.e24_bills FROM PUBLIC,anon,authenticated,service_role;
 REVOKE ALL ON FUNCTION public.pdv_list_receivables FROM PUBLIC,anon,authenticated,service_role;
@@ -199,8 +209,10 @@ REVOKE ALL ON FUNCTION public.pdv_receive_tab FROM PUBLIC,anon,authenticated,ser
 GRANT EXECUTE ON FUNCTION public.pdv_receive_tab TO authenticated;
 REVOKE ALL ON FUNCTION public.pdv_receive_order FROM PUBLIC,anon,authenticated,service_role;
 GRANT EXECUTE ON FUNCTION public.pdv_receive_order TO authenticated;
+REVOKE ALL ON FUNCTION public.pdv_receipts_detail FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION public.pdv_receipts_detail TO authenticated;
 INSERT INTO private.pdv_e24_restore
  SELECT oid::regprocedure::text,md5(pg_get_functiondef(oid)||proacl::text)
- FROM pg_proc WHERE pronamespace::regnamespace::text||'.'||proname=ANY(ARRAY['private.e24_immutable', 'private.e24_bills', 'public.pdv_list_receivables', 'public.pdv_receipt', 'public.pdv_receipt_summary', 'private.e24_receive', 'public.pdv_receive_tab', 'public.pdv_receive_order']);
+ FROM pg_proc WHERE pronamespace::regnamespace::text||'.'||proname=ANY(ARRAY['private.e24_immutable', 'private.e24_bills', 'public.pdv_list_receivables', 'public.pdv_receipt', 'public.pdv_receipt_summary', 'private.e24_receive', 'public.pdv_receive_tab', 'public.pdv_receive_order', 'public.pdv_receipts_detail']);
 NOTIFY pgrst,'reload schema';
 COMMIT;

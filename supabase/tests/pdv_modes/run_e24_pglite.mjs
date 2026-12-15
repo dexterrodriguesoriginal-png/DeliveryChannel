@@ -44,6 +44,10 @@ await db.exec(`
 set check_function_bodies=off;
 create function gen_random_bytes(int) returns bytea language sql as $$select null::bytea$$;
 create schema private;create schema auth;create role authenticated;create role anon;create role service_role;
+create table private.pdv_return_receipts(session_id uuid,receipt jsonb);
+create table private.pdv_pix_void(session_id uuid,order_id uuid,review_at timestamptz);
+create table pdv_approvals(session_id uuid,created_at timestamptz,action text,result text,amount numeric,approver_id uuid);
+create function _pdv_e17_require(uuid,text) returns void language plpgsql as $$begin return;end$$;
 create table private.pdv_e28_restore(signature text);
 create table private.pdv_e6_receipts(order_id uuid,summary jsonb);
 create function auth.uid() returns uuid language sql as $$select '${id(1)}'::uuid$$;
@@ -58,7 +62,7 @@ create table products(id uuid,tenant_id uuid,category_id uuid,image_url text,nam
 create table categories(id uuid,tenant_id uuid,name text);
 create table product_cost_history(id uuid,tenant_id uuid,product_id uuid,cost numeric,effective_from timestamptz,source text);
 create table pdv_return_items(return_id uuid,order_item_id uuid,quantity numeric,amount numeric,restocked boolean);
-create table pdv_returns(id uuid,tenant_id uuid,order_id uuid,total_amount numeric,created_at timestamptz);
+create table pdv_returns(session_id uuid,id uuid,tenant_id uuid,order_id uuid,total_amount numeric,created_at timestamptz);
 ${tables}
 alter table orders add primary key(id);
 alter table dining_tabs add unique(tenant_id,id);
@@ -80,6 +84,7 @@ insert into tenants values(auth.uid(),'ACTIVE');
 insert into staff_profiles(tenant_id,user_id,active) values(auth.uid(),auth.uid(),true);
 insert into tenant_users values(auth.uid(),auth.uid(),'ACTIVE','OWNER');
 insert into pdv_devices(id,tenant_id,kind,register_id) values('${id(2)}',auth.uid(),'POS',auth.uid()),('${id(3)}','${id(3)}','POS',auth.uid());
+insert into pdv_registers(id,tenant_id,number,name) values(auth.uid(),auth.uid(),1,'Balcão');
 insert into pdv_cash_sessions(id,tenant_id,operator_id,register_id) values(auth.uid(),auth.uid(),auth.uid(),auth.uid());
 insert into dining_tables(id,tenant_id,label) values(auth.uid(),auth.uid(),'12');
 ${Array.from(
@@ -95,6 +100,8 @@ values('${id(20 + i)}',auth.uid(),${i},10,10,'DINE_IN','${id(10 + i)}',1,'Ana PR
 update orders set status='CANCELLED' where id='${id(33)}';
 update orders set payment_status='PENDING',awaiting_online_payment=true where id='${id(32)}';
 insert into tab_pix_charges(tenant_id,tab_id,status,amount_cents,paid_at) values(auth.uid(),'${id(13)}','pending',1000,null),(auth.uid(),'${id(16)}','paid',1000,now());
+insert into waiter_calls(tenant_id,tab_id,status) values(auth.uid(),'${id(10)}','OPEN');
+insert into order_items(order_id,product_name,quantity,total_price) values('${id(20)}','Café',1,10);
 insert into tab_payments(tenant_id,tab_id,amount_cents) values(auth.uid(),'${id(14)}',1000);
 set check_function_bodies=on;
 `);
@@ -182,6 +189,21 @@ assert.equal(
 assert.equal((await one('select _pdv_cash_expected(auth.uid())')).CASH, 24.01);
 assert.equal(
   (await one(`select pdv_my_cash_summary('${token}')`)).sale_count,
+  2,
+);
+assert.deepEqual(
+  (await one('select pdv_receipts_detail(auth.uid(),auth.uid())')).receipts,
+  { tabs: 4, orders: 2, tab_total: 41, order_total: 20 },
+);
+assert.equal(await one('select status from waiter_calls'), 'HANDLED');
+assert.equal(
+  await one("select count(*)::int from orders where payment_status='PAID'"),
+  2,
+);
+assert.equal(
+  await one(
+    "select count(*)::int from tab_payments where received_by=auth.uid() and method in ('CREDIT_CARD','DEBIT_CARD')",
+  ),
   2,
 );
 assert.equal((await one(`select pdv_receipt_summary('${token}')`)).tabs, 4);
