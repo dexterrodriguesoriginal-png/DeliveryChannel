@@ -1,3 +1,5 @@
+import { FrontDesk } from '../../pdv/FrontDesk';
+import { usePdvV2Status } from '../../pdv/usePdvV2';
 import { DriverOffersContext, DriverOfferStatus } from '../../components/dispatch/DriverOfferStatus';
 import { useOwnerDriverOffers } from '../../hooks/useOwnerDriverOffers';
 import { driverOfferRepository } from '../../repositories/driverOfferRepository';
@@ -262,6 +264,7 @@ const OrdersPageContent: React.FC<OrdersPageProps> = ({ activeTab: requestedTab,
 
   // Impressão Térmica 80mm & Frente de Caixa PDV
   const [orderToPrint, setOrderToPrint] = useState<Order | null>(null);
+  const pdvV2 = usePdvV2Status(activeTenant?.id);
   const [isPDVOpen, setIsPDVOpen] = useState(false);
   // Atalho "PDV / Caixa" de Minhas ferramentas: /#/painel/est-orders?tab=pdv abre o caixa direto.
   const pdvShortcut = requestedTab === 'pdv';
@@ -1677,7 +1680,10 @@ const OrdersPageContent: React.FC<OrdersPageProps> = ({ activeTab: requestedTab,
       />
 
       {/* Frente de Caixa PDV */}
-      {isModuleEnabled('pos') && (
+      {isModuleEnabled('pos') && isPDVOpen && pdvV2 && activeTenant && (
+        <FrontDesk key={activeTenant.id} tenant={activeTenant.id} manager={canManageArchive} onClose={closePDV} />
+      )}
+      {isModuleEnabled('pos') && pdvV2 === false && (
         <PDVModal
           isOpen={isPDVOpen}
           tenantId={activeTenant?.id || ''}

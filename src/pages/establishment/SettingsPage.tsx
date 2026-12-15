@@ -32,7 +32,10 @@ function stripUnchangedFulfillment(next: TenantSettings, base: TenantSettings): 
 
 const PREP_TIME_PRESETS = [15, 20, 25, 30, 40, 50, 60];
 
-export const SettingsPage: React.FC = () => {
+export const SettingsPage: React.FC<{ tab?: string }> = ({ tab }) => {
+  React.useEffect(() => {
+    if (tab === "registers" || tab === "migration") document.getElementById("pdv-" + tab)?.scrollIntoView?.();
+  }, [tab]);
   const { activeTenant, securityContext, setActiveTenant, activeRole } = useAuth();
   const { showToast } = useToast();
 
@@ -243,7 +246,7 @@ export const SettingsPage: React.FC = () => {
       </div>
 
       {/* PDV v2 — E4/E5: caixas, aparelhos pareados e caixas abertos (só com pdv_v2 ligado). */}
-      <PdvRegistersSection tenantId={activeTenant.id} role={activeRole} />
+      <div id="pdv-registers"><PdvRegistersSection tenantId={activeTenant.id} role={activeRole} /></div>
       <DispatchSettings key={activeTenant.id} />
       {!canEdit && (
         <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl flex items-center gap-2.5 text-xs text-amber-800">

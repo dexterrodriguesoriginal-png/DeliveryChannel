@@ -1,3 +1,5 @@
+import { FrontDesk } from '../../pdv/FrontDesk';
+import { usePdvV2Status } from '../../pdv/usePdvV2';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
@@ -165,6 +167,7 @@ export const CustomersPage: React.FC = () => {
   const [globalMetrics, setGlobalMetrics] = useState<CustomerCrmOverviewMetrics | null>(null);
 
   // PDV Balcão state
+  const pdvV2 = usePdvV2Status(activeTenant?.id);
   const [isPDVOpen, setIsPDVOpen] = useState(false);
   const [pdvProducts, setPdvProducts] = useState<Product[]>([]);
   const [pdvCustomer, setPdvCustomer] = useState<{ name: string; phone: string } | null>(null);
@@ -342,7 +345,8 @@ export const CustomersPage: React.FC = () => {
   };
 
   const openPdvGeneral = async () => {
-    if (!activeTenant?.id) return;
+    if (!activeTenant?.id || pdvV2 === null) return;
+    if (pdvV2) { setIsPDVOpen(true); return; }
     try {
       const prods = await productRepository.getProducts(securityContext, activeTenant.id);
       setPdvProducts(prods);
@@ -355,6 +359,12 @@ export const CustomersPage: React.FC = () => {
 
   const openPdvForCustomer = async (cust: CustomerCrmItem) => {
     if (!activeTenant?.id) return;
+    if (pdvV2 === null) return;
+    if (pdvV2) {
+      window.open('/pdv', '_blank', 'noopener,noreferrer');
+      showToast({ type: 'info', title: 'PDV novo', message: 'A venda abre sem dados do cliente. Cliente e CPF chegam na E25.' });
+      return;
+    }
     try {
       const prods = await productRepository.getProducts(securityContext, activeTenant.id);
       setPdvProducts(prods);
@@ -742,7 +752,7 @@ export const CustomersPage: React.FC = () => {
           <Button
             variant="outline"
             size="sm"
-            onClick={openPdvGeneral}
+            disabled={pdvV2 === null} onClick={openPdvGeneral}
             leftIcon={<Barcode className="h-4 w-4 text-emerald-700" />}
           >
             Frente de Caixa (PDV)
@@ -1578,7 +1588,7 @@ export const CustomersPage: React.FC = () => {
                 <Button
                   variant="outline"
                   size="sm"
-                  onClick={() => openPdvForCustomer(selectedCustomer)}
+                  disabled={pdvV2 === null} onClick={() => openPdvForCustomer(selectedCustomer)}
                   leftIcon={<Barcode className="h-4 w-4 text-emerald-700" />}
                 >
                   Novo Pedido (PDV)
@@ -2122,7 +2132,10 @@ export const CustomersPage: React.FC = () => {
           </aside>
         </div>
       )}
-      {activeTenant?.id && isPDVOpen && (
+      {activeTenant?.id && isPDVOpen && pdvV2 && (
+        <FrontDesk key={activeTenant.id} tenant={activeTenant.id} manager={activeRole === 'OWNER' || activeRole === 'MANAGER'} onClose={() => setIsPDVOpen(false)} />
+      )}
+      {activeTenant?.id && isPDVOpen && pdvV2 === false && (
         <PDVModal
           isOpen={isPDVOpen}
           tenantId={activeTenant.id}

@@ -1,4 +1,4 @@
-// @vitest-environment jsdom
+// @vitest-environment happy-dom
 import { expect, it, vi } from 'vitest';
 import { migration } from './cutover';
 import { TOOLS_CHANGED_EVENT } from '../lib/tools/events';
