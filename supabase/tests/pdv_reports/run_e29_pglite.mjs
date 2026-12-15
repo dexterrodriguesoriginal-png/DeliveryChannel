@@ -186,5 +186,12 @@ await assert.rejects(db.exec(down), /E29 drift/);
 await db.exec('rollback');
 await db.exec(down);
 await db.exec(up);
+// The cost in force at the sale wins even when it is zero or unknown: an older positive cost is never borrowed.
+await db.exec("set test.uid='" + id(1) + "'");
+await db.exec("insert into product_cost_history(tenant_id,product_id,cost,effective_from,source) values ('" + id(1) + "','" + id(7) + "',5,'2026-12-08 13:00Z','backfill'),('" + id(1) + "','" + id(7) + "',0,'2026-12-08 13:30Z','update'),('" + id(1) + "','" + id(7) + "',null,'2026-12-08 13:40Z','update')");
+await db.exec("insert into orders(id,tenant_id,order_number,created_at,subtotal,discount,delivery_fee,total_amount,status,awaiting_online_payment,origin,payment_method) values ('" + id(40) + "','" + id(1) + "',40,'2026-12-08 13:35Z',10,0,0,10,'READY',false,'pos','PIX'),('" + id(41) + "','" + id(1) + "',41,'2026-12-08 13:45Z',10,0,0,10,'READY',false,'pos','PIX'),('" + id(42) + "','" + id(1) + "',42,'2026-12-08 13:10Z',10,0,0,10,'READY',false,'pos','PIX')");
+await db.exec("insert into order_items(id,order_id,product_id,product_name,quantity,total_price,unit_cost) values ('" + id(50) + "','" + id(40) + "','" + id(7) + "','Z',1,10,null),('" + id(51) + "','" + id(41) + "','" + id(7) + "','Z',1,10,null),('" + id(52) + "','" + id(42) + "','" + id(7) + "','Z',1,10,null)");
+const z = await one('select report_profitability_detail($1,$2,$3,$4)', [...args, id(7)]);
+assert.deepEqual(z.rows.map((x) => [x.order_number, x.origin, x.unit_cost, x.cost]), [[41, 'NONE', null, null], [40, 'NONE', null, null], [42, 'HISTORY', 5, 5]]);
 await db.close();
 console.info('E29 OK');

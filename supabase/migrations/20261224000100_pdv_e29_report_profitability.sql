@@ -44,14 +44,15 @@ LANGUAGE sql STABLE SET search_path='' AS $$
  -- Allocate before product filtering. The largest line absorbs rounding cents.
  ), priced AS (
   SELECT s.*,total_price-share-CASE WHEN pos=1 THEN discount-sum(share) OVER (PARTITION BY oid) ELSE 0 END net,
-   CASE WHEN product_id IS NULL THEN NULL WHEN unit_cost>0 THEN unit_cost ELSE h.cost END price,
-   CASE WHEN product_id IS NULL THEN 'NONE' WHEN unit_cost>0 THEN 'SALE' WHEN h.cost IS NULL THEN 'NONE'
+   CASE WHEN product_id IS NULL THEN NULL WHEN unit_cost>0 THEN unit_cost WHEN h.cost>0 THEN h.cost END price,
+   CASE WHEN product_id IS NULL THEN 'NONE' WHEN unit_cost>0 THEN 'SALE' WHEN coalesce(h.cost,0)<=0 THEN 'NONE'
     WHEN h.effective_from<=sold THEN 'HISTORY' ELSE 'ESTIMATED' END source,
-   CASE WHEN h.effective_from>sold THEN to_char(h.effective_from AT TIME ZONE 'America/Sao_Paulo','DD/MM') END estimated
+   CASE WHEN h.cost>0 AND h.effective_from>sold THEN to_char(h.effective_from AT TIME ZONE 'America/Sao_Paulo','DD/MM') END estimated
   FROM shares s LEFT JOIN LATERAL (
    SELECT x.cost,x.effective_from FROM public.product_cost_history x
-   WHERE x.tenant_id=t AND x.product_id=s.product_id AND x.cost>0 AND coalesce(s.unit_cost,0)<=0
-    AND (x.effective_from<=s.sold OR x.source='backfill')
+   WHERE x.tenant_id=t AND x.product_id=s.product_id AND coalesce(s.unit_cost,0)<=0
+    -- The cost in force at the sale wins even when it is zero or unknown: never borrow an older cost.
+    AND (x.effective_from<=s.sold OR (x.source='backfill' AND x.cost>0))
    ORDER BY (x.effective_from<=s.sold) DESC,x.effective_from DESC,x.id DESC LIMIT 1
   ) h ON true
  ), events AS (
