@@ -1,3 +1,4 @@
+import { Receive } from './Receive';
 import React, { useEffect, useRef, useState } from 'react';
 import { listBills, modes, type Bill, type Mode } from './api';
 import { money } from '../payment/payment';
@@ -109,6 +110,7 @@ export function Modes({ token, online, cash, paused }: Props) {
     };
   }, [mode, query, token, online, selected, version, data[mode ?? 'TABLE']]);
   function go(next?: Mode) {
+    paying(false);
     search('');
     select(undefined);
     setMode(next);
@@ -152,7 +154,7 @@ export function Modes({ token, online, cash, paused }: Props) {
           aria-label={modes[mode]}
           onCancel={(e) => {
             e.preventDefault();
-            selected ? select(undefined) : go();
+            selected ? go(mode) : go();
           }}
           onKeyDown={(e) => {
             if (e.key === 'F1') {
@@ -203,7 +205,19 @@ export function Modes({ token, online, cash, paused }: Props) {
           }}
         >
           {bar}
-          {!online ? (
+          {pay && selected ? (
+            <Receive
+              bill={selected}
+              token={token}
+              online={online}
+              clientKey={key}
+              back={() => paying(false)}
+              finish={() => {
+                setData({});
+                go(mode);
+              }}
+            />
+          ) : !online ? (
             <p role="alert">Sem conexão — vendas pausadas</p>
           ) : selected ? (
             <article className="bill-detail">
