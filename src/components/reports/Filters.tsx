@@ -180,7 +180,7 @@ export function FilterBar({
     ...labels,
     ...cashLabels,
     role: 'Função',
-    ...(state.stock ? stockLabels : commission ? commissionLabels : {}),
+    ...(state.stock ? stockLabels : state.commission ? commissionLabels : {}),
   };
   const lists = {
     ...options,

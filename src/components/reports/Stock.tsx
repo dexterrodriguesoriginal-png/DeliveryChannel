@@ -1,3 +1,4 @@
+import { StockDetail } from './StockDetail';
 import React, { useMemo, useState, useEffect } from 'react';
 import { Package } from 'lucide-react';
 import {
@@ -9,7 +10,6 @@ import {
   type Balance,
 } from '../../repositories/stockReport';
 import { dateTime } from '../../repositories/salesReport';
-import { money } from '../../repositories/salesReport';
 
 import { Indicator, Line, Donut } from '../charts/SalesCharts';
 import './print.css';
@@ -98,6 +98,15 @@ function StockPage({
             </p>
           )}
           <StockCards data={data} open={open} />
+          {product && (
+            <StockDetail
+              product={product}
+              tenant={tenant}
+              query={state.query}
+              onInventory={onInventory}
+              close={() => open(undefined)}
+            />
+          )}
           {data.count > 50 && (
             <div className="flex items-center justify-between print:hidden">
               <button
