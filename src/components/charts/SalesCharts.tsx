@@ -245,7 +245,7 @@ export function Indicator({
   count?: boolean;
   inverse?: boolean;
   value: number;
-  delta: number | null;
+  delta?: number | null;
   children?: React.ReactNode;
 }) {
   return (
@@ -265,19 +265,21 @@ export function Indicator({
             ? decimal(value)
             : money(value))}
       </strong>
-      <span
-        className={
-          delta == null || delta === 0
-            ? 'text-xs'
-            : delta > 0 !== (inverse || metric === 'returns')
-              ? 'text-sm text-emerald-700 dark:text-emerald-400'
-              : 'text-sm text-rose-700 dark:text-rose-400'
-        }
-      >
-        {delta == null
-          ? 'Sem base anterior'
-          : (delta > 0 ? '+' : '') + decimal(delta) + '%'}
-      </span>
+      {delta !== undefined && (
+        <span
+          className={
+            delta == null || delta === 0
+              ? 'text-xs'
+              : delta > 0 !== (inverse || metric === 'returns')
+                ? 'text-sm text-emerald-700 dark:text-emerald-400'
+                : 'text-sm text-rose-700 dark:text-rose-400'
+          }
+        >
+          {delta == null
+            ? 'Sem base anterior'
+            : (delta > 0 ? '+' : '') + decimal(delta) + '%'}
+        </span>
+      )}
       {children}
     </article>
   );

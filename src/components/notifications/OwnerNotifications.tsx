@@ -37,6 +37,7 @@ interface ListProps {
 export function NotificationList({ stock, rows, onRead, onOpen, briefs = {}, now = Date.now(), error, onReadAll, sound, onToggleSound, onRestore, onClose, style }: ListProps) {
   const [filter, setFilter] = useState<'all' | 'unread'>('all');
   const unread = rows.filter(n => !n.read_at);
+  const totalUnread = unread.length + (stock ? 1 : 0);
   const shown = filter === 'unread' ? unread : rows;
   const readAll = onReadAll || (() => unread.forEach(onRead));
   return <section aria-label="Notificações" style={style} className="flex max-h-full min-h-0 w-full flex-col overflow-hidden rounded-[20px] border border-white/70 bg-white/92 text-slate-800 shadow-[0_24px_60px_-12px_rgba(15,23,42,.35),0_4px_14px_rgba(15,23,42,.08)] ring-1 ring-slate-900/5">
@@ -44,7 +45,7 @@ export function NotificationList({ stock, rows, onRead, onOpen, briefs = {}, now
       <div className="flex items-center gap-2">
         <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600"><Bell size={17} /></span>
         <h2 className="text-base font-semibold tracking-tight text-slate-900">Notificações</h2>
-        {unread.length > 0 && <span data-testid="unread-chip" className="rounded-full bg-emerald-600 px-2 py-0.5 text-[11px] font-bold leading-none text-white tabular-nums">{unread.length} {unread.length === 1 ? 'nova' : 'novas'}</span>}
+        {totalUnread > 0 && <span data-testid="unread-chip" className="rounded-full bg-emerald-600 px-2 py-0.5 text-[11px] font-bold leading-none text-white tabular-nums">{totalUnread} {totalUnread === 1 ? 'nova' : 'novas'}</span>}
         <span className="flex-1" />
         {onToggleSound && <button type="button" onClick={onToggleSound} aria-pressed={!!sound} aria-label={sound ? 'Desligar som' : 'Ligar som'} title={sound ? 'Som ligado' : 'Som desligado'}
           className={`flex h-8 w-8 items-center justify-center rounded-lg transition-colors ${sound ? 'bg-emerald-50 text-emerald-600 hover:bg-emerald-100' : 'text-slate-400 hover:bg-slate-100 hover:text-slate-600'}`}>{sound ? <Volume2 size={16} /> : <VolumeX size={16} />}</button>}
@@ -52,7 +53,7 @@ export function NotificationList({ stock, rows, onRead, onOpen, briefs = {}, now
       </div>
       <div className="mt-3 flex items-center gap-2">
         <div role="tablist" aria-label="Filtro" className="flex rounded-xl bg-slate-100 p-0.5 text-xs font-semibold">
-          {([['all', 'Todas', rows.length], ['unread', 'Não lidas', unread.length]] as const).map(([id, label, count]) => <button key={id} type="button" role="tab" aria-selected={filter === id} onClick={() => setFilter(id)}
+          {([['all', 'Todas', rows.length + (stock ? 1 : 0)], ['unread', 'Não lidas', totalUnread]] as const).map(([id, label, count]) => <button key={id} type="button" role="tab" aria-selected={filter === id} onClick={() => setFilter(id)}
             className={`whitespace-nowrap rounded-[10px] px-2.5 py-1.5 transition-all ${filter === id ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}>{label}<span className="ml-1 text-[10px] tabular-nums opacity-60">{count}</span></button>)}
         </div>
         <span className="flex-1" />

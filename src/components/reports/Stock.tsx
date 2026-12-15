@@ -211,6 +211,11 @@ function Item({
       </small>
       {!compact && (
         <span className="block text-sm">
+          <small className="block">
+            Físico {quantity(p.physical, p.unit)} · Reservado{' '}
+            {quantity(p.reserved, p.unit)} · Bloqueado{' '}
+            {quantity(p.blocked, p.unit)}
+          </small>
           Cobertura{' '}
           {p.coverage_days == null ? '—' : quantity(p.coverage_days) + ' dias'}
           <small className="block">
@@ -244,44 +249,27 @@ function StockCards({
     <>
       <h2 className="font-semibold">Saldo atual · Movimentos do período</h2>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        <Indicator
-          title="Valor em estoque"
-          value={k.inventory_value}
-          delta={null}
-        />
+        <Indicator title="Valor em estoque" value={k.inventory_value} />
         <Indicator
           title="Abaixo do mínimo"
           tone="text-rose-700 dark:text-rose-300"
           count
           value={k.below_minimum}
-          delta={null}
         >
-          Inclui esgotados
+          <small>Inclui esgotados</small>
         </Indicator>
-        <Indicator
-          title="Esgotados"
-          count
-          value={k.out_of_stock}
-          delta={null}
-        />
+        <Indicator title="Esgotados" count value={k.out_of_stock} />
         <Indicator
           title="Perdas no período · a custo atual"
           value={k.losses_value}
-          delta={null}
         />
         <Indicator
           title="Cobertura média em dias"
           count
           value={k.coverage_days ?? 0}
           display={k.coverage_days == null ? '—' : undefined}
-          delta={null}
         />
-        <Indicator
-          title="SKUs ativos"
-          count
-          value={k.active_skus}
-          delta={null}
-        />
+        <Indicator title="SKUs ativos" count value={k.active_skus} />
       </div>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
         {(Object.keys(flows) as (keyof typeof flows)[]).map((key) => (
@@ -300,13 +288,13 @@ function StockCards({
           <h3 className="font-semibold">
             Movimentos por {data.grain === 'hour' ? 'hora' : 'dia'}
           </h3>
-          <p className="my-4 text-sm">
+          <p className="my-4 flex flex-wrap gap-3 text-sm">
             <span className="text-teal-700 dark:text-teal-300">● Entradas</span>
-            　
+
             <span className="text-indigo-600 dark:text-indigo-300">
               ● Saídas
             </span>
-            　
+
             <span className="text-amber-700 dark:text-amber-300">● Perdas</span>
           </p>
           <Line

@@ -27,8 +27,9 @@ export function switchReport(
   params: URLSearchParams,
   report: string,
 ): Record<string, string> {
+  if (report === 'stock' && params.get('report') === 'stock') return { report };
   if (report === 'stock' || params.get('report') === 'stock')
-    return { report, status: '' };
+    return { report, status: '', payment_method: '' };
   const payment = params.get('payment_method');
   if (report === 'commission') return { report };
   if (!payment || !report) return { report };
