@@ -112,6 +112,14 @@ await db.exec(up);
 await db.exec(down);
 assert.equal(await one("select to_regclass('pdv_tab_receipts')"), null);
 await db.exec(up);
+await assert.rejects(db.exec(up), /PRECONDITION_FAILED/);
+await db.exec('rollback');
+assert.equal(
+  await one(
+    "select count(*)::int from private.pdv_e24_restore where has_function_privilege('anon',signature,'EXECUTE') or has_function_privilege('service_role',signature,'EXECUTE')",
+  ),
+  0,
+);
 await db.exec('grant execute on function pdv_receipt to anon');
 await assert.rejects(db.exec(down), /drift/);
 await db.exec('rollback;revoke execute on function pdv_receipt from anon');
@@ -141,7 +149,17 @@ await db.exec(
   "set test.enabled='yes';update tenant_users set role_id='DRIVER'",
 );
 await assert.rejects(list('ORDER'), /FORBIDDEN/);
-await db.exec("update tenant_users set role_id='OWNER'");
+await db.exec(
+  "update tenant_users set role_id='CASHIER';insert into store_role_permissions values(auth.uid(),'CASHIER','pdv_sell',true),(auth.uid(),'CASHIER','manage_tables',false)",
+);
+await assert.rejects(receive(11), /FORBIDDEN/);
+await db.exec("update tenant_users set role_id='OWNER';set role authenticated");
+await assert.rejects(
+  db.exec('insert into pdv_tab_receipts default values'),
+  /permission denied/,
+);
+assert.equal((await list('TABLE'))[0].items[0].name, 'Café');
+await db.exec('reset role');
 await assert.rejects(receive(10), /MISMATCH/);
 await assert.rejects(receive(11, 'DEBIT', 1000, 11, 1), /INVALID_PAYMENT/);
 await assert.rejects(receive(11, 'PIX'), /PIX_NOT/);
@@ -157,7 +175,10 @@ await receive(12, [
   { method: 'DEBIT', amount_cents: 699 },
 ]);
 await receive(16, 'PIX');
-await receive(30);
+await assert.rejects(receive(30, 'PIX'), /PIX_NOT/);
+await assert.rejects(receive(30, 'CASH', 1000, 10), /CLIENT_KEY_CONFLICT/);
+const orderReceipt = await receive(30);
+assert.deepEqual(await receive(30), orderReceipt);
 await receive(31, 'DEBIT');
 for (const n of [30, 32, 33, 34])
   await assert.rejects(receive(n, 'CASH', 1000, n + 60), /ORDER_UNAVAILABLE/);
