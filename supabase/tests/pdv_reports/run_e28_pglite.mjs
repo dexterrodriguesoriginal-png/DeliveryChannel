@@ -4,6 +4,15 @@ import { PGlite } from '@electric-sql/pglite';
 const db = new PGlite();
 const read = (f) => readFileSync(f, 'utf8').replaceAll('\r', '');
 const live = read('docs/pdv/codex/E28_live_definitions_staging.sql');
+function definition(name) {
+  const start = live.indexOf('CREATE OR REPLACE FUNCTION public.' + name + '(');
+  assert.ok(start >= 0);
+  const end = live.indexOf(
+    '$function$',
+    live.indexOf('AS $function$', start) + 5,
+  );
+  return live.slice(start, end + 10) + ';';
+}
 const base = '20261223000100_pdv_e28_report_stock';
 const up = read('supabase/migrations/' + base + '.sql'),
   down = read('supabase/rollback/' + base + '_down.sql');
@@ -20,11 +29,14 @@ const low = () => scalar('stock_low_summary(' + t + ') v');
 try {
   await run(`create role anon;create role authenticated;create role service_role;
 create schema private;create schema auth;create table private.pdv_e27_restore(i int);
-create function auth.uid() returns uuid language sql as $$select case when current_setting('test.actor')<>'none' then ${t}::uuid end$$;
-create function has_store_permission(uuid,text) returns boolean language sql as $$select $1=${t} and $2='view_reports' and current_setting('test.actor')='owner'$$;
-create function _stock_staff(uuid) returns boolean language sql as $$select $1=${t} and current_setting('test.actor') in ('owner','operator')$$;
+create function auth.uid() returns uuid language sql as $$select case current_setting('test.actor') when 'owner' then ${t}::uuid when 'cashier' then ${id(10)}::uuid when 'operator' then ${id(11)}::uuid when 'manager' then ${id(12)}::uuid end$$;
+create function _store_tool_enabled(uuid,text) returns boolean language sql as $$select false$$;
+create table tenant_users(tenant_id uuid,user_id uuid,role_id text,status text);
+insert into tenant_users values (${t},${t},'OWNER','ACTIVE'),(${t},${id(10)},'CASHIER','ACTIVE'),(${t},${id(11)},'OPERATOR','ACTIVE'),(${t},${id(12)},'MANAGER','ACTIVE');
+create table store_role_permissions(tenant_id uuid,role text,permission text,enabled boolean);
 set test.actor='owner';
-create table tenants(id uuid,category text);
+create table tenants(id uuid,category text,status text default 'ACTIVE');
+${['_store_role_defaults', '_store_user_permission', 'has_store_permission', '_stock_staff'].map(definition).join('\n')}
 create table products(id uuid,tenant_id uuid,name text,stock_unit text,stock_quantity numeric,min_stock numeric,safety_stock numeric,track_lots boolean,stock_is_resale boolean,is_active boolean,cost_price numeric,sku text,image_url text,price numeric,category_id uuid);
 create table categories(id uuid,tenant_id uuid,name text);
 create table stock_locations(id uuid,tenant_id uuid,name text,active boolean,is_default boolean,created_at timestamptz);
@@ -36,7 +48,7 @@ create table orders(id uuid,tenant_id uuid,order_number int);
 create table owner_notifications(id uuid);
 create table inventory_movements(tenant_id uuid,product_id uuid,location_id uuid,type text,quantity numeric,previous_stock numeric,new_stock numeric,created_at timestamptz,id uuid default gen_random_uuid(),unit text default 'kg',created_by_name text,reason text default repeat('x',140),lot_id uuid,order_id uuid);
 create view stock_location_balances as ${live.split('-- public.stock_location_balances (VIEW)')[1].split('--   definição: ')[1].split('\n')[0]};
-${live.slice(live.indexOf('CREATE OR REPLACE FUNCTION public.stock_dashboard('), live.indexOf('$function$', live.indexOf('AS $function$', live.indexOf('CREATE OR REPLACE FUNCTION public.stock_dashboard(')) + 5) + 10)};
+${definition('stock_dashboard')}
 insert into tenants values(${t},'TEST');
 insert into categories values(${c},${t},'Cat');
 insert into stock_locations values(${l},${t},'A',true,true,'2025-01-01');
@@ -93,6 +105,14 @@ insert into stock_blocks values(${t},${p},${l},1,'ACTIVE');`);
     [1, 3, 5, 0],
   );
   assert.equal(data.series[0].stamp.slice(0, 10), '2026-01-01');
+  assert.equal(data.series[0].sales, 3);
+  assert.equal(data.series[1].losses, 1);
+  const hourly = await scalar(
+    'report_stock(' + t + ",'2026-01-02 02:00Z','2026-01-02 04:00Z') v",
+  );
+  assert.equal(hourly.grain, 'hour');
+  assert.equal(hourly.series[0].stamp, '2026-01-01T23:00:00');
+  assert.equal(hourly.series[1].stamp, '2026-01-02T00:00:00');
   const { rows, totals } = await detail();
   assert.equal(rows[0].reason.length, 120);
   assert.equal(rows.at(-1).quantity, 8);
@@ -131,7 +151,13 @@ insert into stock_blocks values(${t},${p},${l},1,'ACTIVE');`);
       /INVALID_PERIOD/,
     );
   await run("set test.actor='operator'");
+  await assert.rejects(report(), /FORBIDDEN/);
+  await assert.rejects(detail(), /FORBIDDEN/);
   const sig = (await low()).signature;
+  await run("set test.actor='manager';set role authenticated");
+  assert.equal((await report()).count, 3);
+  assert.equal((await detail()).count, 7);
+  await run("reset role;set test.actor='operator'");
   await run("update tenants set category='SALAO_BARBEARIA'");
   assert.notEqual((await low()).signature, sig);
   for (const actor of ['cashier', 'none', 'owner']) {

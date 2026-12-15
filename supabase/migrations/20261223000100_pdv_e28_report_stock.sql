@@ -160,6 +160,13 @@ BEGIN
  coalesce(sum(qty) FILTER(WHERE grp='ENTRY'),0) entries,
  coalesce(sum(qty) FILTER(WHERE grp='SALE'),0) sales,
  coalesce(sum(qty) FILTER(WHERE grp='LOSS'),0) losses FROM recent,config GROUP BY 1
+ ), series AS (
+ SELECT slot AS stamp,coalesce(entries,0) entries,coalesce(sales,0) sales,coalesce(losses,0) losses
+ FROM config CROSS JOIN LATERAL generate_series(
+ date_trunc(grain,p_from AT TIME ZONE 'America/Sao_Paulo'),
+ date_trunc(grain,(p_to-interval '1 microsecond') AT TIME ZONE 'America/Sao_Paulo'),
+ CASE WHEN grain='hour' THEN interval '1 hour' ELSE interval '1 day' END) slot
+ LEFT JOIN buckets ON stamp=slot WHERE EXISTS(SELECT FROM buckets)
  ), groups AS (SELECT grp,sum(abs(qty)) qty FROM recent GROUP BY grp HAVING sum(abs(qty))>0),
  critical AS (SELECT * FROM products WHERE available<=min_stock ORDER BY available/nullif(min_stock,0) NULLS FIRST,id,location_id LIMIT 10),
  page AS (SELECT * FROM products ORDER BY name,id,location_id LIMIT 50 OFFSET (coalesce((p_filters->>'page')::bigint,1)-1)*50)
@@ -174,7 +181,7 @@ BEGIN
  'losses_qty',100*(a.losses_qty-z.losses_qty)/nullif(abs(z.losses_qty),0),
  'returns_qty',100*(a.returns_qty-z.returns_qty)/nullif(abs(z.returns_qty),0),
  'adjustments_qty',100*(a.adjustments_qty-z.adjustments_qty)/nullif(abs(z.adjustments_qty),0)),
- 'grain',(SELECT grain FROM config),'series',coalesce((SELECT jsonb_agg(buckets ORDER BY stamp) FROM buckets),'[]'),
+ 'grain',(SELECT grain FROM config),'series',coalesce((SELECT jsonb_agg(series ORDER BY stamp) FROM series),'[]'),
  'by_group',coalesce((SELECT jsonb_object_agg(grp,qty) FROM groups),'{}'),
  'critical',coalesce((SELECT jsonb_agg(critical) FROM critical),'[]'),
  'products',coalesce((SELECT jsonb_agg(page) FROM page),'[]'),
