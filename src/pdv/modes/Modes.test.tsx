@@ -31,7 +31,7 @@ const bill: Bill = {
 function mount(rows: Bill[], theme = 'dark') {
   vi.mocked(listBills).mockResolvedValue(rows);
   render(
-    <div className="sale" data-theme={theme}>
+    <div className="sale" data-pdv-mode={theme.toUpperCase()}>
       <Modes token="test" online paused={false} cash={vi.fn()} />
     </div>,
   );
@@ -80,4 +80,40 @@ it('confere rodadas, soma, troco e comprovante', async () => {
   expect(document.querySelector('.pdv-receipt')?.textContent).toContain('9,00');
   fireEvent.click(screen.getByText('Voltar à lista'));
   expect(await screen.findByText('Mesa 7')).toBeTruthy();
+});
+it('divide a conta e conserva a chave ao repetir uma confirmação incerta', async () => {
+  mount([bill]);
+  fireEvent.click(await screen.findByText('Mesa 7'));
+  fireEvent.click(screen.getByText(/^Receber/));
+  fireEvent.change(screen.getByLabelText('Valor a pagar'), {
+    target: { value: '6' },
+  });
+  fireEvent.click(screen.getByText('Adicionar outra forma'));
+  fireEvent.click(screen.getByText('Cartão de débito'));
+  const send = vi
+    .mocked(receive)
+    .mockClear()
+    .mockRejectedValue(new Error('timeout'));
+  fireEvent.click(screen.getByText(/Confirmar recebimento/));
+  await screen.findByText(/Recebimento não confirmado/);
+  expect(send.mock.calls[0][2]).toEqual([
+    { method: 'CASH', amount: 600 },
+    { method: 'DEBIT_CARD', amount: 500 },
+  ]);
+  fireEvent.click(screen.getByText(/Confirmar recebimento/));
+  await screen.findByText(/Recebimento não confirmado/);
+  expect(send.mock.calls[1]).toEqual(send.mock.calls[0]);
+  fireEvent.keyDown(window, { key: 'Escape' });
+  expect(screen.getByText(/^Receber/)).toBeTruthy();
+});
+it('aceita apenas o Pix existente pelo valor integral', async () => {
+  mount([{ ...bill, paid_pix: true }]);
+  const input = screen.getByLabelText('Buscar por número ou nome');
+  await screen.findByText('Pix confirmado');
+  fireEvent.keyDown(input, { key: 'Enter' });
+  fireEvent.click(screen.getByText(/^Receber/));
+  fireEvent.click(screen.getByText('PIX'));
+  expect(screen.getByText('Pagamento integral via PIX')).toBeTruthy();
+  expect(screen.queryByText('Adicionar outra forma')).toBeNull();
+  expect(screen.queryByText(/Gerar PIX/)).toBeNull();
 });
