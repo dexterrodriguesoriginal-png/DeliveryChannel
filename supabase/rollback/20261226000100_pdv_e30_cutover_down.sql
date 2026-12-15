@@ -5,7 +5,7 @@ DECLARE def text;
 BEGIN
  IF to_regclass('private.pdv_e30_restore') IS NULL THEN RAISE EXCEPTION 'ROLLBACK_REFUSED'; END IF;
  IF (SELECT count(*) FROM private.pdv_e30_restore r JOIN pg_proc p ON p.oid=to_regprocedure(r.signature)
-     WHERE r.digest=md5(pg_get_functiondef(p.oid)||coalesce(p.proacl::text,'')))<>6 THEN
+     WHERE r.digest=md5(pg_get_functiondef(to_regprocedure(r.signature))||coalesce(p.proacl::text,'')))<>6 THEN
   RAISE EXCEPTION 'ROLLBACK_REFUSED: definição ou ACL divergente';
  END IF;
  FOR def IN SELECT original FROM private.pdv_e30_restore WHERE original IS NOT NULL LOOP EXECUTE def; END LOOP;
