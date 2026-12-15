@@ -63,7 +63,19 @@ const args = [id(1), '2026-12-07 03:00Z', '2026-12-09 03:00Z'];
 const query = (f = {}, a = args, name = 'profitability') =>
   one('select report_' + name + '($1,$2,$3,$4)', [...a, f]);
 const detail = (a = args) => query(id(4), a, 'profitability_detail');
+await db.exec('set role authenticated');
 const r = await query();
+await db.exec('reset role');
+assert.deepEqual((await query({ page: 2 })).rows, []);
+assert.equal((await query({}, [args[0], '2026-12-01', args[2]])).grain, 'day');
+for (const row of r.rows.filter((x) => x.origin === 'NONE')) {
+  assert.equal(row.margin_percent, null);
+  assert.equal(row.profit, null);
+  assert.equal(row.cost, null);
+}
+assert.equal(r.rows.find((x) => x.name === 'Combo').product_id, null);
+assert.equal(r.rows.find((x) => x.name === 'Zero').product_id, id(6));
+
 const k = r.kpis;
 assert.equal(k.revenue, 49.99);
 assert.equal(k.cost, 26);
@@ -71,6 +83,18 @@ assert.equal(k.profit, 3.99);
 assert.equal(k.margin_percent, 13.3);
 assert.equal(k.cost_coverage_percent, 60);
 assert.equal(k.damaged_cost, 4);
+assert.deepEqual(k.coverage_by_origin, {
+  ESTIMATED: 4.99,
+  HISTORY: 20,
+  SALE: 5,
+  NONE: 20,
+});
+assert.equal(
+  (await query({}, [args[0], '2026-12-08 17:30Z', '2026-12-08 19:00Z'])).delta
+    .revenue,
+  -150,
+);
+
 assert.equal(k.revenue_without_cost, 20);
 assert.equal(k.zero_or_missing_cost_products, 1);
 assert.equal(r.low_margin.length, 1);
@@ -128,6 +152,7 @@ assert.equal((await query({ channel: 'MESA' })).count, 0);
 for (const f of [
   { bad: 1 },
   { page: 0 },
+  { page: 1.5 },
   { low_margin: -1 },
   { low_margin: 101 },
   { low_margin: '1' },

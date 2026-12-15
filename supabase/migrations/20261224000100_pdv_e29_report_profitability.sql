@@ -27,6 +27,7 @@ RETURNS TABLE(line_id uuid,event_id uuid,order_number int,created_at timestamptz
  product_id uuid,product text,photo text,category_id uuid,category text,customer_id uuid,customer text,
  quantity numeric,revenue numeric,unit_cost numeric,origin text,estimated_on text,restocked boolean,cost numeric,profit numeric)
 LANGUAGE sql STABLE SET search_path='' AS $$
+ -- Include original lines even when only the return falls in this window.
  WITH refunds AS (
   SELECT r.id,r.order_id,r.created_at,i.order_item_id,i.amount,i.quantity,i.restocked
   FROM public.pdv_returns r JOIN public.pdv_return_items i ON i.return_id=r.id
@@ -40,6 +41,7 @@ LANGUAGE sql STABLE SET search_path='' AS $$
   FROM public.orders o JOIN public.order_items i ON i.order_id=o.id
   WHERE o.tenant_id=t AND o.status<>'CANCELLED' AND NOT o.awaiting_online_payment
    AND ((o.created_at>=a AND o.created_at<b) OR o.id IN (SELECT order_id FROM refunds))
+ -- Allocate before product filtering. The largest line absorbs rounding cents.
  ), priced AS (
   SELECT s.*,total_price-share-CASE WHEN pos=1 THEN discount-sum(share) OVER (PARTITION BY oid) ELSE 0 END net,
    CASE WHEN product_id IS NULL THEN NULL WHEN unit_cost>0 THEN unit_cost ELSE h.cost END price,
@@ -66,7 +68,7 @@ LANGUAGE sql STABLE SET search_path='' AS $$
  LEFT JOIN public.products p ON p.id=s.product_id AND p.tenant_id=t
  LEFT JOIN public.categories c ON c.id=p.category_id AND c.tenant_id=t
  LEFT JOIN public.customers u ON u.id=s.customer_id AND u.tenant_id=t
- CROSS JOIN LATERAL (SELECT regexp_split_to_array(nullif(trim(u.name),''),'\s+') n,
+ CROSS JOIN LATERAL (SELECT regexp_split_to_array(CASE WHEN u.name !~ '[@[:digit:]]' THEN nullif(trim(u.name),'') END,'\s+') n,
    s.price*CASE WHEN e.restock IS FALSE THEN 0 ELSE e.qty END cost) v
 $$;
 
@@ -81,7 +83,7 @@ BEGIN
  PERFORM private.e29_check(p_tenant,p_from,p_to);
  IF jsonb_typeof(f) IS DISTINCT FROM 'object' THEN RAISE EXCEPTION 'INVALID_FILTER'; END IF;
  IF EXISTS (SELECT FROM jsonb_each(f) WHERE (CASE
-  WHEN key='page' THEN jsonb_typeof(value)='number' AND value::text ~ '^[1-9][0-9]{0,8}$'
+  WHEN key='page' THEN CASE WHEN jsonb_typeof(value)='number' THEN value::numeric>=1 AND trunc(value::numeric)=value::numeric ELSE false END
   WHEN key='low_margin' THEN CASE WHEN jsonb_typeof(value)='number' THEN value::numeric BETWEEN 0 AND 100 ELSE false END
   WHEN key IN ('product_id','category_id') THEN f->>key ~* '^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$'
   WHEN key='view' THEN f->>key IN ('PRODUCT','CATEGORY','CUSTOMER','PERIOD')
@@ -97,6 +99,7 @@ BEGIN
   SELECT * FROM base WHERE (NOT f?'channel' OR channel=f->>'channel')
    AND (NOT f?'product_id' OR product_id=(f->>'product_id')::uuid)
    AND (NOT f?'category_id' OR category_id=(f->>'category_id')::uuid)
+ -- Keep product and time aggregates independent of the selected dimension.
  ), grouped AS (
   SELECT current_period,d.kind,d.id,max(d.name) name,max(d.image) photo,sum(quantity) quantity,
    sum(revenue) revenue,sum(cost) cost,sum(profit) profit,
@@ -104,7 +107,7 @@ BEGIN
    round(100*coalesce(sum(revenue) FILTER(WHERE cost IS NOT NULL),0)/nullif(sum(revenue),0),1) cost_coverage_percent,
    mode() WITHIN GROUP (ORDER BY origin) origin
   FROM lines CROSS JOIN LATERAL (VALUES
-   ('PRODUCT',coalesce(product_id::text,product),product,photo),
+   ('PRODUCT',coalesce(product_id::text,'item:'||product),product,photo),
    ('CATEGORY',category_id::text,category,NULL),
    ('CUSTOMER',customer_id::text,customer,NULL),
    ('PERIOD',stamp::text,to_char(stamp,CASE grain WHEN 'hour' THEN 'DD/MM/YYYY HH24:MI' ELSE 'DD/MM/YYYY' END),NULL)
@@ -113,8 +116,7 @@ BEGIN
   GROUP BY current_period,d.kind,d.id
  ), cards AS (
   SELECT *,to_jsonb(g)-'kind'-'current_period'-'margin'-'id'||jsonb_build_object(
-   'margin_percent',round(margin,1),'product_id',CASE WHEN kind='PRODUCT' AND origin<>'NONE' THEN id
-   WHEN kind='PRODUCT' AND id IN (SELECT product_id::text FROM lines) THEN id END) card
+   'margin_percent',round(margin,1),'product_id',CASE WHEN kind='PRODUCT' AND id NOT LIKE 'item:%' THEN id END) card
   FROM grouped g
  ), totals AS (
   SELECT flag,jsonb_build_object(
@@ -131,7 +133,7 @@ BEGIN
   SELECT * FROM cards WHERE current_period AND kind=mode_key
  ), page_rows AS (
   SELECT * FROM selected ORDER BY CASE WHEN kind='PERIOD' THEN id END,profit DESC NULLS LAST,name,id
-  LIMIT 50 OFFSET 50::bigint*(coalesce((f->>'page')::int,1)-1)
+  LIMIT 50 OFFSET least(9223372036854775807::numeric,50*(coalesce((f->>'page')::numeric,1)-1))::bigint
  )
  SELECT jsonb_build_object(
   'kpis',a.k||jsonb_build_object('coverage_by_origin',(SELECT jsonb_object_agg(src,amount) FROM (
