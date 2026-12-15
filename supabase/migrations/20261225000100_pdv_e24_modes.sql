@@ -142,7 +142,8 @@ BEGIN
    IF (b->>'pending')::boolean THEN RAISE EXCEPTION 'PIX_NOT_CONFIRMED'; END IF;
    IF EXISTS(SELECT FROM public.tab_payments WHERE tenant_id=t AND tab_id=tid) THEN RAISE EXCEPTION 'PAYMENT_ALREADY_RECORDED'; END IF;
    fee:=(b->>'fee')::numeric/100;
-   reason_text:=concat('Comanda ',coalesce(d.card_number::text,left(tid::text,8)),' · Mesa ',b->>'label');
+   reason_text:=CASE WHEN d.mode='TABLE' THEN 'Mesa '||(b->>'label')
+   ELSE concat('Comanda ',coalesce(d.card_number::text,left(tid::text,8)),' · Mesa ',b->>'label') END;
  ELSE
    SELECT * INTO o FROM public.orders WHERE tenant_id=t AND id=oid_arg FOR UPDATE;
    IF NOT FOUND OR o.payment_status<>'PAYMENT_ON_DELIVERY' OR o.awaiting_online_payment OR o.origin='pos'
