@@ -61,6 +61,13 @@ ${[
 insert into stock_reservations values(${t},${p},${l},2,'ACTIVE');
 insert into stock_blocks values(${t},${p},${l},1,'ACTIVE');`);
   await run(up);
+  for (const key of ['product_id', 'category_id', 'location_id']) {
+    const empty = await report({ [key]: id(99).slice(1, -1) });
+    assert.equal(empty.count, 0);
+    assert.deepEqual(empty.products, []);
+  }
+  await assert.rejects(run(up), /PRECONDITION_FAILED/);
+  await run('rollback');
   const data = await report(),
     k = data.kpis,
     s = await scalar('stock_dashboard(' + t + ")->'summary' v");
@@ -149,6 +156,13 @@ insert into stock_blocks values(${t},${p},${l},1,'ACTIVE');`);
   assert.equal(
     await scalar("to_regclass('e28_movements_tenant_created') v"),
     null,
+  );
+  assert.equal(await scalar("to_regclass('private.pdv_e28_restore') v"), null);
+  assert.equal(
+    await scalar(
+      "count(*)::int v from pg_proc where proname in ('report_stock','report_stock_detail','stock_low_summary','e28_group','e28_balances')",
+    ),
+    0,
   );
   await run(up);
   await run('grant execute on function stock_low_summary(uuid) to anon');

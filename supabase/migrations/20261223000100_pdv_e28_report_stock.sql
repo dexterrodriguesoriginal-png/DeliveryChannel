@@ -139,12 +139,12 @@ BEGIN
  AND m.type NOT IN ('OPENING_BALANCE','RESERVATION')
  AND (NOT p_filters?'movement_group' OR private.e28_group(m.type)=p_filters->>'movement_group')
  ), recent AS (SELECT * FROM movements WHERE current_period),
- products AS (
- SELECT b.*,s.sold_qty,greatest(b.available,0)*extract(epoch FROM p_to-p_from)/86400/nullif(s.sold_qty,0) coverage_days,
+ sold AS (
+ SELECT product_id,location_id,sum(qty) sold_qty FROM recent WHERE grp='SALE' GROUP BY product_id,location_id
+ ), products AS (
+ SELECT b.*,coalesce(s.sold_qty,0) sold_qty,greatest(b.available,0)*extract(epoch FROM p_to-p_from)/86400/nullif(s.sold_qty,0) coverage_days,
  (SELECT max(created_at) FROM public.inventory_movements m WHERE m.tenant_id=p_tenant AND m.product_id=b.id AND m.location_id=b.location_id) last_movement_at
- FROM balances b LEFT JOIN LATERAL (
- SELECT coalesce(sum(qty) FILTER(WHERE grp='SALE'),0) sold_qty FROM recent r WHERE r.product_id=b.id AND r.location_id=b.location_id
- )s ON true WHERE active
+ FROM balances b LEFT JOIN sold s ON s.product_id=b.id AND s.location_id=b.location_id WHERE active
  ), totals AS (
  SELECT period,
  coalesce(sum(qty) FILTER(WHERE grp='ENTRY'),0) entries_qty,
@@ -168,7 +168,7 @@ BEGIN
  'inventory_value',(SELECT coalesce(sum(value),0) FROM balances),
  'active_skus',count(DISTINCT id),'below_minimum',count(*) FILTER(WHERE available<=min_stock),
  'out_of_stock',count(*) FILTER(WHERE available<=0),'coverage_days',avg(coverage_days)),
- 'count',count(*),'delta',jsonb_build_object(
+ 'count',count(id),'delta',jsonb_build_object(
  'entries_qty',100*(a.entries_qty-z.entries_qty)/nullif(abs(z.entries_qty),0),
  'sales_qty',100*(a.sales_qty-z.sales_qty)/nullif(abs(z.sales_qty),0),
  'losses_qty',100*(a.losses_qty-z.losses_qty)/nullif(abs(z.losses_qty),0),
