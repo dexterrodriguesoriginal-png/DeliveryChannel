@@ -1,13 +1,17 @@
+import { InstalarTotemButton } from '../components/establishment/InstalarTotemButton';
+import { TotemPendingPayments } from '../components/establishment/TotemPendingPayments';
 import { useEffect, useRef, useState } from 'react';
 import { Monitor, X, ArrowUpRight, Smartphone } from 'lucide-react';
 import { migration, type Checklist } from './cutover';
 
 export function FrontDesk({
   tenant,
+  slug,
   manager,
   onClose,
 }: {
   tenant: string;
+  slug?: string;
   manager: boolean;
   onClose: () => void;
 }) {
@@ -80,6 +84,10 @@ export function FrontDesk({
           Peça ao dono ou gerente para parear este aparelho e verificar o checklist.
         </p>
       )}
+      <div className="mt-4 space-y-3">
+        <InstalarTotemButton slug={slug} />
+        <TotemPendingPayments tenantId={tenant} />
+      </div>
     </dialog>
   );
 }

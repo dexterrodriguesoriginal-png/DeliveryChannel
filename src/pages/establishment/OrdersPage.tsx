@@ -1,3 +1,4 @@
+import { TotemPendingPayments } from "../../components/establishment/TotemPendingPayments";
 import { FrontDesk } from '../../pdv/FrontDesk';
 import { usePdvV2Status } from '../../pdv/usePdvV2';
 import { DriverOffersContext, DriverOfferStatus } from '../../components/dispatch/DriverOfferStatus';
@@ -1262,6 +1263,11 @@ const OrdersPageContent: React.FC<OrdersPageProps> = ({ activeTab: requestedTab,
       <div className="flex-1 min-w-0 h-full min-h-0 overflow-hidden flex flex-col">
         <header className="shrink-0 border-b border-slate-200/80 bg-white px-3 py-3">
           <h1 className="sr-only">Pedidos</h1>
+          {pdvV2 && !isPDVOpen && activeTenant && (
+            <div className="max-h-48 overflow-auto empty:hidden">
+              <TotemPendingPayments key={activeTenant.id} tenantId={activeTenant.id} bannerSlug={activeTenant.slug ?? ""} />
+            </div>
+          )}
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2">
               <span className="text-[10px] font-semibold tracking-wider text-slate-400 max-[1100px]:hidden">PERÍODO</span>
@@ -1681,7 +1687,7 @@ const OrdersPageContent: React.FC<OrdersPageProps> = ({ activeTab: requestedTab,
 
       {/* Frente de Caixa PDV */}
       {isModuleEnabled('pos') && isPDVOpen && pdvV2 && activeTenant && (
-        <FrontDesk key={activeTenant.id} tenant={activeTenant.id} manager={canManageArchive} onClose={closePDV} />
+        <FrontDesk slug={activeTenant.slug} key={activeTenant.id} tenant={activeTenant.id} manager={canManageArchive} onClose={closePDV} />
       )}
       {isModuleEnabled('pos') && pdvV2 === false && (
         <PDVModal

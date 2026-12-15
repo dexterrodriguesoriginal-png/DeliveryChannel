@@ -2133,7 +2133,7 @@ export const CustomersPage: React.FC = () => {
         </div>
       )}
       {activeTenant?.id && isPDVOpen && pdvV2 && (
-        <FrontDesk key={activeTenant.id} tenant={activeTenant.id} manager={activeRole === 'OWNER' || activeRole === 'MANAGER'} onClose={() => setIsPDVOpen(false)} />
+        <FrontDesk slug={activeTenant.slug} key={activeTenant.id} tenant={activeTenant.id} manager={activeRole === 'OWNER' || activeRole === 'MANAGER'} onClose={() => setIsPDVOpen(false)} />
       )}
       {activeTenant?.id && isPDVOpen && pdvV2 === false && (
         <PDVModal
