@@ -9,7 +9,7 @@ export function isMissingOptionSchema(error: { code?: string; message?: string }
   return Boolean(error && ['42P01', '42703', 'PGRST202', 'PGRST204', 'PGRST205'].includes(error.code || ''));
 }
 
-function mapGroup(row: any, options: any[] = []): ProductOptionGroup {
+export function mapGroup(row: any, options: any[] = []): ProductOptionGroup {
   return {
     id: row.id,
     tenantId: row.tenant_id,

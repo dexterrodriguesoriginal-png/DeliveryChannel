@@ -53,3 +53,28 @@ describe('Painel de notificações redesenhado', () => {
     await waitFor(() => expect(ui.queryByTestId('notification-panel')).toBeNull());
   });
 });
+
+it('consolida estoque sem balão, abre o relatório e dispensa por assinatura', async () => {
+  const { supabase } = await import('../../../lib/supabase');
+  const summary = { below_minimum: 4, out_of_stock: 1, signature: 'first', top: ['A','B','C','D'].map(name => ({ name })) };
+  Object.assign(supabase, { rpc: vi.fn(async () => ({ data: summary })) });
+  const onStock = vi.fn();
+  async function mount() {
+    const ui = render(<OwnerNotifications onOpen={vi.fn()} onStock={onStock} />);
+    fireEvent.click(await ui.findByRole('button', { name: /Notificações, [34] não/ }));
+    await ui.findByTestId('notification-panel');
+    return ui;
+  }
+  const ui = await mount();
+  expect(ui.getAllByText(/Estoque: 4/)).toHaveLength(1);
+  expect(ui.queryByLabelText('Avisos de novas notificações')).toBeNull();
+  fireEvent.click(ui.getByText('A, B, C'));
+  expect(onStock).toHaveBeenCalledOnce();
+  fireEvent.click(ui.getByRole('button',{name:/Notificações,/}));
+  fireEvent.click(ui.getByText('Dispensar'));
+  cleanup();
+  expect((await mount()).queryByText(/Estoque: 4/)).toBeNull();
+  cleanup();
+  summary.signature = 'second';
+  expect((await mount()).getByText(/Estoque: 4/)).toBeTruthy();
+});

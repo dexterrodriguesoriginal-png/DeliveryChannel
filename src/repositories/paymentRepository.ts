@@ -18,8 +18,8 @@ export interface TabPix {
 export const PROVIDER_LABELS: Record<OnlineProvider, string> = {
   mercadopago: 'Mercado Pago', pagbank: 'PagBank', infinitepay: 'InfinitePay', manual_pix: 'Chave PIX (manual)',
 };
-async function request<T>(path: string, body?: unknown, membership?: string): Promise<T> {
-  const { data } = await supabase.auth.getSession();
+export async function request<T>(path: string, body?: unknown, membership?: string, client = supabase): Promise<T> {
+  const { data } = await client.auth.getSession();
   const response = await fetch('/api/payments' + path, { method: body === undefined ? 'GET' : 'POST', cache: 'no-store', credentials: 'same-origin',
     headers: { ...(data.session?.access_token ? { Authorization: `Bearer ${data.session.access_token}` } : {}), ...(body === undefined ? {} : { 'Content-Type': 'application/json' }), ...(membership ? { 'X-Membership-Id': membership } : {}) },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }) });

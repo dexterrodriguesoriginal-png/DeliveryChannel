@@ -33,8 +33,8 @@ export class PaymentStore {
     return data;
   }
   async order(userId: string, id: string, includePayer = false) {
-    const { data: row, error } = await this.db.from('orders').select('id,tenant_id,customer_id,total_amount,payment_method,payment_status,status,tenants!inner(slug,status)' + (includePayer ? ',customer_name,customer_email' : '')).eq('id', id).eq('tenants.status', 'ACTIVE').maybeSingle();
-    const order = row as unknown as { id:string; tenant_id:string; customer_id:string; status:string; payment_status:string; total_amount:number; customer_name?:string; customer_email?:string; tenants:{slug:string;status:string} } | null;
+    const { data: row, error } = await this.db.from('orders').select('id,tenant_id,origin,customer_id,total_amount,payment_method,payment_status,status,tenants!inner(slug,status)' + (includePayer ? ',customer_name,customer_email' : '')).eq('id', id).eq('tenants.status', 'ACTIVE').maybeSingle();
+    const order = row as unknown as { id:string; origin:string; tenant_id:string; customer_id:string; status:string; payment_status:string; total_amount:number; customer_name?:string; customer_email?:string; tenants:{slug:string;status:string} } | null;
     if (error || !order) throw new PaymentError('ORDER_NOT_FOUND', 404, 'Pedido indisponível.');
     const [customer, staff] = await Promise.all([
       this.db.from('customers').select('id').eq('id', order.customer_id).eq('tenant_id', order.tenant_id).eq('user_id', userId).maybeSingle(),

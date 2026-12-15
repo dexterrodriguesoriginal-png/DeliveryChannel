@@ -1,0 +1,55 @@
+# Codex — PDV v2, Etapa E17: "Caixas ao vivo", histórico, conciliação e regras do caixa (painel do dono/gerente)
+
+## 0. PRIMEIRO PASSO (obrigatório, antes de qualquer coisa)
+```
+git fetch origin feat/pdv-v2 && git checkout -B codex/pdv-e17 origin/feat/pdv-v2
+```
+- Trabalhe SOMENTE no branch `codex/pdv-e17`; abra o PR para `feat/pdv-v2` (NUNCA para `main`; nunca push direto em main/feat; nunca force push). Não faça merge.
+- Commits pequenos, um por passo: (1) migração + rollback → (2) testes PGlite → (3) repositório TS `src/repositories/pdvCashAdminRepository.ts` + testes → (4) aba "Caixas ao vivo" → (5) "Histórico" + detalhe da sessão + conciliar → (6) "Regras do caixa" → (7) CSS polido (claro/escuro, tablet, celular) + testes de tela → (8) docs `docs/pdv/codex/E17_cash_admin.md`. Se a cota acabar, o que já foi commitado não se perde.
+- Não toque produção nem staging. Nenhum segredo/token/URL de banco em arquivo. Nada de `console.log` de dados.
+- **NUNCA** use `_store_tool_enabled(t,'pos')` nem ferramenta `pos` em `store_tools` (só existem `waiter`/`kitchen`). A trava do PDV v2 é `public._pdv_v2_enabled(tenant)`.
+- NÃO altere `pos_sale_v3` (E6), `staff_verify_pin`, as RPCs da E16 (`pdv_grant_approval`, `pdv_cash_movement`, `pdv_close_cash_session`, `pdv_my_cash_summary`, `_pdv_cash_settings`, `_pdv_cash_expected`) nem `public/pdv-sw.js`. O PDV antigo (`PDVModal.tsx`) não muda. Regressão zero com `pdv_v2` desligado.
+- Leia antes: `docs/pdv/plano_pdv.md` (tabela do Fechamento/Anota AI, 4.3 permissões, 4.x RLS das sessões, **"Conciliação do dono"**, **"Painel → Caixas ao vivo"**, linha E17, risco R9), migrações `20261208000300` (E5 sessões/movimentos/políticas), `20261208001000` (E6, padrão do patch guardado), `20261212000100` (E9), `20261214000100` (E16 — padrão mais recente: guarda md5 normalizado sem CR + `private.pdv_e16_restore`), `docs/pdv/codex/E16_cash.md`, e `src/components/establishment/pdv/PdvRegistersPanel.tsx` / `PdvRegistersSection.tsx` (onde o painel PDV do dono já vive — siga o mesmo padrão visual e de navegação).
+- **Fonte da verdade do banco vivo:** `docs/pdv/codex/E17_live_definitions_staging.sql` (staging lido hoje, após E6+E9+E10+E16: funções com md5 normalizado e ACL, constraint de permissões, políticas, ACLs de tabela, constraints, índices, publicação Realtime). Se precisar de algo que não está lá, PARE e diga o quê (não invente).
+
+## 1. Banco — `supabase/migrations/20261215000100_pdv_e17_cash_reconcile.sql` + `supabase/rollback/20261215000100_pdv_e17_cash_reconcile_down.sql`
+Padrão obrigatório (igual E16): `BEGIN; SET LOCAL lock_timeout='5s';`; PRE que aborta com `PRECONDITION_FAILED: ...` se faltar pré-requisito (E5, E6, E16) ou se qualquer objeto novo já existir; nomes qualificados; `SECURITY DEFINER SET search_path=''`; `REVOKE ALL ... FROM PUBLIC, anon, authenticated, service_role` e `GRANT EXECUTE` explícito só a `authenticated` nas RPCs públicas; `NOTIFY pgrst, 'reload schema'`.
+
+### 1.1 Patch GUARDADO de permissões
+- Nova permissão `pdv_reconcile` (padrão: OWNER e MANAGER). `pdv_view_other_registers` já existe (E16) e passa a ser usada aqui.
+- Guarda: `md5(replace(pg_get_functiondef('public._store_role_defaults(text)'),E'\r',''))` = **`b344a71ac8fde43b2daa7bc0bd63f16c`** e constraint `store_role_permissions_permission_check` exatamente igual ao anexo; divergiu → `PRECONDITION_FAILED` sem mudar nada. Aplique o patch sobre o texto normalizado e guarde em `private.pdv_e17_restore` o texto ORIGINAL exato (com `\r` se houver) + constraint original para rollback byte a byte (o PGlite deve provar as variantes LF e CRLF, como na E16).
+
+### 1.2 Fechar o vazamento do caixa cego (políticas E5)
+Hoje as políticas `pdv_cash_sessions_read`/`pdv_cash_movements_read` deixam o operador ler as próprias linhas direto pela API (somando vendas ele descobre o esperado — anula o fechamento cego). Nenhum código do app lê essas tabelas direto (confira com grep; o PDV usa só RPCs). Troque as políticas por: SELECT somente para quem tem `pdv_view_other_registers` na loja (via `_store_user_permission`, membro ativo). Operador sem essa permissão continua usando só as RPCs (`pdv_my_cash_session`, `pdv_my_cash_summary`). Guarde as definições originais das políticas para o rollback recriá-las idênticas. Não mexa em `_pdv_can_view_cash` (usada por outras coisas — confira).
+
+### 1.3 RPCs novas (todas exigem `_pdv_v2_enabled(p_tenant)`, membro ativo e a permissão indicada; outra loja → `FORBIDDEN`)
+1. `pdv_live_registers(p_tenant uuid) → jsonb` (`pdv_view_other_registers`): um cartão por sessão OPEN: caixa (nome/nº), operador, aberto desde, abertura, nº de vendas, total vendido por forma, **dinheiro esperado** (`_pdv_cash_expected`), última venda (nº, hora, valor), soma de sangrias/suprimentos, nº de aprovações do turno.
+2. `pdv_cash_history(p_tenant uuid, p_from date, p_to date, p_status text DEFAULT NULL, p_register uuid DEFAULT NULL, p_operator uuid DEFAULT NULL, p_limit int DEFAULT 50, p_before timestamptz DEFAULT NULL) → jsonb` (`pdv_view_other_registers`): sessões CLOSED/RECONCILED (e OPEN se pedido) com totais, diferença do dinheiro e geral, situação "Conciliado / Não conciliado"; paginação por cursor; intervalo máximo 92 dias.
+3. `pdv_cash_session_detail(p_tenant uuid, p_session uuid) → jsonb` (`pdv_view_other_registers`): cabeçalho, contado × esperado × diferença **por forma**, observação do operador, vendas do turno (nº, hora, formas, valor), movimentos (tipo, motivo, valor, quem, aprovador), aprovações da E16 (ação, resultado, valor, aprovador, hora — **nunca** `token_hash`), conciliação (quem, quando, nota).
+4. `reconcile_cash_session(p_tenant uuid, p_session uuid, p_note text, p_expected_status text DEFAULT 'CLOSED') → jsonb` (`pdv_reconcile`): só CLOSED → RECONCILED (`reconciled_by`, `reconciled_at`; nota em coluna nova `reconcile_note text` ≤ 1000 ou tabela própria — escolha e justifique); OPEN → `CASH_SESSION_OPEN`; já RECONCILED → `ALREADY_RECONCILED`; **nota obrigatória (≥ 3 caracteres) quando houver diferença ≠ 0**; quem operou a sessão não concilia a própria, exceto papel OWNER (loja de uma pessoa só — fica registrado). `SELECT ... FOR UPDATE`. Conciliado **trava**: gatilho em `pdv_cash_sessions` recusa qualquer UPDATE de sessão RECONCILED (`CASH_SESSION_LOCKED`), e nenhuma RPC aceita movimentos nela.
+5. `pdv_save_cash_settings(p_tenant uuid, p_settings jsonb) → jsonb` (`pdv_reconcile`): grava em `tenant_modules.config` do módulo `pos` SOMENTE as chaves `pdv_blind_close` (bool), `pdv_show_difference` (bool), `pdv_withdrawal_limit` e `pdv_close_diff_limit` (números 0–100000, 2 casas), preservando todas as outras chaves (inclusive `pdv_v2`); chave desconhecida/tipo errado → `INVALID_INPUT`; devolve `_pdv_cash_settings`. `pdv_get_cash_settings(p_tenant)` (`pdv_view_other_registers`) para a tela.
+- Realtime: adicione `public.pdv_cash_movements` e `public.pdv_cash_sessions` à publicação `supabase_realtime` **somente se** ainda não estiverem (rollback remove só o que esta migração adicionou). Com 1.2, o Realtime respeita RLS e só gerente/dono recebe eventos.
+
+### 1.4 Rollback
+Recusa (`ROLLBACK_REFUSED`) se existir sessão RECONCILED feita pela E17, linha `pdv_reconcile` em `store_role_permissions` ou alteração posterior; restaura `_store_role_defaults`, constraint e políticas byte a byte, remove gatilho/coluna/RPCs, devolve a publicação e apaga `private.pdv_e17_restore`.
+
+## 2. Painel do dono — "Caixas" (design e UX são prioridade máxima — nada com cara de planilha)
+Dentro da área PDV do painel do estabelecimento (junto de Caixas e aparelhos/`PdvRegistersPanel`), visível só com `pdv_view_other_registers`; abas:
+- **Ao vivo:** grade de cartões por caixa aberto (operador com avatar/iniciais, "aberto há 2 h 15", vendas, total, dinheiro esperado em destaque, última venda, sangrias, selo de aprovações). Atualiza por Supabase Realtime (canal filtrado por `tenant_id`, re-busca debounced de `pdv_live_registers`) com fallback de 30 s e indicador "ao vivo / reconectando". Estado vazio bonito ("Nenhum caixa aberto agora").
+- **Histórico:** filtros (período com atalhos Hoje/7 dias/30 dias, caixa, operador, situação), lista em cartões/linhas ricas com chip Conciliado (verde) / Não conciliado (âmbar) e diferença colorida (quebra positiva/negativa), "carregar mais".
+- **Detalhe da sessão** (gaveta lateral no desktop, tela cheia no celular): resumo, tabela contado × esperado × diferença por forma (visual, não planilha), linha do tempo de vendas/movimentos/aprovações, botão **Conciliar** (com nota obrigatória quando há diferença, confirmação "Depois de conciliado, o caixa trava") e imprimir/baixar resumo 80 mm/A4.
+- **Regras do caixa** (`pdv_reconcile`): interruptores "Fechamento cego" e "Mostrar ao operador que houve diferença", valores "Sangria acima de" e "Diferença acima de" (R$, máscara pt-BR), explicação curta de cada regra, salvar com feedback.
+- Tudo pt-BR, valores em `formatBRL`, horários em America/Sao_Paulo, alvos ≥ 44 px, claro/escuro, tablet e celular, skeletons no carregamento, erros via `toPdvError` com códigos novos em `pdvErrors.ts` (`ALREADY_RECONCILED`, `CASH_SESSION_OPEN`, `CASH_SESSION_LOCKED`, `NOTE_REQUIRED`…).
+
+## 3. Testes obrigatórios
+**PGlite** novo `supabase/tests/pdv_cash/run_e17_pglite.mjs` (mesmo bootstrap da E16, aplicando as migrações REAIS até `20261214000100` + a nova):
+1. up → down → up com snapshot idêntico (funções, ACLs, políticas, colunas, constraints, publicação); variante CRLF; texto divergente → PRECONDITION_FAILED sem mudança; `ROLLBACK_REFUSED` com dados.
+2. Permissões por papel (padrões e linhas explícitas), anon, outra loja, `pdv_v2` desligado; **operador CASHIER não lê mais `pdv_cash_sessions`/`pdv_cash_movements` direto** e continua usando `pdv_my_cash_summary`/`pdv_my_cash_session`/vendas normalmente.
+3. Ao vivo/histórico/detalhe: números batem com `_pdv_cash_expected` e com vendas `pos_sale_v3` (dinheiro com troco, PIX, dividido), sangria aprovada aparece com aprovador; detalhe nunca expõe `token_hash`.
+4. Conciliação: CLOSED → RECONCILED; OPEN recusa; repetir recusa; nota obrigatória com diferença; autoconciliação recusada exceto OWNER; sessão conciliada travada (UPDATE direto como service_role/postgres via gatilho e via RPCs).
+5. Regras: salvar preserva `pdv_v2` e outras chaves; tipos inválidos recusados; E16 passa a respeitar os novos limites (ex.: limite 50 → sangria de 60 pede gerente).
+6. `pg_get_functiondef` de `pos_sale_v3`, funções E5/E16 e `staff_verify_pin` idênticos antes/depois.
+**Vitest:** repositório, cartões ao vivo (Realtime mockado + fallback), filtros do histórico, conciliar (nota obrigatória, travado), regras (máscara/validação), permissões de visibilidade. Rode `npx tsc --noEmit`, os vitest que você mudou e TODOS os PGlite `supabase/tests/**/run*.mjs`. Liste comandos e números no PR. Não enfraqueça asserts existentes.
+
+## 4. Entrega
+PR `codex/pdv-e17` → `feat/pdv-v2` com: migração/rollback, decisões tomadas (nota da conciliação, autoconciliação do OWNER, Realtime), o que foi conferido no anexo vivo, telas descritas, contagem de testes. Não faça merge.

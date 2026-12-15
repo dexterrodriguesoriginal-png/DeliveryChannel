@@ -1,3 +1,4 @@
+import { isPdvRoute } from './pdvManifest';
 import { isDriverRoute } from './driverManifest';
 import { splitStoreSegment } from './appIdentity';
 import { isWaiterRoute } from './waiterManifest';
@@ -131,6 +132,7 @@ export function resolvePwaScope(pathname: string): string {
       return `/app/${storeMatch[1]}/`;
     }
   }
+  if (isPdvRoute(pathname)) return '/pdv';
   if (isWaiterRoute(pathname)) return '/garcom';
   if (isDriverRoute(pathname)) return '/entregador';
   if (pathname === '/cozinha' || pathname.startsWith('/cozinha/')) return '/cozinha';
@@ -420,7 +422,7 @@ export async function registerPwaServiceWorker(opts: RegisterSwOptions = {}): Pr
     // Sem controller = primeira instalação do SW: o clients.claim não deve recarregar a página.
     const hadController = !!sw.controller;
     try {
-      reg = await sw.register('/sw.js', { scope, updateViaCache: 'none' });
+      reg = await sw.register(scope === '/pdv' ? '/pdv-sw.js' : '/sw.js', { scope, updateViaCache: 'none' });
       activeRegistration = reg;
       const r = reg;
       // Worker novo já baixado (versões antigas do sw.js esperavam o clique): ativa agora.

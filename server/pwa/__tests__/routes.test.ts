@@ -297,6 +297,7 @@ describe('rotas PWA por loja', () => {
     expect(staticAssetCacheControl('/workspace/dist/manifest.json')).toBe('no-cache');
     expect(staticAssetCacheControl('/workspace/dist/garcom.webmanifest')).toBe('no-cache');
     expect(staticAssetCacheControl('/workspace/dist/sw.js')).toBe('no-cache');
+    expect(staticAssetCacheControl('/workspace/dist/pdv-sw.js')).toBe('no-cache');
 
     const resolved = resolveBuildVersion('/nonexistent', {});
     expect(resolved).toBeTruthy();

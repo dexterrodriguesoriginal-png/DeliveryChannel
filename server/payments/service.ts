@@ -160,6 +160,10 @@ export class PaymentService {
   async create(userId: string, email: string, orderId: string, provider: Provider, method: Method, taxId?: string) {
     const order = await this.store.order(userId, orderId, method === 'pix' && ['mercadopago','pagbank'].includes(provider));
     if (!order.customerOwned && !canReceivePayment(order)) throw new PaymentError('FORBIDDEN', 403);
+    if (order.origin === 'pos' && method === 'pix') {
+      if (provider === 'infinitepay') throw new PaymentError('METHOD_UNAVAILABLE', 409, 'Escolha uma conta PIX com QR Code.');
+      await this.store.rpc('pdv_pix_ready', { p_order: orderId });
+    }
     if (!this.available(provider)) throw new PaymentError('PAYMENTS_UNAVAILABLE', 503);
     if (provider === 'pagbank' && method === 'pix' && (!taxId || !/^\d{11}(\d{3})?$/.test(taxId))) throw new PaymentError('TAX_ID_REQUIRED', 400, 'Informe o CPF ou CNPJ do pagador para gerar o PIX.');
     const { payment, claimed } = await this.store.reserve(orderId, userId, provider, method);
@@ -197,7 +201,17 @@ export class PaymentService {
     const p = await this.store.payment(orderId);
     if (p && (order.status === 'CANCELLED' || order.payment_status === 'REFUNDED')) return { ...paymentView(p, false)!, status: order.status === 'CANCELLED' ? 'cancelled' : 'refunded', brcode: null, checkoutUrl: null };
     if (p) await this.refresh(p, order, email);
-    return paymentView(p ? await this.store.payment(orderId) : null, canReceivePayment(order));
+    const current = p ? await this.store.payment(orderId) : null;
+    // Cancellation can win the order lock during refresh. A late provider receipt
+    // is marked paid for reconciliation, but must never complete the POS sale.
+    if (order.origin === 'pos' && current?.method === 'pix' && current.status === 'paid') {
+      const latest = await this.store.order(userId, orderId);
+      if (latest.status === 'CANCELLED') {
+        return { ...paymentView(current, false)!, status: 'cancelled', brcode: null, checkoutUrl: null };
+      }
+      if (latest.payment_status !== 'PAID') throw new PaymentError('ORDER_NOT_CONFIRMABLE', 409);
+    }
+    return paymentView(current, canReceivePayment(order));
   }
   async manualConfirm(userId: string, orderId: string) {
     const order = await this.store.order(userId, orderId);
