@@ -257,3 +257,29 @@ it('bloqueia validade invertida e salva horários locais em ISO', async () => {
     }),
   );
 });
+
+it('troca de modelo preserva a marca e as cores, avisa sobre contraste e permite publicar após erro', async () => {
+  vi.useFakeTimers();
+  vi.stubGlobal('confirm', () => true);
+  const brand = { name: 'Café', logo: 'https://example.invalid/logo.svg' };
+  const draft = { ...server.published, overrides: { brand, colors: { text: '#ffffff' } } };
+  render(<Editor server={{ ...server, draft }} media={[]} tenant={tenant} />);
+  expect(screen.getAllByTitle(/^Miniatura/)).toHaveLength(10);
+  vi.mocked(saveDraft).mockImplementation(async (_, doc) => ({ ...server, version: 1, draft: doc }));
+  click('Neon');
+  await advance(1600);
+  expect(saveDraft).toHaveBeenCalledWith('t', { ...draft, model_id: 'neon' });
+  click('Claro Minimal');
+  expect(screen.getByRole('alert').textContent).toContain('contraste');
+  click('Usar as cores do modelo');
+  vi.mocked(publish).mockRejectedValueOnce(new Error('Falha'));
+  click('Publicar');
+  await advance();
+  const published = { ...server.published, model_id: 'claro' as const, overrides: { brand } };
+  expect(saveDraft).toHaveBeenLastCalledWith('t', published);
+  vi.mocked(publish).mockResolvedValueOnce({ ...server, published, version: 2 });
+  click('Tentar de novo');
+  await advance();
+  expect(publish).toHaveBeenLastCalledWith('t', 1);
+  expect(screen.getByRole('button', { name: 'Claro Minimal' }).getAttribute('aria-pressed')).toBe('true');
+});
