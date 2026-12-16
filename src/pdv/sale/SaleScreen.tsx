@@ -225,7 +225,7 @@ export function SaleScreen({ media, attempt: saved, deviceToken, onClosed, previ
   const [displayPix, setDisplayPix] = useState<Pix>();
   const openDisplay = useCustomerDisplay(!preview && ctx.register?.customerDisplayEnabled ? ctx.register.id : undefined,
     deviceToken, design && {name:ctx.storeName, logo:ctx.logoUrl, items:media ?? [],
-      design:{colors:design.colors,brand:design.brand,screensaver:design.screensaver}},
+      design:{type:design.type,colors:design.colors,brand:design.brand,screensaver:design.screensaver}},
     cart, coupon.discount, pix ? displayPix : undefined, receipt);
   useEffect(() => {
     if (preview) return;

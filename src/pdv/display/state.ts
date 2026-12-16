@@ -5,7 +5,7 @@ import type { PdvDesignResolved } from '../design/types';
 export type Branding = {
   name: string;
   logo: string | null;
-  design: Pick<PdvDesignResolved, 'brand' | 'colors' | 'screensaver'>;
+  design: Pick<PdvDesignResolved, 'brand' | 'colors' | 'screensaver' | 'type'>;
   items: Item[];
 };
 export type Pix = {
