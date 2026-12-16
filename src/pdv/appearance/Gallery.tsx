@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { useRef, useState } from 'react';
 import { checkContrast } from '../design/contrast';
 import { models } from '../design/models';
 import { PdvPreview } from './PdvPreview';
@@ -24,6 +25,11 @@ type Props = Pick<Fields, 'tenant'> & {
   choose: (id: Model, reset: boolean) => void;
 };
 export function Gallery({ tenant, d, disabled, choose }: Props) {
+  const cards = useRef<HTMLDivElement>(null);
+  function page(direction: number) {
+    const strip = cards.current!;
+    strip.scrollBy({ left: direction * strip.clientWidth * 0.85, behavior: 'smooth' });
+  }
   const [warning, warn] = useState<Model>();
   function select(id: Model, reset = false) {
     if (!reset && checkContrast(switchModel(d, id)).length) return warn(id);
@@ -33,13 +39,21 @@ export function Gallery({ tenant, d, disabled, choose }: Props) {
   return (
     <fieldset className="ap-gallery" disabled={disabled}>
       <legend>Escolha o modelo</legend>
-      <div className="ap-cards">
+      <div className="ap-navigation">
+        <button aria-label="Modelos anteriores" onClick={() => page(-1)}>
+          <ChevronLeft size={18} />
+        </button>
+        <button aria-label="Próximos modelos" onClick={() => page(1)}>
+          <ChevronRight size={18} />
+        </button>
+      </div>
+      <div ref={cards} className="ap-cards">
         {(Object.keys(models) as Model[]).map((id) => {
           const [name, audience] = labels[id];
           const active = d.model_id === id;
           const candidate = active ? d : switchModel(d, id);
           return (
-            <div key={id} className="ap-card">
+            <div key={id} className="ap-model">
               <div inert aria-hidden="true">
                 <PdvPreview
                   tenant={tenant}

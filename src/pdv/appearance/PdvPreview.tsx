@@ -35,10 +35,10 @@ const products = [
   categoryImage: null,
   photo:
     [
-      '/demo/cafe-doceria/placeholder.svg',
+      (globalThis.location?.origin ?? '') + '/demo/cafe-doceria/placeholder.svg',
       null,
-      '/demo/padaria/placeholder.svg',
-      '/demo/acai/placeholder.svg',
+      (globalThis.location?.origin ?? '') + '/demo/padaria/placeholder.svg',
+      (globalThis.location?.origin ?? '') + '/demo/acai/placeholder.svg',
     ][i] ?? null,
   groups: [],
 }));
@@ -77,7 +77,13 @@ function Frame({
   useLayoutEffect(() => {
     const el = box.current!;
     const fit = () =>
-      resize(Math.min(1, el.clientWidth / width, Math.max(320, window.innerHeight * 0.68) / height));
+      resize(
+        Math.min(
+          1,
+          Math.max(0, el.clientWidth - 16) / width,
+          Math.max(320, window.innerHeight * 0.68) / height,
+        ),
+      );
     fit();
     const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(fit) : null;
     observer?.observe(el);

@@ -133,6 +133,9 @@ export function SaleScreen({ media, attempt: saved, deviceToken, onClosed, previ
   const phone = layout === 'phone';
   const [step, setStep] = useState<Step>(() => attempt.current ? 'Pagamento' : 'Produtos');
   const paying = step === 'Pagamento';
+  const rail = !phone && slots?.categories === 'RAIL_LEFT';
+  const stage = !phone && slots?.shell === 'STAGE';
+  const Catalog = rail || stage ? 'div' : React.Fragment;
   const touchDrawer = !phone && slots?.catalog === 'BIG_TOUCH';
   const useMenu = phone || slots?.fkeys === 'MENU';
   const viewingCart = phone && step === 'Carrinho';
@@ -490,6 +493,7 @@ export function SaleScreen({ media, attempt: saved, deviceToken, onClosed, previ
     if (!covered) return;
     menu.current?.close();
     setCashOpen(false);
+    toggleDrawer(false);
     setReceipt(undefined);
     close();
     search('');
@@ -576,7 +580,7 @@ export function SaleScreen({ media, attempt: saved, deviceToken, onClosed, previ
       {!viewingCart && <aside className="sale-find">
         {!phone && !preview && deviceToken && <Modes key={session.id} onActive={setModeOpen} token={deviceToken} online={online} cash={openDrawer} paused={checkingOut || !!panel || !!covered} />}
         {phone && showItem && selected && !term && <CurrentItem line={selected} money={money} orderSubtotal={orderSubtotal} />}
-        {!grid && !term && (showItem && selected ? (
+        {(!grid || (stage && showItem)) && !term && (showItem && selected ? (
           <CurrentItem line={selected} money={money} orderSubtotal={orderSubtotal} />
         ) : (
           <div className="sale-logo">
@@ -639,57 +643,57 @@ export function SaleScreen({ media, attempt: saved, deviceToken, onClosed, previ
             {term && products.length > 0 && (
               <small aria-live="polite">Buscando em todas as categorias</small>
             )}
-            <div className="catalog-slots">
-            {grid && slots?.categories !== 'NONE' && products.length > 0 && (
-              <CategoryTabs tabs={tabs} active={term ? '' : category} onSelect={key => {
-                setCategory(key);
-                search('');
-              }} />
-            )}
-            {(grid || term) && !results.length ? (
-              <div className="sale-empty sale-no-results" id="sale-products" aria-live="polite">
-                {!products.length ? (
-                  <>
-                    <Package size={40} />
-                    <b>Nenhum produto cadastrado.</b>
-                    <span>Cadastre produtos no painel da loja.</span>
-                  </>
-                ) : (
-                  <>
-                    <SearchX size={40} />
-                    <b>Nenhum produto encontrado para “{query.trim()}”</b>
-                    <span>Confira o código ou tente parte do nome.</span>
-                  </>
-                )}
-              </div>
-            ) : grid ? (
-              <ProductGrid key={term || category} products={results} cursor={cursor} choose={choose} money={money} />
-            ) : term && (
-              <div className="sale-list">
-                {results.map((p, i) => (
-                  <button
-                    id={'suggestion-' + i}
-                    key={p.id}
-                    className="tile"
-                    aria-pressed={cursor === i}
-                    onClick={() => choose(p)}
-                  >
-                    <span>
-                      {p.name}
-                      <small>{p.sku || p.codes[0]}</small>
-                    </span>
-                    <strong>
-                      {money(p.priceCents)}/{p.unit}
-                    </strong>
-                  </button>
-                ))}
-              </div>
-            )}
-            </div>
+            <Catalog {...(rail || stage ? { className: 'catalog-slots' } : {})}>
+              {grid && slots?.categories !== 'NONE' && products.length > 0 && (
+                <CategoryTabs preview={!!preview} vertical={rail} icons={rail && slots?.shell === 'SIDE_RAIL'} tabs={tabs} active={term ? '' : category} onSelect={key => {
+                  setCategory(key);
+                  search('');
+                }} />
+              )}
+              {(grid || term) && !results.length ? (
+                <div className="sale-empty sale-no-results" id="sale-products" aria-live="polite">
+                  {!products.length ? (
+                    <>
+                      <Package size={40} />
+                      <b>Nenhum produto cadastrado.</b>
+                      <span>Cadastre produtos no painel da loja.</span>
+                    </>
+                  ) : (
+                    <>
+                      <SearchX size={40} />
+                      <b>Nenhum produto encontrado para “{query.trim()}”</b>
+                      <span>Confira o código ou tente parte do nome.</span>
+                    </>
+                  )}
+                </div>
+              ) : grid ? (
+                <ProductGrid key={term || category} products={results} cursor={cursor} choose={choose} money={money} />
+              ) : term && (
+                <div className="sale-list">
+                  {results.map((p, i) => (
+                    <button
+                      id={'suggestion-' + i}
+                      key={p.id}
+                      className="tile"
+                      aria-pressed={cursor === i}
+                      onClick={() => choose(p)}
+                    >
+                      <span>
+                        {p.name}
+                        <small>{p.sku || p.codes[0]}</small>
+                      </span>
+                      <strong>
+                        {money(p.priceCents)}/{p.unit}
+                      </strong>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </Catalog>
           </>
         )}
       </aside>}
-       {touchDrawer && <button className="accent order-toggle" aria-expanded={drawer}
+      {touchDrawer && <button className="accent order-toggle" aria-expanded={drawer}
         onClick={() => toggleDrawer(!drawer)}>{drawer ? 'Fechar pedido' : 'Pedido'} · {cart.lines.length} · {money(total)}</button>}
       {(!phone || viewingCart) && (!touchDrawer || drawer) && <article className="sale-order">
         {viewingCart && notice && <p role="status">{notice}</p>}
@@ -767,7 +771,7 @@ export function SaleScreen({ media, attempt: saved, deviceToken, onClosed, previ
           </>}
         </footer>
       </article>}
-       {!phone && useMenu && <div className="sale-tools">
+      {!phone && useMenu && <div className="sale-tools">
         <button className="tile" onClick={() => menu.current?.showModal()}><Menu /> Atalhos</button>
         {layout === 'tablet' && shortcut('F9')}
         {shortcut('F5')}
