@@ -37,6 +37,7 @@ import { ProductGrid } from './ProductGrid';
 import { CurrentItem } from './CurrentItem';
 import { HERO_REST_MS } from './hero';
 import './sale.css';
+import './models.css';
 
 const labels = {
   F2: 'Nova venda',
@@ -58,7 +59,7 @@ type Props = {
   onClosed?: () => void;
   media?: Branding["items"];
   design?: PdvDesignResolved;
-  preview?: { products: Product[]; grid: boolean; item: boolean };
+  preview?: { products: Product[]; grid: boolean; item: boolean; device?: ReturnType<typeof usePdvLayout>['layout'] };
   ctx: Partial<Pick<DeviceContext,'slug'|'deviceId'|'register'>> & Pick<DeviceContext, 'tenantId' | 'storeName' | 'deviceName' | 'logoUrl'>;
   session: Pick<CashSession, 'register'> & Partial<Pick<CashSession,'id'>>;
   operator: Pick<Operator, 'name'>;
@@ -83,7 +84,11 @@ function Clock() {
 }
 
 export function SaleScreen({ media, attempt: saved, deviceToken, onClosed, preview, covered, delivery, onSaleEnded, design, ctx, session, operator, online, cart, setCart, onLogout }: Props) {
-  const { layout, orientation } = usePdvLayout();
+  const device = usePdvLayout();
+  const layout = preview?.device ?? device.layout;
+  const orientation = preview?.device === 'tablet' ? 'portrait' : device.orientation;
+  const slots = design?.layout;
+  const [drawer, toggleDrawer] = useState(false);
   const logo = (design?.colors.mode === 'DARK' && design.brand.logo_dark) || design?.brand.logo || ctx.logoUrl;
   const [products, setProducts] = useState<Product[]>(preview?.products ?? []);
   const [labelFormat, setScale] = useState<ScaleFormat>();
@@ -128,6 +133,11 @@ export function SaleScreen({ media, attempt: saved, deviceToken, onClosed, previ
   const phone = layout === 'phone';
   const [step, setStep] = useState<Step>(() => attempt.current ? 'Pagamento' : 'Produtos');
   const paying = step === 'Pagamento';
+  const rail = !phone && slots?.categories === 'RAIL_LEFT';
+  const stage = !phone && slots?.shell === 'STAGE';
+  const Catalog = rail || stage ? 'div' : React.Fragment;
+  const touchDrawer = !phone && slots?.catalog === 'BIG_TOUCH';
+  const useMenu = phone || slots?.fkeys === 'MENU';
   const viewingCart = phone && step === 'Carrinho';
   const [camera, setCamera] = useState(false);
   const closeCamera = React.useCallback(() => setCamera(false), []);
@@ -210,7 +220,7 @@ export function SaleScreen({ media, attempt: saved, deviceToken, onClosed, previ
     const timer = setTimeout(() => setRecent(false), HERO_REST_MS);
     return () => clearTimeout(timer);
   }, [selected, preview, checkingOut]);
-  const matches = grid && !term ? filterByTab(allMatches, category) : allMatches;
+  const matches = grid && !term && slots?.categories !== 'NONE' ? filterByTab(allMatches, category) : allMatches;
   const results = grid ? matches : term ? matches.slice(0, 8) : [];
   const coupon = useCoupon(ctx.tenantId, cart, online && !preview);
   const orderSubtotal = subtotal(cart);
@@ -218,7 +228,7 @@ export function SaleScreen({ media, attempt: saved, deviceToken, onClosed, previ
   const [displayPix, setDisplayPix] = useState<Pix>();
   const openDisplay = useCustomerDisplay(!preview && ctx.register?.customerDisplayEnabled ? ctx.register.id : undefined,
     deviceToken, design && {name:ctx.storeName, logo:ctx.logoUrl, items:media ?? [],
-      design:{colors:design.colors,brand:design.brand,screensaver:design.screensaver}},
+      design:{type:design.type,colors:design.colors,brand:design.brand,screensaver:design.screensaver}},
     cart, coupon.discount, pix ? displayPix : undefined, receipt);
   useEffect(() => {
     if (preview) return;
@@ -416,6 +426,7 @@ export function SaleScreen({ media, attempt: saved, deviceToken, onClosed, previ
   useEffect(() => {
     if (preview || checkingOut) return;
     function keydown(e: KeyboardEvent) {
+      if (touchDrawer && drawer && e.key === 'Escape' && !checkingOut && !panel) return toggleDrawer(false);
       if (modeOpen || menu.current?.open || e.altKey || e.ctrlKey || e.metaKey || e.isComposing) return;
       if (e.key === 'F1') {
         e.preventDefault();
@@ -482,6 +493,7 @@ export function SaleScreen({ media, attempt: saved, deviceToken, onClosed, previ
     if (!covered) return;
     menu.current?.close();
     setCashOpen(false);
+    toggleDrawer(false);
     setReceipt(undefined);
     close();
     search('');
@@ -524,16 +536,7 @@ export function SaleScreen({ media, attempt: saved, deviceToken, onClosed, previ
   const cashButton = !preview && deviceToken && phone && (
     <button className="tile cash-trigger" disabled={!online} onClick={openDrawer}>Caixa <kbd>F1</kbd></button>
   );
-  const actions = (
-    <>
-      <nav className="sale-tabs">
-        {layout === 'desktop' && openDisplay && <button className="tile" onClick={openDisplay}>Tela do cliente</button>}
-        {layout !== 'desktop' && cashButton}
-        {(Object.keys(labels) as Key[]).filter(k => layout !== 'desktop' || (k !== 'F2' && k !== 'F9')).map(shortcut)}
-        <button className="tile" disabled title="Chega com a aprovação do gerente">
-          Desconto
-        </button>
-      </nav>
+  const status = (
       <div className="sale-status">
         <b>● {online ? 'Online' : 'Sem conexão'}</b>
         <span>Caixa {session.register.number} aberto</span>
@@ -553,10 +556,22 @@ export function SaleScreen({ media, attempt: saved, deviceToken, onClosed, previ
           Sair (trocar operador)
         </button>
       </div>
+  );
+  const actions = (
+    <>
+      <nav className="sale-tabs">
+        {layout === 'desktop' && openDisplay && <button className="tile" onClick={openDisplay}>Tela do cliente</button>}
+        {layout !== 'desktop' && cashButton}
+        {(Object.keys(labels) as Key[]).filter(k => layout !== 'desktop' || (k !== 'F2' && k !== 'F9')).map(shortcut)}
+        <button className="tile" disabled title="Chega com a aprovação do gerente">
+          Desconto
+        </button>
+      </nav>
+      {phone && status}
     </>
   );
   return (
-    <section ref={root} className="sale" data-pdv-layout={layout} data-motion={design?.motion} data-testid="pdv-ready">
+    <section ref={root} className="sale" data-pdv-layout={layout} data-tile={design?.shape.tile} data-motion={design?.motion} data-testid="pdv-ready">
       {phone && <header className="phone-steps">
         <button className="tile" aria-label="Menu" onClick={() => { closeCamera(); menu.current?.showModal(); }}><Menu /></button>
         <span>{viewingCart ? '2 · Carrinho' : '1 · Produtos'} / 3</span>
@@ -565,7 +580,7 @@ export function SaleScreen({ media, attempt: saved, deviceToken, onClosed, previ
       {!viewingCart && <aside className="sale-find">
         {!phone && !preview && deviceToken && <Modes key={session.id} onActive={setModeOpen} token={deviceToken} online={online} cash={openDrawer} paused={checkingOut || !!panel || !!covered} />}
         {phone && showItem && selected && !term && <CurrentItem line={selected} money={money} orderSubtotal={orderSubtotal} />}
-        {!grid && !term && (showItem && selected ? (
+        {(!grid || (stage && showItem)) && !term && (showItem && selected ? (
           <CurrentItem line={selected} money={money} orderSubtotal={orderSubtotal} />
         ) : (
           <div className="sale-logo">
@@ -628,55 +643,59 @@ export function SaleScreen({ media, attempt: saved, deviceToken, onClosed, previ
             {term && products.length > 0 && (
               <small aria-live="polite">Buscando em todas as categorias</small>
             )}
-            {grid && products.length > 0 && (
-              <CategoryTabs tabs={tabs} active={term ? '' : category} onSelect={key => {
-                setCategory(key);
-                search('');
-              }} />
-            )}
-            {(grid || term) && !results.length ? (
-              <div className="sale-empty sale-no-results" id="sale-products" aria-live="polite">
-                {!products.length ? (
-                  <>
-                    <Package size={40} />
-                    <b>Nenhum produto cadastrado.</b>
-                    <span>Cadastre produtos no painel da loja.</span>
-                  </>
-                ) : (
-                  <>
-                    <SearchX size={40} />
-                    <b>Nenhum produto encontrado para “{query.trim()}”</b>
-                    <span>Confira o código ou tente parte do nome.</span>
-                  </>
-                )}
-              </div>
-            ) : grid ? (
-              <ProductGrid key={term || category} products={results} cursor={cursor} choose={choose} money={money} />
-            ) : term && (
-              <div className="sale-list">
-                {results.map((p, i) => (
-                  <button
-                    id={'suggestion-' + i}
-                    key={p.id}
-                    className="tile"
-                    aria-pressed={cursor === i}
-                    onClick={() => choose(p)}
-                  >
-                    <span>
-                      {p.name}
-                      <small>{p.sku || p.codes[0]}</small>
-                    </span>
-                    <strong>
-                      {money(p.priceCents)}/{p.unit}
-                    </strong>
-                  </button>
-                ))}
-              </div>
-            )}
+            <Catalog {...(rail || stage ? { className: 'catalog-slots' } : {})}>
+              {grid && slots?.categories !== 'NONE' && products.length > 0 && (
+                <CategoryTabs preview={!!preview} vertical={rail} icons={rail && slots?.shell === 'SIDE_RAIL'} tabs={tabs} active={term ? '' : category} onSelect={key => {
+                  setCategory(key);
+                  search('');
+                }} />
+              )}
+              {(grid || term) && !results.length ? (
+                <div className="sale-empty sale-no-results" id="sale-products" aria-live="polite">
+                  {!products.length ? (
+                    <>
+                      <Package size={40} />
+                      <b>Nenhum produto cadastrado.</b>
+                      <span>Cadastre produtos no painel da loja.</span>
+                    </>
+                  ) : (
+                    <>
+                      <SearchX size={40} />
+                      <b>Nenhum produto encontrado para “{query.trim()}”</b>
+                      <span>Confira o código ou tente parte do nome.</span>
+                    </>
+                  )}
+                </div>
+              ) : grid ? (
+                <ProductGrid key={term || category} products={results} cursor={cursor} choose={choose} money={money} />
+              ) : term && (
+                <div className="sale-list">
+                  {results.map((p, i) => (
+                    <button
+                      id={'suggestion-' + i}
+                      key={p.id}
+                      className="tile"
+                      aria-pressed={cursor === i}
+                      onClick={() => choose(p)}
+                    >
+                      <span>
+                        {p.name}
+                        <small>{p.sku || p.codes[0]}</small>
+                      </span>
+                      <strong>
+                        {money(p.priceCents)}/{p.unit}
+                      </strong>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </Catalog>
           </>
         )}
       </aside>}
-      {(!phone || viewingCart) && <article className="sale-order">
+      {touchDrawer && <button className="accent order-toggle" aria-expanded={drawer}
+        onClick={() => toggleDrawer(!drawer)}>{drawer ? 'Fechar pedido' : 'Pedido'} · {cart.lines.length} · {money(total)}</button>}
+      {(!phone || viewingCart) && (!touchDrawer || drawer) && <article className="sale-order">
         {viewingCart && notice && <p role="status">{notice}</p>}
         {viewingCart && <div className="flex gap-2">{shortcut('F3')}{shortcut('F11')}</div>}
         <header>
@@ -752,13 +771,19 @@ export function SaleScreen({ media, attempt: saved, deviceToken, onClosed, previ
           </>}
         </footer>
       </article>}
-      {phone ? (
+      {!phone && useMenu && <div className="sale-tools">
+        <button className="tile" onClick={() => menu.current?.showModal()}><Menu /> Atalhos</button>
+        {layout === 'tablet' && shortcut('F9')}
+        {shortcut('F5')}
+      </div>}
+      {useMenu ? (
         <dialog ref={menu} className="sale-dialog sale-menu" aria-label="Menu da venda"
           onClick={e => { if ((e.target as Element).closest('button')) menu.current?.close(); }}>
           <button className="tile">Fechar menu</button>
           {actions}
         </dialog>
       ) : actions}
+      {!phone && status}
       {phone && <footer className="phone-total">
         <div><small>{cart.lines.length} {cart.lines.length === 1 ? 'item' : 'itens'} · Total</small>
           <strong>{money(total)}</strong></div>

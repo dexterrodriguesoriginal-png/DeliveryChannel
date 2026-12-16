@@ -61,14 +61,14 @@ export function parseDesign(doc: unknown, strict: boolean): PdvDesignResolved | 
     if (
       !object(doc) ||
       doc.schema_version !== 1 ||
-      doc.model_id !== 'classico' ||
+      typeof doc.model_id !== 'string' || !Object.hasOwn(models, doc.model_id) ||
       !Object.hasOwn(doc, 'overrides') ||
       (strict && Object.keys(doc).length !== 3)
     )
       return null;
     const json = JSON.stringify(doc);
     if (new TextEncoder().encode(json).length > 16384 || json.includes('\\u0000')) return null;
-    const result = merge(structuredClone(models[doc.model_id]), doc.overrides, strict) as PdvDesignResolved;
+    const result = merge(structuredClone(models[doc.model_id as keyof typeof models]), doc.overrides, strict) as PdvDesignResolved;
     return checkContrast(result).length ? null : result;
   } catch {
     return null;

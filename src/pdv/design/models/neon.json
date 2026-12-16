@@ -1,0 +1,70 @@
+{
+  "layout": {
+    "shell": "TOP_TABS",
+    "order_side": "RIGHT",
+    "catalog": "GRID",
+    "categories": "CHIPS",
+    "total": "FLOATING",
+    "fkeys": "BAR",
+    "rest_panel": "PRODUCTS",
+    "density": "COMFORT",
+    "grid_columns": 4
+  },
+  "shape": {
+    "radius": 20,
+    "tile": "OUTLINE",
+    "elevation": 0,
+    "borders": true
+  },
+  "type": {
+    "family": "system-ui",
+    "scale": 1,
+    "total_size": 6.0,
+    "numeric": "TABULAR"
+  },
+  "colors": {
+    "mode": "DARK",
+    "background": "#0c0521",
+    "panel": "#211337",
+    "text": "#f4edff",
+    "muted": "#cfd6e8",
+    "primary": "#36ffe0",
+    "primaryText": "#0c0521",
+    "danger": "#462d19",
+    "dangerText": "#ffe0ac",
+    "accent": "#36ffe0",
+    "accentText": "#0c0521",
+    "card": "#211337",
+    "cardText": "#f4edff",
+    "price": "#36ffe0",
+    "status": "#f4edff",
+    "success": "#36ffe0"
+  },
+  "motion": "LIVELY",
+  "brand": {
+    "logo": null,
+    "logo_dark": null,
+    "name": "",
+    "tagline": ""
+  },
+  "screensaver": {
+    "content": "LOGO",
+    "timeout_seconds": 30,
+    "after_sale_seconds": 5,
+    "sound": "MUTED",
+    "volume": 50,
+    "logo": {
+      "show_name": true,
+      "show_tagline": true,
+      "motion": "FLOAT"
+    },
+    "images": {
+      "image_seconds": 6,
+      "shuffle": false,
+      "show_logo_corner": true
+    },
+    "video": {
+      "slide_id": null
+    }
+  }
+}

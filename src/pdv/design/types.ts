@@ -10,7 +10,7 @@ export const choices = {
   rest_panel: ['LOGO', 'PRODUCTS'],
   density: ['COMFORT', 'COMPACT'],
   tile: ['CARD', 'FLAT', 'OUTLINE', 'PHOTO_FULL'],
-  family: ['inherit', 'system-ui', 'Arial', 'Inter', 'Roboto'],
+  family: ['inherit', 'system-ui', 'Arial', 'Inter', 'Roboto', 'serif', 'monospace'],
   numeric: ['TABULAR', 'MONO'],
   mode: ['DARK', 'LIGHT'],
   motion: ['NONE', 'SUBTLE', 'LIVELY'],
@@ -46,6 +46,6 @@ type PartialTree<T> = { [K in keyof T]?: T[K] extends object ? PartialTree<T[K]>
 export type PdvDesignOverrides = PartialTree<PdvDesignResolved>;
 export interface PdvDesign {
   schema_version: 1;
-  model_id: 'classico';
+  model_id: keyof typeof import('./models').models;
   overrides: PdvDesignOverrides;
 }

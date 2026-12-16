@@ -1,3 +1,5 @@
+import { Gallery } from './Gallery';
+import { switchModel } from './state';
 import { useState, useEffect, useMemo } from 'react';
 import { Undo2, Redo2, Palette, CloudCheck } from 'lucide-react';
 import { useToast } from '../../context/ToastContext';
@@ -126,7 +128,7 @@ export function Editor({ tenant, server, media: seed }: Store & { server: Admin;
   const fields = {
     tenant,
     d,
-    change: (next: typeof d) => {
+    change: (next: Fields['d']) => {
       fail('');
       set((prev) => edit(prev, next));
     },
@@ -165,6 +167,10 @@ export function Editor({ tenant, server, media: seed }: Store & { server: Admin;
           </button>
         </div>
       </header>
+      <Gallery tenant={tenant} d={d} disabled={locked || !!busy} choose={(model, reset) => {
+        fail('');
+        set(edit(s, switchModel(d, model, reset), model, reset));
+      }} />
       <div className="ap-row ap-mobile">
         <button aria-pressed={!preview} onClick={() => view(false)}>
           Controles
