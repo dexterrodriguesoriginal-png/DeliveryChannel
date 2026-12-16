@@ -181,7 +181,7 @@ export function CashAdmin({ tenant }: { tenant: string }) {
       <nav aria-label="Gestão de caixas">
         {tabs.map(([name, Icon], i) =>
           i === 2 && !access.reconcile ? null : (
-            <button type="button" key={name} aria-pressed={tab === i} onClick={() => select(i)}>
+            <button id={i === 2 ? "pdv-rules" : undefined} type="button" key={name} aria-pressed={tab === i} onClick={() => select(i)}>
               <Icon size={18} />
               {name}
             </button>

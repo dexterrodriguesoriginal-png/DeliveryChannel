@@ -74,7 +74,7 @@ export function PdvRegistersPanel({ tenantId, canManage, repository = defaultRep
             <p className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-semibold tracking-wide ring-1 ring-inset ring-white/15">
               <Sparkles className="h-3.5 w-3.5" /> PDV novo
             </p>
-            <h3 id="pdv-registers-title" className="mt-3 text-2xl font-bold tracking-tight">Caixas e aparelhos</h3>
+            <h3 tabIndex={-1} id="pdv-registers-title" className="mt-3 text-2xl font-bold tracking-tight">Caixas e aparelhos</h3>
             <p className="mt-1 text-sm text-slate-200/90">Cadastre seus caixas e conecte computadores, tablets ou celulares com um código de 8 letras — sem senha da loja no aparelho.</p>
           </div>
           {canManage && (

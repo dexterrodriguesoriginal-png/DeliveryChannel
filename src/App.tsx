@@ -760,7 +760,7 @@ function AppContent() {
       case 'est-team':
         return <TeamPage />;
       case 'est-settings':
-        return <SettingsPage />;
+        return <SettingsPage tab={activeSubTab} />;
       case 'est-modules':
         return <ModulesPage onNavigate={setActiveTab} onNavigateRoute={openPanelRoute} />;
       case 'est-kitchen':
