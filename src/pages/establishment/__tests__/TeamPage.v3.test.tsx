@@ -10,6 +10,7 @@ const h = vi.hoisted(() => ({
   tools: { waiter: true, kitchen: true },
   settings: { listTools: vi.fn(), listPermissions: vi.fn(), setPermission: vi.fn() },
   members: [] as any[], directory: [] as any[] | null,
+  migration: vi.fn(),
   modules: [] as any[],
   toast: vi.fn(),
   team: { listTeamMembers: vi.fn(), listPendingInvites: vi.fn(), createInvite: vi.fn(), removeTeamMember: vi.fn(), revokeInvite: vi.fn(), resendInvite: vi.fn() },
@@ -21,6 +22,7 @@ vi.mock('../../../repositories/storeTeamRepository', () => ({ storeTeamRepositor
 vi.mock('../../../repositories/teamRepository', () => ({ teamRepository: h.team }));
 vi.mock('../../../repositories/waiterV2Repository', () => ({ waiterV2Repository: h.waiter, WaiterAdminError: class extends Error {} }));
 vi.mock('../../../repositories/staffRepository', () => ({ staffRepository: { list: vi.fn().mockResolvedValue([]) } }));
+vi.mock('../../../pdv/cutover', () => ({ migration: h.migration }));
 vi.mock('../../../repositories/tenantModuleRepository', () => ({ tenantModuleRepository: { getForTenant: vi.fn(async () => ({ available: true, modules: h.modules, businessType: null })) } }));
 vi.mock('../../../components/establishment/WaiterPhonePairingCard', () => ({ WaiterPhonePairingCard: () => null }));
 vi.mock('../../../components/establishment/WaiterAccessBlock', () => ({ WaiterAccessBlock: () => null }));
@@ -338,6 +340,7 @@ describe('Entrega 1.1: diretório, abas e convites', () => {
 
 describe('PDV v2: painel Funcionários segue o interruptor pdv_v2', () => {
   it('não aparece com o interruptor desligado, mesmo com a migração', async () => {
+    h.migration.mockResolvedValue({enabled:false, allowlisted:false});
     h.modules = [{ key: 'pos', enabled: true, config: {} }];
     render(<TeamPage />);
     await screen.findByText('Equipe & Permissões da Loja');
@@ -345,8 +348,17 @@ describe('PDV v2: painel Funcionários segue o interruptor pdv_v2', () => {
     expect(screen.queryByTestId('staff-panel')).toBeNull();
   });
   it('aparece com pos ligado e pdv_v2 = true', async () => {
+    h.migration.mockResolvedValue({enabled:true, allowlisted:false});
     h.modules = [{ key: 'pos', enabled: true, config: { pdv_v2: true } }];
     render(<TeamPage />);
     expect(await screen.findByTestId('staff-panel')).toBeTruthy();
   });
+});
+
+it('mostra funcionários e selo durante o preparo', async () => {
+  h.modules = [{ key: 'pos', enabled: true, config: {} }];
+  h.migration.mockResolvedValue({ enabled: false, allowlisted: true });
+  render(<TeamPage />);
+  expect(await screen.findByTestId('staff-panel')).toBeTruthy();
+  expect(screen.getByText(/Preparando o PDV novo/)).toBeTruthy();
 });

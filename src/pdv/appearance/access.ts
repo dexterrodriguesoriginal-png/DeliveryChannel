@@ -1,8 +1,9 @@
 import { useState, useEffect } from 'react';
 import { supabase } from '../../lib/supabase';
-import { usePdvV2Status } from '../usePdvV2';
-export function useAppearanceAccess(id?: string, role?: string | null) {
-  const enabled = usePdvV2Status(id);
+import { usePdvSetup } from '../usePdvSetup';
+export function useAppearanceState(id?: string, role?: string | null) {
+  const mode = usePdvSetup(id, role);
+  const enabled = mode === 'enabled' || mode === 'preparing';
   const [result, set] = useState<{ id: string; role: string; allowed: boolean }>();
   useEffect(() => {
     let live = true;
@@ -23,11 +24,18 @@ export function useAppearanceAccess(id?: string, role?: string | null) {
     };
   }, [enabled, id, role]);
   if (
-    enabled === null ||
+    mode === null ||
     (enabled &&
       (role === 'OWNER' || role === 'MANAGER') &&
       (!result || result.id !== id || result.role !== role))
   )
-    return null;
-  return enabled && result?.id === id && result?.role === role && result?.allowed === true;
+    return { allowed: null, mode };
+  return {
+    mode,
+    allowed: enabled && result?.id === id && result?.role === role && result?.allowed === true,
+  };
+}
+
+export function useAppearanceAccess(id?: string, role?: string | null) {
+  return useAppearanceState(id, role).allowed;
 }
