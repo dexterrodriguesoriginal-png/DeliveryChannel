@@ -12,11 +12,6 @@ const categories = [
   { category: 'Padaria', categoryColor: '#F5C16A' },
   { category: 'Bebidas', categoryColor: '#14766B' },
 ].map((category, i) => ({ ...category, categoryId: String(i), categoryOrder: i }));
-const photos: Record<number, string> = {
-  0: 'photo-1495474472287-4d71bcdd2085',
-  2: 'photo-1555507036-ab1f4038808a',
-  3: 'photo-1600271886742-f049cd451bba',
-};
 const prices = [650, 490, 1250, 990, 1150, 850, 590, 400];
 const products = [
   'Café coado',
@@ -38,7 +33,13 @@ const products = [
   codes: [],
   ...categories[[0, 1, 1, 2, 0, 1, 0, 2][i]],
   categoryImage: null,
-  photo: photos[i] ? 'https://images.unsplash.com/' + photos[i] + '?w=360&fit=crop' : null,
+  photo:
+    [
+      '/demo/cafe-doceria/placeholder.svg',
+      null,
+      '/demo/padaria/placeholder.svg',
+      '/demo/acai/placeholder.svg',
+    ][i] ?? null,
   groups: [],
 }));
 const lines = products
@@ -49,7 +50,17 @@ const sizes = [
   ['Tablet', 820, 1024, Tablet],
   ['Celular', 390, 844, Smartphone],
 ] as const;
-function Frame({ width, height, children }: { width: number; height: number; children: ReactNode }) {
+function Frame({
+  title,
+  width,
+  height,
+  children,
+}: {
+  title: string;
+  width: number;
+  height: number;
+  children: ReactNode;
+}) {
   const box = useRef<HTMLDivElement>(null);
   const frame = useRef<HTMLIFrameElement>(null);
   const [body, set] = useState<HTMLElement>();
@@ -80,7 +91,7 @@ function Frame({ width, height, children }: { width: number; height: number; chi
     <div ref={box} className="ap-frame">
       <div style={{ width: width * scale, height: height * scale }}>
         <iframe
-          title="Prévia do caixa"
+          title={title}
           tabIndex={-1}
           ref={frame}
           style={{
@@ -97,9 +108,17 @@ function Frame({ width, height, children }: { width: number; height: number; chi
     </div>
   );
 }
-export function PdvPreview({ tenant, d, items, idle }: Display & { idle: boolean }) {
+export function PdvPreview({
+  tenant,
+  d,
+  items,
+  idle,
+  thumbnail,
+}: Display & { idle: boolean; thumbnail?: string }) {
   const [device, pick] = useState(0);
-  const [mode, simulate] = useState(0);
+  const [mode, simulate] = useState(
+    thumbnail ? (d.layout.shell === 'STAGE' ? 2 : d.type.family === 'serif' ? 1 : 3) : 0,
+  );
   const [visible, setVisible] = useState(false);
   useEffect(() => {
     setVisible(false);
@@ -112,6 +131,45 @@ export function PdvPreview({ tenant, d, items, idle }: Display & { idle: boolean
   const [, width, height] = sizes[device];
   const { style, attributes } = designToCssVars(d);
   const grid = mode === 3 || (mode === 0 && d.layout.rest_panel === 'PRODUCTS');
+  const frame = (
+    <Frame title={thumbnail ?? 'Prévia do caixa'} width={width} height={height}>
+      <main
+        data-testid="pdv-device"
+        className="sale-frame"
+        inert
+        style={{ ...style, ...{ '--brand': tenant.theme.primaryColor } }}
+        {...attributes}
+      >
+        {visible ? (
+          <SaverView tenant={tenant} d={silent} items={items} />
+        ) : (
+          <SaleScreen
+            key={mode + String(grid)}
+            design={d}
+            preview={{
+              products,
+              device: (['desktop', 'tablet', 'phone'] as const)[device],
+              grid: device === 2 || grid,
+              item: mode === 2,
+            }}
+            ctx={{
+              tenantId: tenant.id,
+              storeName: tenant.name,
+              deviceName: 'Balcão',
+              logoUrl: tenant.theme.logoUrl ?? null,
+            }}
+            session={{ register: { number: 1, id: '1', name: 'Balcão' } }}
+            operator={{ name: 'Marina' }}
+            online
+            cart={mode === 0 ? { lines: [] } : { lines, selected: mode === 2 ? '2' : '0' }}
+            setCart={() => {}}
+            onLogout={() => {}}
+          />
+        )}
+      </main>
+    </Frame>
+  );
+  if (thumbnail) return frame;
   return (
     <section className="ap-preview">
       <div className="ap-row">
@@ -136,31 +194,7 @@ export function PdvPreview({ tenant, d, items, idle }: Display & { idle: boolean
         ]}
         onChange={simulate}
       />
-      <Frame width={width} height={height}>
-        <main data-testid="pdv-device" className="sale-frame" inert style={style} {...attributes}>
-          {visible ? (
-            <SaverView tenant={tenant} d={silent} items={items} />
-          ) : (
-            <SaleScreen
-              key={mode + String(grid)}
-              design={d}
-              preview={{ products, grid, item: mode === 2 }}
-              ctx={{
-                tenantId: tenant.id,
-                storeName: tenant.name,
-                deviceName: 'Balcão',
-                logoUrl: tenant.theme.logoUrl ?? null,
-              }}
-              session={{ register: { number: 1, id: '1', name: 'Balcão' } }}
-              operator={{ name: 'Marina' }}
-              online
-              cart={mode === 0 ? { lines: [] } : { lines, selected: mode === 2 ? '2' : '0' }}
-              setCart={() => {}}
-              onLogout={() => {}}
-            />
-          )}
-        </main>
-      </Frame>
+      {frame}
       <small>
         {width} × {height} px · Dados de exemplo
         {idle &&
