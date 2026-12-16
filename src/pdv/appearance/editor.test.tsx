@@ -19,7 +19,7 @@ vi.mock('../../lib/supabase', () => ({
   },
 }));
 vi.mock('../device/pdvDeviceApi', () => ({ pdvClient: h.operator }));
-vi.mock('../usePdvV2', () => ({ usePdvV2Status: h.flag }));
+vi.mock('../usePdvSetup', () => ({ usePdvSetup: h.flag }));
 vi.mock('../../context/ToastContext', () => ({ useToast: () => ({ showToast: h.toast }) }));
 vi.mock('../design/pdvDesignApi', () => ({
   saveDraft: vi.fn(),
@@ -84,12 +84,12 @@ it('desfaz e refaz sem alterar a base e bloqueia contraste insuficiente', () => 
   expect(dirty(move(next, true))).toBe(false);
   expect(move(move(next, true), false).current).toEqual(next.current);
 });
-it('exige interruptor e permissão', async () => {
-  h.flag.mockReturnValue(false);
+it('exige liberação e permissão', async () => {
+  h.flag.mockReturnValue('hidden');
   const hook = renderHook(() => useAppearanceAccess('t', 'MANAGER'));
   expect(hook.result.current).toBe(false);
   expect(h.rpc).not.toHaveBeenCalled();
-  h.flag.mockReturnValue(true);
+  h.flag.mockReturnValue('preparing');
   h.rpc.mockResolvedValue({ data: false });
   await act(async () => hook.rerender());
   expect(hook.result.current).toBe(false);

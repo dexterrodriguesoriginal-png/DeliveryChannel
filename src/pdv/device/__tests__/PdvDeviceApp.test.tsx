@@ -168,6 +168,7 @@ it('nega acesso antes de consultar o caixa', async () => {
 it('distingue interruptor desligado de revogação', async () => {
   api.context.mockRejectedValue(new PdvError('Desativado', 'PDV_V2_DISABLED'));
   mount();
-  expect(await screen.findByText(/PDV desativado/)).toBeTruthy();
+  expect(await screen.findByText('Aparelho pareado. O PDV novo ainda não foi ativado nesta loja.')).toBeTruthy();
+  expect(screen.getByRole('button', {name: 'Tentar de novo'})).toBeTruthy();
   expect(api.forget).not.toHaveBeenCalled();
 });
