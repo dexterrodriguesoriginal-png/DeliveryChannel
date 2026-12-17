@@ -1,3 +1,6 @@
+import { TotemPendingPayments } from "../../components/establishment/TotemPendingPayments";
+import { FrontDesk } from '../../pdv/FrontDesk';
+import { usePdvV2Status } from '../../pdv/usePdvV2';
 import { DriverOffersContext, DriverOfferStatus } from '../../components/dispatch/DriverOfferStatus';
 import { useOwnerDriverOffers } from '../../hooks/useOwnerDriverOffers';
 import { driverOfferRepository } from '../../repositories/driverOfferRepository';
@@ -262,6 +265,7 @@ const OrdersPageContent: React.FC<OrdersPageProps> = ({ activeTab: requestedTab,
 
   // Impressão Térmica 80mm & Frente de Caixa PDV
   const [orderToPrint, setOrderToPrint] = useState<Order | null>(null);
+  const pdvV2 = usePdvV2Status(activeTenant?.id);
   const [isPDVOpen, setIsPDVOpen] = useState(false);
   // Atalho "PDV / Caixa" de Minhas ferramentas: /#/painel/est-orders?tab=pdv abre o caixa direto.
   const pdvShortcut = requestedTab === 'pdv';
@@ -1259,6 +1263,11 @@ const OrdersPageContent: React.FC<OrdersPageProps> = ({ activeTab: requestedTab,
       <div className="flex-1 min-w-0 h-full min-h-0 overflow-hidden flex flex-col">
         <header className="shrink-0 border-b border-slate-200/80 bg-white px-3 py-3">
           <h1 className="sr-only">Pedidos</h1>
+          {pdvV2 && !isPDVOpen && activeTenant && (
+            <div className="max-h-48 overflow-auto empty:hidden">
+              <TotemPendingPayments key={activeTenant.id} tenantId={activeTenant.id} bannerSlug={activeTenant.slug ?? ""} />
+            </div>
+          )}
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2">
               <span className="text-[10px] font-semibold tracking-wider text-slate-400 max-[1100px]:hidden">PERÍODO</span>
@@ -1677,7 +1686,10 @@ const OrdersPageContent: React.FC<OrdersPageProps> = ({ activeTab: requestedTab,
       />
 
       {/* Frente de Caixa PDV */}
-      {isModuleEnabled('pos') && (
+      {isModuleEnabled('pos') && isPDVOpen && pdvV2 && activeTenant && (
+        <FrontDesk slug={activeTenant.slug} key={activeTenant.id} tenant={activeTenant.id} manager={canManageArchive} onClose={closePDV} />
+      )}
+      {isModuleEnabled('pos') && pdvV2 === false && (
         <PDVModal
           isOpen={isPDVOpen}
           tenantId={activeTenant?.id || ''}

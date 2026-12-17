@@ -254,8 +254,12 @@ function Drawer({
               {time(s.opened_at, true)} — {s.closed_at ? time(s.closed_at, true) : 'Em andamento'}
             </small>
             <div className="ca-balance">
-              <small>{s.sale_count} vendas</small>
-              <strong>{brl(s.total)}</strong>
+              <small>{s.sale_count-(s.receipts?.orders ?? 0)} vendas</small>
+              <strong>{brl(Math.round((s.total-(s.receipts?.tab_total ?? 0)-(s.receipts?.order_total ?? 0))*100)/100)}</strong>
+              {s.receipts && <>
+                <small>Recebimentos de mesas/comandas ({s.receipts.tabs}) · {brl(s.receipts.tab_total ?? 0)}</small>
+                <small>Recebimentos de pedidos ({s.receipts.orders}) · {brl(s.receipts.order_total ?? 0)}</small>
+              </>}
               <small>Devoluções ({s.return_count ?? 0}) · {brl(s.return_total ?? 0)}</small>
               <small>
                 Fundo {brl(s.opening_float)} · Sangrias {brl(s.withdrawal)} · Suprimentos {brl(s.supply)}

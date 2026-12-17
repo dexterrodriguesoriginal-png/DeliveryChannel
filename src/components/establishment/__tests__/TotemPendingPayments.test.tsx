@@ -41,3 +41,14 @@ describe('aprovação manual no PDV', () => {
     expect(print).not.toHaveBeenCalled();
   });
 });
+
+it('faixa de Pedidos mostra instalação apenas com pendências', async () => {
+  vi.mocked(totemAccessRepository.listPendingPayments).mockResolvedValueOnce([]).mockResolvedValueOnce([
+    { orderId: 'order3', total: 10, createdAt: '', expiresAt: '', status: 'awaiting', autoPrintStore: false },
+  ]);
+  const { rerender } = render(<TotemPendingPayments tenantId="empty" bannerSlug="loja" />);
+  expect(screen.queryByTestId('instalar-totem')).toBeNull();
+  rerender(<TotemPendingPayments tenantId="tenant1" bannerSlug="loja" />);
+  await screen.findByText('Confirmar pagamento');
+  expect(screen.getByTestId('instalar-totem')).toBeTruthy();
+});

@@ -1,3 +1,4 @@
+import { InstalarTotemButton } from "./InstalarTotemButton";
 import { useEffect, useState } from 'react';
 import { isSupabaseConfigured } from '../../lib/supabase';
 import { totemAccessRepository } from '../../repositories/totemAccessRepository';
@@ -8,7 +9,7 @@ import { themeToTokens } from '../../lib/theme/themeEngine';
 type Pending = { orderId: string; total: number; createdAt: string; expiresAt: string; status: string; autoPrintStore: boolean };
 
 /** Staff-authenticated PDV queue; the server checks the tenant and permissions again on approval. */
-export function TotemPendingPayments({ tenantId }: { tenantId: string }) {
+export function TotemPendingPayments({ tenantId, bannerSlug }: { tenantId: string; bannerSlug?: string }) {
   const { activeTenant } = useAuth();
   const palette = themeToTokens(activeTenant?.id === tenantId ? activeTenant.theme : null).palette;
   const confirmStyle = { backgroundColor: palette.buttonBg, color: palette.buttonText };
@@ -36,7 +37,7 @@ export function TotemPendingPayments({ tenantId }: { tenantId: string }) {
     const handle = window.setInterval(load, 5000);
     return () => { alive = false; window.clearInterval(handle); };
   }, [tenantId]);
-  if (!isSupabaseConfigured) return null;
+  if (!isSupabaseConfigured || (bannerSlug !== undefined && !pending.length && !receipt)) return null;
   return (
     <section data-testid="totem-pdv-payments" className="p-3 border rounded-xl space-y-2">
       {receipt && <style>{`@media print {
@@ -51,6 +52,7 @@ export function TotemPendingPayments({ tenantId }: { tenantId: string }) {
         <p>Total: {formatBRL(receipt.total)}</p>
         <p>Não é documento fiscal</p>
       </div>}
+      {bannerSlug && <InstalarTotemButton slug={bannerSlug} />}
       <h3 className="font-bold text-sm">Aguardando pagamento no totem</h3>
       <p className="text-xs">Confirme somente depois da aprovação na maquininha ao lado do totem.</p>
       {pending.map(item => (

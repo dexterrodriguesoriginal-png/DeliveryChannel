@@ -1,4 +1,6 @@
 // @vitest-environment happy-dom
+import { models } from '../design/models';
+import { keyBuffer, type Delivery } from '../screensaver/keyBuffer';
 import { scaleApi } from '../../repositories/pdvScaleRepository';
 vi.mock('../../repositories/pdvScaleRepository', () => ({
   scaleApi: {
@@ -885,4 +887,26 @@ it('F6 preserva o carrinho e permite voltar dos passos sem perder quantidades', 
   cancel();
   expect((screen.getByLabelText('A devolver Pão') as HTMLInputElement).value).toBe('0,125');
   find.mockRestore();
+});
+
+it.each(Object.entries(models))('%s alterna F9 e recebe leitura completa do protetor', async (_, design) => {
+  const delivery = React.createRef<Delivery>();
+  const setCart = vi.fn();
+  const { container } = render(<SaleScreen design={design} delivery={delivery}
+    ctx={{ tenantId: 't', storeName: 'Loja', logoUrl: null, deviceName: 'Balcão' }}
+    operator={operator} session={{ register: { id: 'c', name: 'Principal', number: 1 } }}
+    cart={emptyCart} setCart={setCart} online onLogout={vi.fn()} />);
+  await waitFor(() => expect(screen.queryByLabelText('Carregando produtos')).toBeNull());
+  const grid = () => !!container.querySelector('.sale-grid');
+  const before = grid();
+  key('F9');
+  expect(grid()).toBe(!before);
+  const buffer = keyBuffer((...args) => delivery.current!(...args));
+  act(() => buffer.push(new KeyboardEvent('keydown', { key: 'F9' })));
+  expect(grid()).toBe(before);
+  act(() => {
+    for (const k of [...'123456', 'Enter']) buffer.push(new KeyboardEvent('keydown', { key: k }));
+  });
+  expect(setCart.mock.calls.at(-1)?.[0].lines[0].product.id).toBe('m');
+  buffer.dispose();
 });

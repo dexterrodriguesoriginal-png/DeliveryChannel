@@ -19,7 +19,7 @@ vi.mock('../../lib/supabase', () => ({
   },
 }));
 vi.mock('../device/pdvDeviceApi', () => ({ pdvClient: h.operator }));
-vi.mock('../usePdvV2', () => ({ usePdvV2Status: h.flag }));
+vi.mock('../usePdvSetup', () => ({ usePdvSetup: h.flag }));
 vi.mock('../../context/ToastContext', () => ({ useToast: () => ({ showToast: h.toast }) }));
 vi.mock('../design/pdvDesignApi', () => ({
   saveDraft: vi.fn(),
@@ -84,12 +84,12 @@ it('desfaz e refaz sem alterar a base e bloqueia contraste insuficiente', () => 
   expect(dirty(move(next, true))).toBe(false);
   expect(move(move(next, true), false).current).toEqual(next.current);
 });
-it('exige interruptor e permissão', async () => {
-  h.flag.mockReturnValue(false);
+it('exige liberação e permissão', async () => {
+  h.flag.mockReturnValue('hidden');
   const hook = renderHook(() => useAppearanceAccess('t', 'MANAGER'));
   expect(hook.result.current).toBe(false);
   expect(h.rpc).not.toHaveBeenCalled();
-  h.flag.mockReturnValue(true);
+  h.flag.mockReturnValue('preparing');
   h.rpc.mockResolvedValue({ data: false });
   await act(async () => hook.rerender());
   expect(hook.result.current).toBe(false);
@@ -256,4 +256,30 @@ it('bloqueia validade invertida e salva horários locais em ISO', async () => {
       p_ends_at: new Date('2027-03-02T13:00').toISOString(),
     }),
   );
+});
+
+it('troca de modelo preserva a marca e as cores, avisa sobre contraste e permite publicar após erro', async () => {
+  vi.useFakeTimers();
+  vi.stubGlobal('confirm', () => true);
+  const brand = { name: 'Café', logo: 'https://example.invalid/logo.svg' };
+  const draft = { ...server.published, overrides: { brand, colors: { text: '#ffffff' } } };
+  render(<Editor server={{ ...server, draft }} media={[]} tenant={tenant} />);
+  expect(screen.getAllByTitle(/^Miniatura/)).toHaveLength(10);
+  vi.mocked(saveDraft).mockImplementation(async (_, doc) => ({ ...server, version: 1, draft: doc }));
+  click('Neon');
+  await advance(1600);
+  expect(saveDraft).toHaveBeenCalledWith('t', { ...draft, model_id: 'neon' });
+  click('Claro Minimal');
+  expect(screen.getByRole('alert').textContent).toContain('contraste');
+  click('Usar as cores do modelo');
+  vi.mocked(publish).mockRejectedValueOnce(new Error('Falha'));
+  click('Publicar');
+  await advance();
+  const published = { ...server.published, model_id: 'claro' as const, overrides: { brand } };
+  expect(saveDraft).toHaveBeenLastCalledWith('t', published);
+  vi.mocked(publish).mockResolvedValueOnce({ ...server, published, version: 2 });
+  click('Tentar de novo');
+  await advance();
+  expect(publish).toHaveBeenLastCalledWith('t', 1);
+  expect(screen.getByRole('button', { name: 'Claro Minimal' }).getAttribute('aria-pressed')).toBe('true');
 });
