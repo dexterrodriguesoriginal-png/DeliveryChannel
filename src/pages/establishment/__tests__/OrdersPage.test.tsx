@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Order, OrderStatus } from '../../../types';
 
 const mocks = vi.hoisted(() => ({
+  v2: false as boolean | null,
   auth: {
     activeTenant: { id: 'tenant-1', name: 'Loja', settings: {} },
     securityContext: {}, availableTenants: [], activeRole: 'OWNER',
@@ -15,6 +16,7 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock('../../../context/AuthContext', () => ({ useAuth: () => mocks.auth }));
 vi.mock('../../../context/ToastContext', () => ({ useToast: () => ({ showToast: mocks.showToast }) }));
+vi.mock('../../../pdv/usePdvV2', () => ({ usePdvV2Status: () => mocks.v2 }));
 vi.mock('../../../hooks/useModules', () => ({ useModules: () => ({ isModuleEnabled: () => true }) }));
 vi.mock('../../../lib/supabase', () => ({ supabase: {}, isSupabaseConfigured: false }));
 vi.mock('../../../repositories/orderRepository', () => ({ orderRepository: {
@@ -34,7 +36,7 @@ vi.mock('../../../repositories/driverOfferRepository', () => ({ driverOfferRepos
 vi.mock('../../../lib/orders/newOrderAlarm', () => ({ useNewOrderAlarm: () => ({}) }));
 vi.mock('../../../components/pickup/ArrivalQueuePanel', () => ({ ArrivalQueuePanel: () => null }));
 vi.mock('../../../components/pickup/PickupHandoverModal', () => ({ PickupHandoverModal: () => null }));
-vi.mock('../../../components/establishment/PDVModal', () => ({ PDVModal: () => null }));
+vi.mock('../../../components/establishment/PDVModal', () => ({ PDVModal: ({isOpen}: {isOpen:boolean}) => isOpen ? 'PDV legado' : null }));
 vi.mock('../../../components/establishment/ThermalReceiptModal', () => ({ ThermalReceiptModal: () => null }));
 vi.mock('../../../components/chat/OrderChat', () => ({ OrderChat: () => null }));
 vi.mock('../../../components/establishment/orders/DeliveryDisputesPanel', () => ({ DeliveryDisputesPanel: () => null }));
@@ -58,6 +60,7 @@ const render = async (tab = 'ALL') => { await act(async () => { root.render(<Ord
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mocks.v2 = false;
   localStorage.clear(); sessionStorage.clear();
   window.history.replaceState(null, '', '/');
   mocks.auth.activeRole = 'OWNER';
@@ -581,3 +584,18 @@ describe('card compacto e painel lateral de detalhes', () => {
   });
 });
 
+
+it.each(['ALL','pdv'])('roteia abertura pelo botão ou atalho %s depois da carga', async tab => {
+  mocks.v2 = null;
+  await render(tab);
+  if (tab === 'ALL') await click(container.querySelector('[data-testid="open-pdv"]')!);
+  expect(container.textContent).not.toContain('PDV legado');
+  expect(container.querySelector('dialog')).toBeNull();
+  mocks.v2 = true;
+  await render(tab);
+  expect(container.querySelector('dialog a[href="/pdv"]')).toBeTruthy();
+  expect(container.textContent).not.toContain('PDV legado');
+  mocks.v2 = false;
+  await render(tab);
+  expect(container.textContent).toContain('PDV legado');
+});

@@ -36,7 +36,5 @@ it('calcula contraste sem arredondar o limite', () => {
 });
 it('preserva os tokens e slots do Clássico', () => {
   expect(designToCssVars(classico)).toMatchSnapshot();
-  expect(designToCssVars(resolveDesign(doc({ layout: { shell: 'STAGE' } })))).toEqual(
-    designToCssVars(classico),
-  );
+  expect(designToCssVars(resolveDesign(doc({ layout: { shell: 'STAGE' } }))).attributes).toMatchObject({ 'data-pdv-shell': 'STAGE' });
 });

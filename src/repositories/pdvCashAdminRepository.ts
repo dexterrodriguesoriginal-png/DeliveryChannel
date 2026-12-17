@@ -39,6 +39,7 @@ export interface CashCard {
   difference: Totals | null;
 }
 export interface CashDetail extends CashCard {
+  receipts?: import('../pdv/modes/api').Breakdown;
   returns?: import('../pdv/returns/returns').ReturnReceipt[];
   pix_reviews?: string | null;
   counted: Totals | null;
@@ -88,7 +89,7 @@ export const cashAdmin = {
       p_before: before ?? null,
       p_limit: 50,
     }),
-  detail: (t: string, id: string) => call<CashDetail>('pdv_cash_session_detail', t, { p_session: id }),
+  detail: (t: string, id: string) => call<CashDetail>('pdv_receipts_detail', t, { p_session: id }),
   reconcile: (t: string, id: string, note: string) =>
     call<{ status: 'RECONCILED' }>('reconcile_cash_session', t, {
       p_session: id,

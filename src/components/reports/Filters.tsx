@@ -1,3 +1,4 @@
+import { views } from '../../repositories/profitability';
 import { movementLabels, situations } from '../../repositories/stockReport';
 const stockLabels = {
   category_id: 'Categoria',
@@ -27,6 +28,8 @@ export function switchReport(
   params: URLSearchParams,
   report: string,
 ): Record<string, string> {
+  if (params.get('report') === 'profit' && report !== 'profit')
+    return { report, view: '', low_margin: '', status: '', payment_method: '' };
   if (report === 'stock' && params.get('report') === 'stock') return { report };
   if (report === 'stock' || params.get('report') === 'stock')
     return { report, status: '', payment_method: '' };
@@ -57,16 +60,35 @@ const commissionLabels = {
   channel: labels.channel,
   register_id: labels.register_id,
 };
-type Key = keyof typeof stockLabels | keyof Filters | 'status' | 'role';
-const filterKeys = (cash: boolean, commission: boolean, stock: boolean) =>
+const profitLabels = {
+  view: 'Visão',
+  category_id: 'Categoria',
+  product_id: 'Produto',
+  channel: 'Canal',
+  low_margin: 'Margem baixa (%)',
+};
+type Key =
+  | keyof typeof profitLabels
+  | keyof typeof stockLabels
+  | keyof Filters
+  | 'status'
+  | 'role';
+const filterKeys = (
+  cash: boolean,
+  commission: boolean,
+  stock: boolean,
+  profit: boolean,
+) =>
   Object.keys(
-    stock
-      ? stockLabels
-      : commission
-        ? commissionLabels
-        : cash
-          ? cashLabels
-          : labels,
+    profit
+      ? profitLabels
+      : stock
+        ? stockLabels
+        : commission
+          ? commissionLabels
+          : cash
+            ? cashLabels
+            : labels,
   ) as Key[];
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 const shift = (day: string, n: number) =>
@@ -115,11 +137,13 @@ export function readFilters(params: URLSearchParams, now = new Date()) {
   const cash = params.get('report') === 'cash';
   const commission = params.get('report') === 'commission';
   const stock = params.get('report') === 'stock';
-  const keys = filterKeys(cash, commission, stock);
+  const profit = params.get('report') === 'profit';
+  const keys = filterKeys(cash, commission, stock, profit);
   const filters: Partial<Record<Key, string>> = {};
   for (const k of keys) if (params.get(k)) filters[k] = params.get(k)!;
   const query = { from: midnight(start), to: midnight(shift(end, 1)), filters };
   return {
+    profit,
     stock,
     cash,
     commission,
@@ -175,8 +199,14 @@ export function FilterBar({
     end,
     query: { filters },
   } = state;
-  const keys = filterKeys(state.cash, state.commission, state.stock);
+  const keys = filterKeys(
+    state.cash,
+    state.commission,
+    state.stock,
+    state.profit,
+  );
   const names = {
+    ...profitLabels,
     ...stockLabels,
     ...labels,
     ...cashLabels,
@@ -185,6 +215,7 @@ export function FilterBar({
   };
   const lists = {
     ...options,
+    view: views,
     channel: channels,
     payment_method: state.cash ? cashMethods : methods,
     status: state.stock ? situations : statuses,
@@ -238,25 +269,47 @@ export function FilterBar({
         {keys.map((k) => (
           <label key={k} className="min-w-0">
             {names[k]}
-            <select
-              className={control}
-              value={filters[k] || ''}
-              onChange={(e) => change({ [k]: e.target.value })}
-            >
-              <option value="">Todos</option>
-              {filters[k] && !lists[k]?.[filters[k]] && (
-                <option value={filters[k]}>Selecionado</option>
-              )}
-              {Object.entries(lists[k] || {})
-                .sort((a, b) =>
-                  a[1].localeCompare(b[1], 'pt-BR', { numeric: true }),
-                )
-                .map(([v, name]) => (
-                  <option value={v} key={v}>
-                    {name}
-                  </option>
-                ))}
-            </select>
+            {k === 'low_margin' ? (
+              <input
+                type="number"
+                min="0"
+                max="100"
+                step="any"
+                placeholder="20"
+                className={control}
+                defaultValue={filters[k] ?? ''}
+                onBlur={(e) => {
+                  if (
+                    e.currentTarget.reportValidity() &&
+                    e.target.value !== (filters[k] ?? '')
+                  )
+                    change({ [k]: e.target.value });
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') e.currentTarget.blur();
+                }}
+              />
+            ) : (
+              <select
+                className={control}
+                value={filters[k] || (k === 'view' ? 'PRODUCT' : '')}
+                onChange={(e) => change({ [k]: e.target.value })}
+              >
+                {k !== 'view' && <option value="">Todos</option>}
+                {filters[k] && !lists[k]?.[filters[k]] && (
+                  <option value={filters[k]}>Selecionado</option>
+                )}
+                {Object.entries(lists[k] || {})
+                  .sort((a, b) =>
+                    a[1].localeCompare(b[1], 'pt-BR', { numeric: true }),
+                  )
+                  .map(([v, name]) => (
+                    <option value={v} key={v}>
+                      {name}
+                    </option>
+                  ))}
+              </select>
+            )}
           </label>
         ))}
       </div>

@@ -1,0 +1,201 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`boutique em três dispositivos e quatro estados 1`] = `
+{
+  "states": [
+    "Desktop / Venda / desktop / sale-logo / sale-order",
+    "Desktop / Item atual / desktop / sale-current / sale-order",
+    "Desktop / Ver produtos / desktop / sale-grid / sale-order",
+    "Desktop / Parado /  / pdv-saver",
+    "Tablet / Venda / tablet / sale-logo / sale-order",
+    "Tablet / Item atual / tablet / sale-current / sale-order",
+    "Tablet / Ver produtos / tablet / sale-grid / sale-order",
+    "Tablet / Parado /  / pdv-saver",
+    "Celular / Venda / phone / sale-grid / phone-total",
+    "Celular / Item atual / phone / sale-current / sale-grid / phone-total",
+    "Celular / Ver produtos / phone / sale-grid / phone-total",
+    "Celular / Parado /  / pdv-saver",
+  ],
+  "tokens": "--pdv-background: #090909; --pdv-panel: #191815; --pdv-text: #fcf6ea; --pdv-muted: #cfd6e8; --pdv-primary: #e8c277; --pdv-primary-text: #090909; --pdv-danger: #462d19; --pdv-danger-text: #ffe0ac; --pdv-accent: #e8c277; --pdv-accent-text: #090909; --pdv-card: #191815; --pdv-card-text: #fcf6ea; --pdv-price: #e8c277; --pdv-status: #fcf6ea; --pdv-success: #e8c277; --pdv-radius: 2px; --pdv-scale: 1; --pdv-family: serif; --pdv-total: 4rem; --pdv-duration: 0.19s; --pdv-density: 12px; --brand: #334455;",
+}
+`;
+
+exports[`claro em três dispositivos e quatro estados 1`] = `
+{
+  "states": [
+    "Desktop / Venda / desktop / sale-logo / sale-order",
+    "Desktop / Item atual / desktop / sale-current / sale-order",
+    "Desktop / Ver produtos / desktop / sale-grid / sale-order",
+    "Desktop / Parado /  / pdv-saver",
+    "Tablet / Venda / tablet / sale-logo / sale-order",
+    "Tablet / Item atual / tablet / sale-current / sale-order",
+    "Tablet / Ver produtos / tablet / sale-grid / sale-order",
+    "Tablet / Parado /  / pdv-saver",
+    "Celular / Venda / phone / sale-grid / phone-total",
+    "Celular / Item atual / phone / sale-current / sale-grid / phone-total",
+    "Celular / Ver produtos / phone / sale-grid / phone-total",
+    "Celular / Parado /  / pdv-saver",
+  ],
+  "tokens": "--pdv-background: #f5f8fc; --pdv-panel: #ffffff; --pdv-text: #153252; --pdv-muted: #49617e; --pdv-primary: #0758ba; --pdv-primary-text: #f5f8fc; --pdv-danger: #462d19; --pdv-danger-text: #ffe0ac; --pdv-accent: #0758ba; --pdv-accent-text: #f5f8fc; --pdv-card: #ffffff; --pdv-card-text: #153252; --pdv-price: #0758ba; --pdv-status: #153252; --pdv-success: #0758ba; --pdv-radius: 14px; --pdv-scale: 1; --pdv-family: system-ui, sans-serif; --pdv-total: 4rem; --pdv-duration: 0.19s; --pdv-density: 12px; --brand: #334455;",
+}
+`;
+
+exports[`classico em três dispositivos e quatro estados 1`] = `
+{
+  "states": [
+    "Desktop / Venda / desktop / sale-logo / sale-order",
+    "Desktop / Item atual / desktop / sale-current / sale-order",
+    "Desktop / Ver produtos / desktop / sale-grid / sale-order",
+    "Desktop / Parado /  / pdv-saver",
+    "Tablet / Venda / tablet / sale-logo / sale-order",
+    "Tablet / Item atual / tablet / sale-current / sale-order",
+    "Tablet / Ver produtos / tablet / sale-grid / sale-order",
+    "Tablet / Parado /  / pdv-saver",
+    "Celular / Venda / phone / sale-grid / phone-total",
+    "Celular / Item atual / phone / sale-current / sale-grid / phone-total",
+    "Celular / Ver produtos / phone / sale-grid / phone-total",
+    "Celular / Parado /  / pdv-saver",
+  ],
+  "tokens": "--pdv-background: #030916; --pdv-panel: #0e1b30; --pdv-text: #ffffff; --pdv-muted: #c2cede; --pdv-primary: color-mix(in srgb, var(--pdv-accent) 34%, white); --pdv-primary-text: #050e20; --pdv-danger: #462d19; --pdv-danger-text: #ffe0ac; --pdv-accent: var(--brand); --pdv-accent-text: #050e20; --pdv-card: #ffffff; --pdv-card-text: #102034; --pdv-price: #036044; --pdv-status: #cad6eb; --pdv-success: #6ee7b7; --pdv-radius: 24px; --pdv-scale: 1; --pdv-family: inherit; --pdv-total: 4.6rem; --pdv-duration: 0.19s; --pdv-density: 12px; --brand: #334455;",
+}
+`;
+
+exports[`lanchonete em três dispositivos e quatro estados 1`] = `
+{
+  "states": [
+    "Desktop / Venda / desktop / sale-logo / sale-order",
+    "Desktop / Item atual / desktop / sale-current / sale-order",
+    "Desktop / Ver produtos / desktop / sale-grid / sale-order",
+    "Desktop / Parado /  / pdv-saver",
+    "Tablet / Venda / tablet / sale-logo / sale-order",
+    "Tablet / Item atual / tablet / sale-current / sale-order",
+    "Tablet / Ver produtos / tablet / sale-grid / sale-order",
+    "Tablet / Parado /  / pdv-saver",
+    "Celular / Venda / phone / sale-grid / phone-total",
+    "Celular / Item atual / phone / sale-current / sale-grid / phone-total",
+    "Celular / Ver produtos / phone / sale-grid / phone-total",
+    "Celular / Parado /  / pdv-saver",
+  ],
+  "tokens": "--pdv-background: #35130e; --pdv-panel: #541f14; --pdv-text: #fff6eb; --pdv-muted: #cfd6e8; --pdv-primary: #ffaa59; --pdv-primary-text: #35130e; --pdv-danger: #462d19; --pdv-danger-text: #ffe0ac; --pdv-accent: #ffaa59; --pdv-accent-text: #35130e; --pdv-card: #541f14; --pdv-card-text: #fff6eb; --pdv-price: #ffaa59; --pdv-status: #fff6eb; --pdv-success: #ffaa59; --pdv-radius: 18px; --pdv-scale: 1; --pdv-family: system-ui, sans-serif; --pdv-total: 4rem; --pdv-duration: 0.19s; --pdv-density: 12px; --brand: #334455;",
+}
+`;
+
+exports[`mercado em três dispositivos e quatro estados 1`] = `
+{
+  "states": [
+    "Desktop / Venda / desktop / sale-logo / sale-order",
+    "Desktop / Item atual / desktop / sale-current / sale-order",
+    "Desktop / Ver produtos / desktop / sale-grid / sale-order",
+    "Desktop / Parado /  / pdv-saver",
+    "Tablet / Venda / tablet / sale-logo / sale-order",
+    "Tablet / Item atual / tablet / sale-current / sale-order",
+    "Tablet / Ver produtos / tablet / sale-grid / sale-order",
+    "Tablet / Parado /  / pdv-saver",
+    "Celular / Venda / phone / sale-grid / phone-total",
+    "Celular / Item atual / phone / sale-current / sale-grid / phone-total",
+    "Celular / Ver produtos / phone / sale-grid / phone-total",
+    "Celular / Parado /  / pdv-saver",
+  ],
+  "tokens": "--pdv-background: #071f21; --pdv-panel: #103032; --pdv-text: #ffffff; --pdv-muted: #cfd6e8; --pdv-primary: #83edbc; --pdv-primary-text: #071f21; --pdv-danger: #462d19; --pdv-danger-text: #ffe0ac; --pdv-accent: #83edbc; --pdv-accent-text: #071f21; --pdv-card: #103032; --pdv-card-text: #ffffff; --pdv-price: #83edbc; --pdv-status: #ffffff; --pdv-success: #83edbc; --pdv-radius: 6px; --pdv-scale: 1; --pdv-family: Arial, sans-serif; --pdv-total: 4rem; --pdv-duration: 0s; --pdv-density: 6px; --brand: #334455;",
+}
+`;
+
+exports[`neon em três dispositivos e quatro estados 1`] = `
+{
+  "states": [
+    "Desktop / Venda / desktop / sale-logo / sale-order",
+    "Desktop / Item atual / desktop / sale-current / sale-order",
+    "Desktop / Ver produtos / desktop / sale-grid / sale-order",
+    "Desktop / Parado /  / pdv-saver",
+    "Tablet / Venda / tablet / sale-logo / sale-order",
+    "Tablet / Item atual / tablet / sale-current / sale-order",
+    "Tablet / Ver produtos / tablet / sale-grid / sale-order",
+    "Tablet / Parado /  / pdv-saver",
+    "Celular / Venda / phone / sale-grid / phone-total",
+    "Celular / Item atual / phone / sale-current / sale-grid / phone-total",
+    "Celular / Ver produtos / phone / sale-grid / phone-total",
+    "Celular / Parado /  / pdv-saver",
+  ],
+  "tokens": "--pdv-background: #0c0521; --pdv-panel: #211337; --pdv-text: #f4edff; --pdv-muted: #cfd6e8; --pdv-primary: #36ffe0; --pdv-primary-text: #0c0521; --pdv-danger: #462d19; --pdv-danger-text: #ffe0ac; --pdv-accent: #36ffe0; --pdv-accent-text: #0c0521; --pdv-card: #211337; --pdv-card-text: #f4edff; --pdv-price: #36ffe0; --pdv-status: #f4edff; --pdv-success: #36ffe0; --pdv-radius: 20px; --pdv-scale: 1; --pdv-family: system-ui, sans-serif; --pdv-total: 6rem; --pdv-duration: 0.19s; --pdv-density: 12px; --brand: #334455;",
+}
+`;
+
+exports[`palco em três dispositivos e quatro estados 1`] = `
+{
+  "states": [
+    "Desktop / Venda / desktop / sale-logo / sale-order",
+    "Desktop / Item atual / desktop / sale-current / sale-order",
+    "Desktop / Ver produtos / desktop / sale-grid / sale-order",
+    "Desktop / Parado /  / pdv-saver",
+    "Tablet / Venda / tablet / sale-logo / sale-order",
+    "Tablet / Item atual / tablet / sale-current / sale-order",
+    "Tablet / Ver produtos / tablet / sale-grid / sale-order",
+    "Tablet / Parado /  / pdv-saver",
+    "Celular / Venda / phone / sale-grid / phone-total",
+    "Celular / Item atual / phone / sale-current / sale-grid / phone-total",
+    "Celular / Ver produtos / phone / sale-grid / phone-total",
+    "Celular / Parado /  / pdv-saver",
+  ],
+  "tokens": "--pdv-background: #120c22; --pdv-panel: #281b44; --pdv-text: #ffffff; --pdv-muted: #cfd6e8; --pdv-primary: #d6baff; --pdv-primary-text: #120c22; --pdv-danger: #462d19; --pdv-danger-text: #ffe0ac; --pdv-accent: #d6baff; --pdv-accent-text: #120c22; --pdv-card: #281b44; --pdv-card-text: #ffffff; --pdv-price: #d6baff; --pdv-status: #ffffff; --pdv-success: #d6baff; --pdv-radius: 22px; --pdv-scale: 1; --pdv-family: system-ui, sans-serif; --pdv-total: 7rem; --pdv-duration: 0.19s; --pdv-density: 12px; --brand: #334455;",
+}
+`;
+
+exports[`teclado em três dispositivos e quatro estados 1`] = `
+{
+  "states": [
+    "Desktop / Venda / desktop / sale-logo / sale-order",
+    "Desktop / Item atual / desktop / sale-current / sale-order",
+    "Desktop / Ver produtos / desktop / sale-grid / sale-order",
+    "Desktop / Parado /  / pdv-saver",
+    "Tablet / Venda / tablet / sale-logo / sale-order",
+    "Tablet / Item atual / tablet / sale-current / sale-order",
+    "Tablet / Ver produtos / tablet / sale-grid / sale-order",
+    "Tablet / Parado /  / pdv-saver",
+    "Celular / Venda / phone / sale-grid / phone-total",
+    "Celular / Item atual / phone / sale-current / sale-grid / phone-total",
+    "Celular / Ver produtos / phone / sale-grid / phone-total",
+    "Celular / Parado /  / pdv-saver",
+  ],
+  "tokens": "--pdv-background: #000000; --pdv-panel: #101010; --pdv-text: #ffffff; --pdv-muted: #cfd6e8; --pdv-primary: #ffea00; --pdv-primary-text: #000000; --pdv-danger: #462d19; --pdv-danger-text: #ffe0ac; --pdv-accent: #ffea00; --pdv-accent-text: #000000; --pdv-card: #101010; --pdv-card-text: #ffffff; --pdv-price: #ffea00; --pdv-status: #ffffff; --pdv-success: #ffea00; --pdv-radius: 0px; --pdv-scale: 1; --pdv-family: monospace; --pdv-total: 4rem; --pdv-duration: 0s; --pdv-density: 6px; --brand: #334455;",
+}
+`;
+
+exports[`toque em três dispositivos e quatro estados 1`] = `
+{
+  "states": [
+    "Desktop / Venda / desktop / sale-logo / accent order-toggle",
+    "Desktop / Item atual / desktop / sale-current / accent order-toggle",
+    "Desktop / Ver produtos / desktop / sale-grid / accent order-toggle",
+    "Desktop / Parado /  / pdv-saver",
+    "Tablet / Venda / tablet / sale-logo / accent order-toggle",
+    "Tablet / Item atual / tablet / sale-current / accent order-toggle",
+    "Tablet / Ver produtos / tablet / sale-grid / accent order-toggle",
+    "Tablet / Parado /  / pdv-saver",
+    "Celular / Venda / phone / sale-grid / phone-total",
+    "Celular / Item atual / phone / sale-current / sale-grid / phone-total",
+    "Celular / Ver produtos / phone / sale-grid / phone-total",
+    "Celular / Parado /  / pdv-saver",
+  ],
+  "tokens": "--pdv-background: #111636; --pdv-panel: #202956; --pdv-text: #ffffff; --pdv-muted: #cfd6e8; --pdv-primary: #ffc961; --pdv-primary-text: #111636; --pdv-danger: #462d19; --pdv-danger-text: #ffe0ac; --pdv-accent: #ffc961; --pdv-accent-text: #111636; --pdv-card: #202956; --pdv-card-text: #ffffff; --pdv-price: #ffc961; --pdv-status: #ffffff; --pdv-success: #ffc961; --pdv-radius: 28px; --pdv-scale: 1.15; --pdv-family: system-ui, sans-serif; --pdv-total: 5rem; --pdv-duration: 0.19s; --pdv-density: 12px; --brand: #334455;",
+}
+`;
+
+exports[`tres-colunas em três dispositivos e quatro estados 1`] = `
+{
+  "states": [
+    "Desktop / Venda / desktop / sale-logo / sale-order",
+    "Desktop / Item atual / desktop / sale-current / sale-order",
+    "Desktop / Ver produtos / desktop / sale-grid / sale-order",
+    "Desktop / Parado /  / pdv-saver",
+    "Tablet / Venda / tablet / sale-logo / sale-order",
+    "Tablet / Item atual / tablet / sale-current / sale-order",
+    "Tablet / Ver produtos / tablet / sale-grid / sale-order",
+    "Tablet / Parado /  / pdv-saver",
+    "Celular / Venda / phone / sale-grid / phone-total",
+    "Celular / Item atual / phone / sale-current / sale-grid / phone-total",
+    "Celular / Ver produtos / phone / sale-grid / phone-total",
+    "Celular / Parado /  / pdv-saver",
+  ],
+  "tokens": "--pdv-background: #102138; --pdv-panel: #203454; --pdv-text: #ffffff; --pdv-muted: #cfd6e8; --pdv-primary: #91d4ff; --pdv-primary-text: #102138; --pdv-danger: #462d19; --pdv-danger-text: #ffe0ac; --pdv-accent: #91d4ff; --pdv-accent-text: #102138; --pdv-card: #203454; --pdv-card-text: #ffffff; --pdv-price: #91d4ff; --pdv-status: #ffffff; --pdv-success: #91d4ff; --pdv-radius: 10px; --pdv-scale: 1; --pdv-family: system-ui, sans-serif; --pdv-total: 3.5rem; --pdv-duration: 0s; --pdv-density: 6px; --brand: #334455;",
+}
+`;

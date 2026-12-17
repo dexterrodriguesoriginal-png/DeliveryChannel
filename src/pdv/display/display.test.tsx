@@ -150,3 +150,15 @@ it.each(['DEVICE_NOT_PAIRED', 'DISPLAY_DISABLED', 'PDV_V2_DISABLED'])('bloqueia 
   else expect(screen.getByText('Tela do cliente desligada neste caixa')).toBeTruthy();
   expect(poll).toHaveBeenCalledOnce();
 });
+
+it('visor pareado aplica tipografia, cores e marca do modelo publicado', async () => {
+  poll.mockResolvedValue({ seq: 1, state: sale, items: [], design: {
+    schema_version: 1, model_id: 'boutique', overrides: { brand: { name: 'Empório' } },
+  } });
+  render(<PairedDisplay token="teste" ctx={ctx} revoke={vi.fn()} />);
+  await tick(1);
+  const visor = screen.getByRole('main');
+  expect(visor.style.fontFamily).toBe('serif');
+  expect(visor.style.getPropertyValue('--pdv-accent')).toBe('#e8c277');
+  expect(visor.textContent).toContain('Empório');
+});

@@ -199,7 +199,7 @@ export function PdvShell({ api = defaultApi }: { api?: PdvDeviceApi }) {
           {(phase.kind === 'disabled' || phase.kind === 'denied') && (
             <section className={panel} role="alert">
               <AlertTriangle className="mb-4 text-amber-300" />
-              <h1 className="text-2xl font-bold">{phase.kind === 'disabled' ? 'PDV desativado nesta loja' : 'Sem permissão para vender'}</h1>
+              <h1 className="text-2xl font-bold">{phase.kind === 'disabled' ? 'Aparelho pareado. O PDV novo ainda não foi ativado nesta loja.' : 'Sem permissão para vender'}</h1>
               <p className="my-4 text-slate-300">Peça ao gerente para verificar o acesso.</p>
               <button className={primary} onClick={() => void resolve()}>Tentar de novo</button>
               {phase.kind === 'denied' && <button className={link} onClick={logout}>Trocar operador</button>}

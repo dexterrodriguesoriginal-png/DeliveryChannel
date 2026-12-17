@@ -1,0 +1,70 @@
+{
+  "layout": {
+    "shell": "TOP_TABS",
+    "order_side": "RIGHT",
+    "catalog": "LIST",
+    "categories": "NONE",
+    "total": "ORDER_FOOTER",
+    "fkeys": "COLUMN",
+    "rest_panel": "PRODUCTS",
+    "density": "COMPACT",
+    "grid_columns": 3
+  },
+  "shape": {
+    "radius": 0,
+    "tile": "OUTLINE",
+    "elevation": 0,
+    "borders": true
+  },
+  "type": {
+    "family": "monospace",
+    "scale": 1,
+    "total_size": 4.0,
+    "numeric": "MONO"
+  },
+  "colors": {
+    "mode": "DARK",
+    "background": "#000000",
+    "panel": "#101010",
+    "text": "#ffffff",
+    "muted": "#cfd6e8",
+    "primary": "#ffea00",
+    "primaryText": "#000000",
+    "danger": "#462d19",
+    "dangerText": "#ffe0ac",
+    "accent": "#ffea00",
+    "accentText": "#000000",
+    "card": "#101010",
+    "cardText": "#ffffff",
+    "price": "#ffea00",
+    "status": "#ffffff",
+    "success": "#ffea00"
+  },
+  "motion": "NONE",
+  "brand": {
+    "logo": null,
+    "logo_dark": null,
+    "name": "",
+    "tagline": ""
+  },
+  "screensaver": {
+    "content": "LOGO",
+    "timeout_seconds": 30,
+    "after_sale_seconds": 5,
+    "sound": "MUTED",
+    "volume": 50,
+    "logo": {
+      "show_name": true,
+      "show_tagline": true,
+      "motion": "FLOAT"
+    },
+    "images": {
+      "image_seconds": 6,
+      "shuffle": false,
+      "show_logo_corner": true
+    },
+    "video": {
+      "slide_id": null
+    }
+  }
+}

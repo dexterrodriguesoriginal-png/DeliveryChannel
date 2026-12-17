@@ -20,7 +20,7 @@ import { initials } from '../../lib/waiter/waiterRouting';
 import { isWaiterSyntheticEmail } from '../../lib/waiter/waiterIdentity';
 import { TableMoveApprovalSetting } from '../../components/establishment/waiter/TableMoveApprovalSetting';
 import { StaffPanel } from '../../components/establishment/staff/StaffPanel';
-import { usePdvV2 } from '../../pdv/usePdvV2';
+import { SetupBadge, usePdvSetup } from '../../pdv/usePdvSetup';
 
 const TAB_LABELS: Partial<Record<RoleId, string>> = { ...TEAM_ROLE_LABELS, OPERATOR: 'Estoque', DELIVERY_MANAGER: 'Coordenador' };
 
@@ -32,7 +32,8 @@ export const TeamPage: React.FC = () => {
 const TeamPageForTenant: React.FC = () => {
   const { activeTenant, securityContext, activeRole, refreshStoreAccess } = useAuth();
   const { showToast } = useToast();
-  const pdvV2 = usePdvV2(activeTenant?.id);
+  const mode = usePdvSetup(activeTenant?.id, activeRole);
+  const pdvV2 = mode === 'enabled' || mode === 'preparing';
 
   const [team, setTeam] = useState<TeamMember[]>([]);
   const [pendingInvites, setPendingInvites] = useState<TeamInvite[]>([]);
@@ -312,7 +313,7 @@ const TeamPageForTenant: React.FC = () => {
       </div>
 
       {settingsError && <p role="alert" className="rounded-xl bg-amber-50 p-3 text-xs text-amber-800">{settingsError}</p>}
-      {/* PDV v2 — E1: funcionários com login próprio e PIN. Só com o interruptor pdv_v2 da loja ligado (E0). */}
+      {mode === 'preparing' && <SetupBadge />}
       {pdvV2 && <StaffPanel tenantId={activeTenant.id} canManage={canManage} isOwner={canEditPermissions}
         notify={toast => showToast(toast)}
         onOpenWaiters={() => { setRoleFilter('WAITER'); document.getElementById('team-tab-WAITER')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); }} />}
@@ -342,7 +343,7 @@ const TeamPageForTenant: React.FC = () => {
       {displayedRoles.map(role => {
         const roleMembers = visibleTeam.filter(member => member.role === role);
         const roleInvites = visibleInvites.filter(invite => invite.roleId === role);
-        const rolePermissions = loadedTenant === activeTenant.id ? permissions.filter(permission => permission.role === role) : [];
+        const rolePermissions = loadedTenant === activeTenant.id ? permissions.filter(permission => permission.role === role && (pdvV2 || !permission.permission.startsWith('pdv_'))) : [];
         return <section key={role} className="space-y-3 rounded-2xl border border-gray-200 bg-gray-50/40 p-4" data-testid={`team-role-${role}`}>
           <h3 className="text-sm font-bold text-gray-900">{TEAM_ROLE_LABELS[role]} ({roleMembers.length + roleInvites.length})</h3>
           <p className="text-xs text-gray-500">{roleMembers.length} membros · {roleInvites.length} convites pendentes</p>
