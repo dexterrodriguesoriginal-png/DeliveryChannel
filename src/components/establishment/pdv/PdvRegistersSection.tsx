@@ -1,3 +1,4 @@
+import { OperationMode } from './OperationMode';
 import { CashAdmin } from './CashAdmin';
 import React from 'react';
 import { SetupBadge, usePdvSetup } from '../../../pdv/usePdvSetup';
@@ -20,7 +21,8 @@ export function PdvRegistersSection({
   return (
     <>
       {mode === 'enabled' ? (
-        <CashAdmin key={tenantId + role} tenant={tenantId} />
+        <>{role === "OWNER" && <OperationMode key={tenantId} tenant={tenantId} />}
+        <CashAdmin key={tenantId + role} tenant={tenantId} /></>
       ) : (
         <section key={tenantId} className="ca" id="pdv-rules" aria-label="Regras do caixa">
           <SetupBadge />

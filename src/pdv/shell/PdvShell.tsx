@@ -86,13 +86,15 @@ export function PdvShell({ api = defaultApi }: { api?: PdvDeviceApi }) {
         return commit({ kind: 'display', ctx });
       }
       if (location.pathname.startsWith('/pdv/cliente')) return commit({kind:'error',message:'Este aparelho está pareado como PDV. Abra a tela pelo menu da venda.'});
-      const operator = await api.currentOperator();
+      const existing = await api.currentOperator();
+      const solo = !authenticated && !existing ? await api.soloOwner?.(ctx.tenantId) : null;
+      const operator = solo ?? existing;
       if (!operator || (authenticated && operator.userId !== authenticated.userId)) return commit({ kind: 'login', ctx });
       if (!await api.canSell(ctx.tenantId)) return commit({ kind: 'denied' });
-      if (!authenticated) return commit({ kind: 'locked', ctx, operator });
+      if (!authenticated && !solo) return commit({ kind: 'locked', ctx, operator });
       const info = await api.mySession(p.token);
-      if (info.session) commit({ kind: 'ready', ctx, operator, session: info.session });
-      else commit({ kind: 'open', ctx, operator, info });
+      if (info.session) commit({ kind: 'ready', ctx, operator: authenticated ?? operator, session: info.session });
+      else commit({ kind: 'open', ctx, operator: authenticated ?? operator, info });
     } catch (e) {
       if (request !== generation.current || failure(e)) return;
       commit({ kind: 'error', message: toPdvError(e).message });
@@ -102,7 +104,7 @@ export function PdvShell({ api = defaultApi }: { api?: PdvDeviceApi }) {
   const [minutes, setMinutes] = useState(readIdle);
   const active = phase.kind === 'ready' || phase.kind === 'open';
   useEffect(() => active ? keepAwake() : undefined, [active]);
-  const lock = useCallback(() => dispatch({ type: 'lock' }), []);
+  const lock = useCallback(() => { dispatch({ type: 'lock' }); api.lockOwner?.(); }, [api]);
   useEffect(() => active ? watchIdle(minutes, lock) : undefined, [active, minutes, lock]);
   useEffect(() => {
     const changed = (e: StorageEvent) => {
@@ -292,6 +294,7 @@ function PairScreen({ api, notice, onPaired }: { api: PdvDeviceApi; notice?: str
 }
 
 function LoginScreen({ api, ctx, onLogged, onForget }: { api: PdvDeviceApi; ctx: DeviceContext; onLogged: (operator: Operator) => void; onForget: () => void }) {
+  const [owner, setOwner] = useState(false);
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
@@ -301,16 +304,18 @@ function LoginScreen({ api, ctx, onLogged, onForget }: { api: PdvDeviceApi; ctx:
     e.preventDefault(); if (busy || !username.trim() || !password) return;
     void fullscreen();
     setBusy(true); setErr(null);
-    try { const operator = await api.login(ctx.slug, username.trim().toLowerCase(), password); setPassword(''); onLogged(operator); }
+    try { const operator = owner && api.loginOwner ? await api.loginOwner(ctx.tenantId, username.trim(), password) : await api.login(ctx.slug, username.trim().toLowerCase(), password); setPassword(''); onLogged(operator); }
     catch (x) { setErr(toPdvError(x).message); setBusy(false); }
   };
   return (
     <form onSubmit={submit} className={panel} aria-label="Entrar no caixa">
       <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white/10"><UserRound className="h-6 w-6" /></div>
-      <h1 className="mt-5 text-2xl font-bold tracking-tight">Quem vai operar?</h1>
-      <p className="mt-1 text-sm text-slate-300">Entre com o seu usuário de funcionário{ctx.register ? <> no <strong className="text-white">Caixa {ctx.register.number}</strong></> : ''}.</p>
+      <h1 className="mt-5 text-2xl font-bold tracking-tight">{owner ? 'Dono da loja' : 'Quem vai operar?'}</h1>
+      {api.loginOwner && <button type="button" disabled={busy} className="my-3 text-emerald-300" onClick={()=>{ setOwner(!owner); setUsername(''); setPassword(''); setErr(null); }}>{owner ? 'Entrar como operador' : 'Entrar como dono da loja'}</button>}
+      <a className="block underline mb-2" href="/#/painel/est-team" target="_blank" rel="noopener">Criar operador</a>
+      <p className="mt-1 text-sm text-slate-300">{owner ? 'Entre com e-mail e senha' : 'Entre com o seu usuário de funcionário'}{ctx.register ? <> no <strong className="text-white">Caixa {ctx.register.number}</strong></> : ''}.</p>
       <div className="mt-6 space-y-3">
-        <input aria-label="Usuário" autoFocus autoCapitalize="none" autoComplete="username" spellCheck={false} className={field} placeholder="Usuário"
+        <input aria-label={owner ? "E-mail" : "Usuário"} autoFocus autoCapitalize="none" autoComplete="username" spellCheck={false} className={field} placeholder={owner ? "E-mail" : "Usuário"}
           value={username} onChange={e => setUsername(e.target.value)} />
         <input aria-label="Senha" type="password" autoComplete="current-password" className={field} placeholder="Senha" value={password} onChange={e => setPassword(e.target.value)} />
       </div>
@@ -406,7 +411,7 @@ function Unlock({ api, ctx, operator, onUnlock, logout }: {
   api: PdvDeviceApi; ctx: DeviceContext; operator: Operator;
   onUnlock: (operator: Operator) => void; logout: () => void;
 }) {
-  const [password, setPassword] = useState(false);
+  const [password, setPassword] = useState(!!operator.ownerEmail);
   const [value, setValue] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -419,6 +424,11 @@ function Unlock({ api, ctx, operator, onUnlock, logout }: {
     setError('');
     setValue('');
     try {
+      if (operator.ownerEmail && api.loginOwner) {
+        const logged = await api.loginOwner(ctx.tenantId, operator.ownerEmail, value);
+        if (logged.userId !== operator.userId) return logout();
+        return onUnlock(logged);
+      }
       const username = await api.username(ctx.tenantId, operator.userId);
       if (password) {
         const logged = await api.login(ctx.slug, username, value);
@@ -448,7 +458,7 @@ function Unlock({ api, ctx, operator, onUnlock, logout }: {
         {busy ? <Loader2 className="animate-spin" /> : 'Desbloquear'}
       </button>
       <div className="mt-3 flex flex-wrap justify-between gap-2">
-        <button type="button" className={link} disabled={busy} onClick={() => {
+        <button type="button" hidden={!!operator.ownerEmail} className={link} disabled={busy} onClick={() => {
           setValue(''); setError(''); setPassword(!password);
         }}>{password ? 'Usar PIN' : 'Sem PIN? Usar senha'}</button>
         <button type="button" disabled={busy} className={link} onClick={logout}>Trocar operador</button>
