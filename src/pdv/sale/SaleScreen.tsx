@@ -38,6 +38,7 @@ import { CurrentItem } from './CurrentItem';
 import { HERO_REST_MS } from './hero';
 import './sale.css';
 import './models.css';
+import { MobileHome, MobileTitle, QuickProduct } from './MobileSale';
 
 const labels = {
   F2: 'Nova venda',
@@ -131,6 +132,11 @@ export function SaleScreen({ media, attempt: saved, deviceToken, onClosed, previ
   const local = useRef<Attempt | null>(null);
   const attempt = saved ?? local;
   const phone = layout === 'phone';
+  const [page, navigate] = useState<'home'|'sale'|'quick'>(()=>cart.lines.length ? 'sale' : 'home');
+  const [origin, from] = useState<'home'|'sale'>('sale');
+  const mobile = phone && !preview && !!deviceToken;
+  const overlay = mobile && page !== 'sale';
+  const count = cart.lines.reduce((n,l)=>n+(l.product.soldByWeight ? 1 : l.qty),0);
   const [step, setStep] = useState<Step>(() => attempt.current ? 'Pagamento' : 'Produtos');
   const paying = step === 'Pagamento';
   const rail = !phone && slots?.categories === 'RAIL_LEFT';
@@ -424,7 +430,7 @@ export function SaleScreen({ media, attempt: saved, deviceToken, onClosed, previ
     }
   }
   useEffect(() => {
-    if (preview || checkingOut) return;
+    if (preview || checkingOut || overlay) return;
     function keydown(e: KeyboardEvent) {
       if (touchDrawer && drawer && e.key === 'Escape' && !checkingOut && !panel) return toggleDrawer(false);
       if (modeOpen || menu.current?.open || e.altKey || e.ctrlKey || e.metaKey || e.isComposing) return;
@@ -501,7 +507,7 @@ export function SaleScreen({ media, attempt: saved, deviceToken, onClosed, previ
     setGrid(undefined);
   }, [covered]);
   React.useLayoutEffect(() => {
-    if (!delivery || checkingOut || modeOpen) return;
+    if (!delivery || checkingOut || modeOpen || overlay) return;
     delivery.current = (text, key) => {
       if (key === 'F2' || key === 'F9') return action(key);
       if (layout === 'desktop') input.current?.focus();
@@ -572,12 +578,19 @@ export function SaleScreen({ media, attempt: saved, deviceToken, onClosed, previ
   );
   return (
     <section ref={root} className="sale" data-pdv-layout={layout} data-tile={design?.shape.tile} data-motion={design?.motion} data-testid="pdv-ready">
-      {phone && <header className="phone-steps">
+      {overlay && (page === 'home'
+        ? <MobileHome token={deviceToken!} store={ctx.storeName} online={online}
+          sale={()=>navigate('sale')} quick={()=>{from('home');navigate('quick')}}
+          cash={()=>{if(cart.lines.length)navigate('sale');openDrawer()}} profile={()=>menu.current?.showModal()}/>
+        : <QuickProduct tenant={ctx.tenantId} back={()=>navigate(origin)}
+          add={(p,n)=>{insert(p,n);navigate('sale')}}/>)}
+      {phone && !overlay && <header className="phone-steps">
+        {mobile && !viewingCart && <MobileTitle count={count} back={()=>{closeCamera();navigate('home')}} cart={()=>setStep('Carrinho')}/>}
         <button className="tile" aria-label="Menu" onClick={() => { closeCamera(); menu.current?.showModal(); }}><Menu /></button>
-        <span>{viewingCart ? '2 · Carrinho' : '1 · Produtos'} / 3</span>
+        {(!mobile || viewingCart) && <span>{viewingCart ? '2 · Carrinho' : '1 · Produtos'} / 3</span>}
         {viewingCart && <button className="tile" onClick={() => setStep(transition(step, 'back', cart.lines.length))}>Voltar</button>}
       </header>}
-      {!viewingCart && <aside className="sale-find">
+      {!overlay && !viewingCart && <aside className="sale-find">
         {!phone && !preview && deviceToken && <Modes key={session.id} onActive={setModeOpen} token={deviceToken} online={online} cash={openDrawer} paused={checkingOut || !!panel || !!covered} />}
         {phone && showItem && selected && !term && <CurrentItem line={selected} money={money} orderSubtotal={orderSubtotal} />}
         {(!grid || (stage && showItem)) && !term && (showItem && selected ? (
@@ -596,7 +609,7 @@ export function SaleScreen({ media, attempt: saved, deviceToken, onClosed, previ
             <input
               ref={input}
               aria-label="Referência + Enter"
-              placeholder={phone ? 'Referência' : 'Referência + Enter'}
+              placeholder={phone ? 'Buscar produto ou código' : 'Referência + Enter'}
               autoComplete="off"
               value={query}
               onChange={(e) => search(e.target.value)}
@@ -784,7 +797,11 @@ export function SaleScreen({ media, attempt: saved, deviceToken, onClosed, previ
         </dialog>
       ) : actions}
       {!phone && status}
-      {phone && <footer className="phone-total">
+      {mobile && !overlay && !viewingCart ? <footer className="dc-bottom">
+        <div className="dc-pair"><button className="dc-gold" onClick={()=>{closeCamera();from('sale');navigate('quick')}}>⚡ Produto Rápido<small>Venda sem cadastro</small></button>
+        <button className="dc-green" onClick={()=>action('F5')}>Finalizar →</button></div>
+        <button className="phone-total" onClick={()=>setStep('Carrinho')}><span>🛒 <i>{count}</i> {count} {count===1?'item':'itens'}</span><span>Ver carrinho</span><span>Total <strong>{money(total)}</strong></span></button>
+      </footer> : phone && !overlay && <footer className="phone-total">
         <div><small>{cart.lines.length} {cart.lines.length === 1 ? 'item' : 'itens'} · Total</small>
           <strong>{money(total)}</strong></div>
         <button className="accent" disabled={viewingCart && !cart.lines.length}

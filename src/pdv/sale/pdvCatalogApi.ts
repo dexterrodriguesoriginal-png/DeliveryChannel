@@ -12,6 +12,7 @@ async function operatorClient() {
 }
 
 export type Product = {
+  custom?: boolean;
   stock_quantity?: number; min_stock?: number;
   id: string;
   name: string;
