@@ -416,6 +416,11 @@ export function SaleScreen({ media, attempt: saved, deviceToken, onClosed, previ
         return setReturnOpen(true);
       case 'F7':
         return selected ? setPanel('Cupom') : setNotice('Adicione um produto antes de aplicar um cupom.');
+      case 'F10':
+        if (!mobile || checkingOut || viewingCart) return;
+        closeCamera();
+        from(page === 'home' ? 'home' : 'sale');
+        return navigate('quick');
       case 'F9':
         if (phone) {
           setCategory('');
@@ -523,7 +528,7 @@ export function SaleScreen({ media, attempt: saved, deviceToken, onClosed, previ
     if (online) submit();
   }, [submitBuffered]);
   function shortcut(key: Key) {
-    const disabled = ['F4', 'F8', 'F10'].includes(key) || (key === 'F6' && (!!preview || !deviceToken));
+    const disabled = ['F4', 'F8'].includes(key) || (key === 'F10' && (!mobile || viewingCart)) || (key === 'F6' && (!!preview || !deviceToken));
     const button = (
       <button
         key={key}
@@ -580,7 +585,7 @@ export function SaleScreen({ media, attempt: saved, deviceToken, onClosed, previ
     <section ref={root} className="sale" data-pdv-layout={layout} data-tile={design?.shape.tile} data-motion={design?.motion} data-testid="pdv-ready">
       {overlay && (page === 'home'
         ? <MobileHome token={deviceToken!} store={ctx.storeName} online={online}
-          sale={()=>navigate('sale')} quick={()=>{from('home');navigate('quick')}}
+          sale={()=>navigate('sale')} quick={()=>action('F10')}
           cash={()=>{if(cart.lines.length)navigate('sale');openDrawer()}} profile={()=>menu.current?.showModal()}/>
         : <QuickProduct tenant={ctx.tenantId} back={()=>navigate(origin)}
           add={(p,n)=>{insert(p,n);navigate('sale')}}/>)}
@@ -798,7 +803,7 @@ export function SaleScreen({ media, attempt: saved, deviceToken, onClosed, previ
       ) : actions}
       {!phone && status}
       {mobile && !overlay && !viewingCart ? <footer className="dc-bottom">
-        <div className="dc-pair"><button className="dc-gold" onClick={()=>{closeCamera();from('sale');navigate('quick')}}>⚡ Produto Rápido<small>Venda sem cadastro</small></button>
+        <div className="dc-pair"><button className="dc-gold" onClick={()=>action('F10')}>⚡ Produto Rápido<small>Venda sem cadastro</small></button>
         <button className="dc-green" onClick={()=>action('F5')}>Finalizar →</button></div>
         <button className="phone-total" onClick={()=>setStep('Carrinho')}><span>🛒 <i>{count}</i> {count} {count===1?'item':'itens'}</span><span>Ver carrinho</span><span>Total <strong>{money(total)}</strong></span></button>
       </footer> : phone && !overlay && <footer className="phone-total">

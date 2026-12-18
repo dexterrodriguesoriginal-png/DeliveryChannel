@@ -32,6 +32,7 @@ export interface PdvDeviceApi {
   username(tenant: string, userId: string): Promise<string>;
   verifyPin(tenant: string, username: string, pin: string): Promise<{ ok: boolean; user_id?: string; reason?: string }>;
   canSell(tenant: string): Promise<boolean>;
+  watchOwner?(lock: () => void): () => void;
   lockOwner?(): void;
   soloOwner?(tenant: string): Promise<Operator | null>;
   loginOwner?(tenant: string, email: string, password: string): Promise<Operator>;
@@ -43,7 +44,9 @@ export interface PdvDeviceApi {
 }
 
 const STORE_KEY = 'dc:pdv:device';
-let panelOwner = false;
+// The owner session stays in the panel client. Never copy its refresh token into operator storage.
+let panelOwner: string | undefined;
+const ownerSession = (user: { id: string; last_sign_in_at?: string }) => user.id + ':' + user.last_sign_in_at;
 const ownerLock = 'dc-pdv-owner-locked';
 let client: SupabaseClient | null = null;
 /** Criado sob demanda: importar este módulo não abre conexão nem lê storage. */
@@ -84,7 +87,7 @@ export const pdvDeviceApi: PdvDeviceApi = {
     } catch { return null; }
   },
   forget() {
-    panelOwner = false;
+    panelOwner = undefined;
     try { localStorage.removeItem(STORE_KEY); } catch { /* ignore */ }
     void pdvClient().auth.signOut({ scope: 'local' }).catch(() => undefined);
   },
@@ -104,18 +107,26 @@ export const pdvDeviceApi: PdvDeviceApi = {
   },
   verifyPin: (tenant, username, pin) => rpc('staff_verify_pin', { p_tenant: tenant, p_username: username, p_pin: pin }),
   canSell: tenant => rpc<boolean>('has_store_permission', { p_tenant: tenant, p_perm: 'pdv_sell' }),
-  lockOwner() { if (panelOwner) localStorage.setItem(ownerLock, '1'); },
+  watchOwner(lock) {
+    const { data } = supabase.auth.onAuthStateChange((_, session) => {
+      if (panelOwner && (!session || ownerSession(session.user) !== panelOwner)) {
+        panelOwner = undefined;
+        lock();
+      }
+    });
+    return () => data.subscription.unsubscribe();
+  },
+  lockOwner() { if (panelOwner) localStorage.setItem(ownerLock, panelOwner); },
   async soloOwner(tenant) {
-    if (localStorage.getItem(ownerLock)) return null;
     const { data: { session } } = await supabase.auth.getSession();
-    if (!session?.user.email) return null;
+    if (!session?.user.email || localStorage.getItem(ownerLock) === ownerSession(session.user)) return null;
     const { data, error } = await supabase.rpc('pdv_mobile_settings', { p_tenant: tenant });
     if (error || data?.role !== 'OWNER' || data.mode !== 'SOLO') return null;
-    panelOwner = true;
+    panelOwner = ownerSession(session.user);
     return { userId: session.user.id, ownerEmail: session.user.email, name: session.user.user_metadata?.name || 'Dono' };
   },
   async loginOwner(tenant, email, password) {
-    panelOwner = false;
+    panelOwner = undefined;
     const auth = pdvClient().auth;
     const { data, error } = await auth.signInWithPassword({ email, password });
     if (error || !data.user) throw new Error('Confira e-mail e senha.');
@@ -133,7 +144,7 @@ export const pdvDeviceApi: PdvDeviceApi = {
     return u ? { userId: u.id, ownerEmail: panelOwner || localStorage.getItem('dc-pdv-owner-id') === u.id ? u.email : undefined, name: String(u.user_metadata?.name || 'Operador') } : null;
   },
   async login(slug, username, password) {
-    panelOwner = false;
+    panelOwner = undefined;
     const { data, error } = await pdvClient().functions.invoke('staff-login', { body: { slug, username, password } });
     let body: any = data;
     if (error) {
@@ -149,9 +160,10 @@ export const pdvDeviceApi: PdvDeviceApi = {
     return { userId: s.session.user.id, name: String(s.session.user.user_metadata?.name || username) };
   },
   async logout() {
-    if (panelOwner || localStorage.getItem('dc-pdv-owner-id')) localStorage.setItem(ownerLock, '1');
+    const { data } = await supabase.auth.getSession();
+    if (data.session) localStorage.setItem(ownerLock, ownerSession(data.session.user));
     localStorage.removeItem('dc-pdv-owner-id');
-    if (panelOwner) { panelOwner = false; return; }
+    if (panelOwner) { panelOwner = undefined; return; }
     const { error } = await pdvClient().auth.signOut({ scope: 'local' }); if (error) throw error; },
   async mySession(token) {
     const r = await rpc<any>('pdv_my_cash_session', { p_device_token: token });

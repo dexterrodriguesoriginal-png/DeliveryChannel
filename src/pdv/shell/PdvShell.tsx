@@ -105,6 +105,7 @@ export function PdvShell({ api = defaultApi }: { api?: PdvDeviceApi }) {
   const active = phase.kind === 'ready' || phase.kind === 'open';
   useEffect(() => active ? keepAwake() : undefined, [active]);
   const lock = useCallback(() => { dispatch({ type: 'lock' }); api.lockOwner?.(); }, [api]);
+  useEffect(() => active ? api.watchOwner?.(lock) : undefined, [active, api, lock]);
   useEffect(() => active ? watchIdle(minutes, lock) : undefined, [active, minutes, lock]);
   useEffect(() => {
     const changed = (e: StorageEvent) => {
