@@ -1,3 +1,4 @@
+import { usePdvLayout } from '../device/usePdvLayout';
 import {PairedDisplay} from '../display/PairedDisplay';
 import { Screensaver } from '../screensaver/Screensaver';
 import { useSaver } from '../screensaver/useSaver';
@@ -30,6 +31,7 @@ export function PdvShell({ api = defaultApi }: { api?: PdvDeviceApi }) {
   const owner = phase.kind === 'ready'
     ? JSON.stringify([phase.ctx.tenantId, phase.operator.userId, phase.session.id]) : '';
   const ready = phase.kind === 'ready';
+  const phoneReady = usePdvLayout().layout === 'phone' && ready;
   const cart = draft?.owner === owner ? draft.cart : emptyCart;
   const [covered, setCovered] = useState(false);
   const empty = cart.lines.length === 0;
@@ -166,6 +168,19 @@ export function PdvShell({ api = defaultApi }: { api?: PdvDeviceApi }) {
       setPhase({kind:'revoked',notice:'Esta tela foi desconectada pela loja'});
     }} />;
 
+  const lockControls = active && <div className="mt-4 flex flex-wrap items-center justify-end gap-3">
+          <label className="text-sm text-slate-300">Bloqueio automático
+            <select className="ml-2 rounded-xl bg-slate-800 px-3 text-white" value={minutes} onChange={e => {
+              setMinutes(Number(e.target.value));
+              try { localStorage.setItem(idleKey, e.target.value); } catch { /* só nesta aba */ }
+            }}>
+              {[1, 5, 15, 0].map(n => <option key={n} value={n}>{n ? n + ' min' : 'Nunca'}</option>)}
+            </select>
+          </label>
+          <button className="flex items-center gap-2 rounded-xl bg-white/10 px-4 font-semibold hover:bg-white/20" onClick={lock}>
+            <KeyRound size={18} /> Bloquear
+          </button>
+        </div>;
   return (
     <main className={shell} style={tokens?.style} {...tokens?.attributes} data-testid="pdv-device">
       {!online && <div role="alert" className="sticky top-0 z-10 bg-red-700 p-3 text-center font-bold">Sem conexão — vendas pausadas</div>}
@@ -182,19 +197,7 @@ export function PdvShell({ api = defaultApi }: { api?: PdvDeviceApi }) {
         </header>
         {['pair', 'revoked', 'login', 'open'].includes(phase.kind) &&
           <SetupProgress step={phase.kind === 'open' ? 2 : phase.kind === 'login' ? 1 : 0} />}
-        {active && <div className="mt-4 flex flex-wrap items-center justify-end gap-3">
-          <label className="text-sm text-slate-300">Bloqueio automático
-            <select className="ml-2 rounded-xl bg-slate-800 px-3 text-white" value={minutes} onChange={e => {
-              setMinutes(Number(e.target.value));
-              try { localStorage.setItem(idleKey, e.target.value); } catch { /* só nesta aba */ }
-            }}>
-              {[1, 5, 15, 0].map(n => <option key={n} value={n}>{n ? n + ' min' : 'Nunca'}</option>)}
-            </select>
-          </label>
-          <button className="flex items-center gap-2 rounded-xl bg-white/10 px-4 font-semibold hover:bg-white/20" onClick={lock}>
-            <KeyRound size={18} /> Bloquear
-          </button>
-        </div>}
+        {!phoneReady && lockControls}
         <div className={ready ? "min-h-0 flex-1" : "pdv-stage flex flex-1 items-center justify-center py-8"}>
           {phase.kind === 'locked' && <Unlock api={api} ctx={phase.ctx} operator={phase.operator}
             onUnlock={resolve} logout={logout} />}
@@ -222,7 +225,7 @@ export function PdvShell({ api = defaultApi }: { api?: PdvDeviceApi }) {
           {phase.kind === 'open' && <OpenScreen failure={failure} api={api} token={paired.current!.token} ctx={phase.ctx} operator={phase.operator} info={phase.info}
             onOpened={session => dispatch({ type: 'opened', session })}
             onLogout={logout} />}
-          {phase.kind === 'ready' && <SaleScreen media={media} attempt={draft?.owner === owner ? draft.attempt : undefined} deviceToken={paired.current!.token} onClosed={() => void resolve(phase.operator)} ctx={phase.ctx} session={phase.session} operator={phase.operator} online={online}
+          {phase.kind === 'ready' && <SaleScreen lockControls={phoneReady ? lockControls : null} media={media} attempt={draft?.owner === owner ? draft.attempt : undefined} deviceToken={paired.current!.token} onClosed={() => void resolve(phase.operator)} ctx={phase.ctx} session={phase.session} operator={phase.operator} online={online}
             covered={covered} delivery={saver.delivery} onSaleEnded={saver.onSaleEnded}
             cart={cart} design={design} setCart={cart => setDraft({ owner, cart, attempt: { current: null } })}
             onLogout={logout} />}

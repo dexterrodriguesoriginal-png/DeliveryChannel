@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import {
   ArrowLeft,
-  ArrowRight,
   Bell,
   ChevronDown,
   CircleUserRound,
@@ -10,16 +9,13 @@ import {
   Boxes,
   Users,
   Zap,
-  Wallet,
+  CircleDollarSign,
   ChartColumn,
   Settings,
   Banknote,
   Store,
-  Candy,
-  Cookie,
-  Popcorn,
-  Wine,
-  Snowflake,
+  ChevronRight,
+  ClipboardList,
   Pencil,
   Info,
   ShoppingCart,
@@ -34,7 +30,7 @@ const links = [
   ["Estoque", Boxes, "inventory"],
   ["Clientes", Users, "customers"],
   ["Produto Rápido", Zap, "quick"],
-  ["Caixa", Wallet, "cash"],
+  ["Caixa", CircleDollarSign, "cash"],
   ["Relatórios", ChartColumn, "reports"],
 ] as const;
 const panel = (page: string) =>
@@ -85,7 +81,25 @@ export function MobileHome({
     <div className="dc-home">
       <header>
         <div>
-          <b>DC</b> Delivery Channel PDV{" "}
+          <svg
+            className="dc-logo"
+            aria-hidden="true"
+            viewBox="0 0 90 48"
+            fill="#00c525"
+          >
+            <path
+              fillRule="evenodd"
+              d="M4 2h21a22 22 0 1 1 0 44H1l1-19h13l-1 7h10a10 10 0 1 0 0-20h-8l-1 7H3z"
+            />
+            <path d="M88 10a23 23 0 1 0 0 28L78 30a11 11 0 1 1 0-12z" />
+          </svg>
+          <b>
+            Delivery
+            <br />
+            Channel
+            <br />
+            PDV
+          </b>
           <button aria-label="Notificações" onClick={() => panel("orders")}>
             <Bell />
             {badge}
@@ -96,21 +110,31 @@ export function MobileHome({
         </div>
         <div>
           <button onClick={() => panel("dashboard")}>
+            <Store size={25} />
             {store}
             <ChevronDown />
           </button>
-          <span>{online ? "🟢 Online" : "Offline"}</span>
+          <span>
+            {online ? (
+              <>
+                <em /> Online
+              </>
+            ) : (
+              "Offline"
+            )}
+          </span>
         </div>
       </header>
       <main>
         <div className="dc-pair">
           <button className="dc-green" onClick={sale}>
-            <Store size={34} />
-            Nova Venda PDV
+            <Register />
+            Nova Venda (PDV)
           </button>
           <button onClick={() => panel("orders")}>
             <Smartphone size={34} />
-            Pedidos do App{badge}
+            <span>Pedidos do App</span>
+            {badge}
           </button>
         </div>
         <div className="dc-grid">
@@ -131,25 +155,28 @@ export function MobileHome({
             </button>
           ))}
         </div>
-        <button className="dc-row" onClick={() => panel("settings")}>
-          <Settings />
-          Configurações
-          <ArrowRight />
-        </button>
-        <button className="dc-row dc-banner" onClick={quick}>
-          <Zap />
-          <span>
-            Produto Rápido
-            <small>
-              Venda itens sem cadastro. Ex. balas, bombom, dose etc.
-            </small>
-          </span>
-          <ArrowRight />
-        </button>
+        <div className="dc-config">
+          <button onClick={() => panel("settings")}>
+            <Settings />
+            Configurações
+          </button>
+          <button className="dc-row dc-banner" onClick={quick}>
+            <Zap />
+            <span>
+              Produto Rápido
+              <small>
+                Venda itens sem cadastro (ex.: bala, bombom, dose, etc.)
+              </small>
+            </span>
+            <ChevronRight />
+          </button>
+        </div>
         <article>
           <div className="dc-row">
             Resumo do Dia
-            <button onClick={() => panel("reports")}>Ver mais</button>
+            <button onClick={() => panel("reports")}>
+              Ver mais <ChevronRight size={17} />
+            </button>
           </div>
           <div className="dc-pair">
             <div>
@@ -166,11 +193,11 @@ export function MobileHome({
       </main>
       <nav>
         <button aria-current="page" onClick={sale}>
-          <Store />
+          <Register />
           PDV
         </button>
         <button onClick={() => panel("orders")}>
-          <Smartphone />
+          <ClipboardList />
           Pedidos
         </button>
         <button onClick={() => panel("products")}>
@@ -193,7 +220,49 @@ const defaults: Suggestion[] = [
   { name: "Dose", unitPrice: 5 },
   { name: "Gelo", unitPrice: 2 },
 ];
-const icons = [Candy, Cookie, Popcorn, Wine, Snowflake];
+const icons = [
+  "🍬",
+  "🍫",
+  <svg key="snack" width="32" height="32" viewBox="0 0 32 32">
+    <path
+      fill="#ffb905"
+      stroke="#df7905"
+      d="M4 2h24l-2 5q4 9 0 18l2 5H4l2-5Q2 16 6 7z"
+    />
+    <path stroke="#fff082" strokeWidth="2" d="M6 5h20M6 27h20M8 9q-3 7 0 13" />
+    <ellipse
+      fill="#ffe05a"
+      cx="17"
+      cy="16"
+      rx="8"
+      ry="6"
+      transform="rotate(-30 17 16)"
+    />
+  </svg>,
+  "🥃",
+  "🧊",
+];
+
+function Register() {
+  return (
+    <svg
+      aria-hidden="true"
+      width="46"
+      height="40"
+      viewBox="0 0 50 42"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="3"
+      strokeLinejoin="round"
+    >
+      <rect x="3" y="31" width="44" height="9" rx="2" />
+      <path d="M6 31l5-16h28l5 16M13 15V5h12v10M12 10h14M36 15v-3M8 36h5m4 0h5" />
+      <rect x="30" y="2" width="13" height="10" rx="1" />
+      <path d="M14 20h3m2 0h3m2 0h3m-14 5h3m2 0h3m2 0h3" />
+      <rect x="31" y="20" width="6" height="6" rx="1" />
+    </svg>
+  );
+}
 export function quickProduct(name: string, raw: string): Product {
   const cents = Math.round(Number(raw.replace(",", ".")) * 100);
   if (
@@ -270,10 +339,10 @@ export function QuickProduct({
         <button aria-label="Voltar" onClick={back}>
           <ArrowLeft />
         </button>
-        <Zap color="#ffcf38" /> Produto Rápido
+        <Zap /> Produto Rápido
+        <p>Venda um item sem precisar cadastrar</p>
       </header>
       <main>
-        <p>Venda um item sem precisar cadastrar</p>
         <form
           onSubmit={async (e) => {
             e.preventDefault();
@@ -302,18 +371,18 @@ export function QuickProduct({
           }}
         >
           <label>
-            Descrição do item *
+            Descrição do item <em>*</em>
             <input
               required
               maxLength={80}
-              placeholder="Bala, Bombom, Chocolate, Dose etc."
+              placeholder="Bala, Bombom, Chocolate, Dose, etc."
               value={name}
               onChange={(e) => setName(e.target.value)}
             />
           </label>
           <div className="dc-pair">
             <label>
-              Preço R$
+              Preço (R$) <em>*</em>
               <input
                 required
                 inputMode="decimal"
@@ -355,41 +424,42 @@ export function QuickProduct({
             </button>
           )}
         </form>
-        <h2>
-          Sugestões Rápidas{" "}
-          <small>
-            {editing === null ? "Toque para usar" : "Escolha qual editar"}
-          </small>
-        </h2>
-        <div className="dc-grid">
-          {items.map(({ name, unitPrice }, i) => {
-            const Icon = icons[i];
-            return (
+        <section>
+          <h2>
+            Sugestões Rápidas{" "}
+            <small>
+              {editing === null ? "(toque para usar)" : "Escolha qual editar"}
+            </small>
+          </h2>
+          <div className="dc-grid">
+            {items.map(({ name, unitPrice }, i) => {
+              return (
+                <button
+                  disabled={busy}
+                  className={editing === i ? "dc-gold" : ""}
+                  key={i}
+                  onClick={() => fill(i)}
+                >
+                  <span aria-hidden="true">{icons[i]}</span>
+                  {name}
+                  <strong>{formatBRL(unitPrice)}</strong>
+                </button>
+              );
+            })}
+            {canEdit && (
               <button
                 disabled={busy}
-                className={editing === i ? "dc-gold" : ""}
-                key={i}
-                onClick={() => fill(i)}
+                onClick={() => {
+                  edit(0);
+                  fill(0);
+                }}
               >
-                <Icon />
-                {name}
-                <strong>{formatBRL(unitPrice)}</strong>
+                <Pencil />
+                Personalizar Sugestões
               </button>
-            );
-          })}
-          {canEdit && (
-            <button
-              disabled={busy}
-              onClick={() => {
-                edit(0);
-                fill(0);
-              }}
-            >
-              <Pencil />
-              Personalizar Sugestões
-            </button>
-          )}
-        </div>
+            )}
+          </div>
+        </section>
         <div className="dc-row dc-banner">
           <Info />
           Ideal para produtos de giro rápido, itens avulsos ou quando o produto
@@ -402,10 +472,12 @@ export function QuickProduct({
 export function MobileTitle({
   back,
   cart,
+  menu,
   count,
 }: {
   back: () => void;
   cart: () => void;
+  menu: () => void;
   count: number;
 }) {
   return (
@@ -413,7 +485,14 @@ export function MobileTitle({
       <button aria-label="Início" onClick={back}>
         <ArrowLeft />
       </button>
-      <span>Nova Venda PDV</span>
+      <button
+        className="dc-sale-title"
+        aria-label="Menu"
+        aria-haspopup="dialog"
+        onClick={menu}
+      >
+        Nova Venda (PDV)
+      </button>
       <button aria-label="Ver carrinho" onClick={cart}>
         <ShoppingCart />
         <i>{count}</i>

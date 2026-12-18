@@ -23,7 +23,7 @@ import { ProductOptionsSelector } from '../../components/client/customer/Product
 import { validateOptionSelection } from '../../lib/addons';
 import { useCoupon } from './useCoupon';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Camera, Menu, SearchX, ScanBarcode, ShoppingBasket, RefreshCw, Store, Package, ReceiptText } from 'lucide-react';
+import { Search, ShoppingCart, ChevronRight, Zap, Camera, Menu, SearchX, ScanBarcode, ShoppingBasket, RefreshCw, Store, Package, ReceiptText } from 'lucide-react';
 import type { CashSession, Operator, DeviceContext } from '../device/pdvDeviceApi';
 import { formatBRL } from '../pdvErrors';
 import { loadCatalog, type Product } from './pdvCatalogApi';
@@ -55,6 +55,7 @@ const labels = {
 type Key = keyof typeof labels;
 type Panel = 'Adicionais' | 'Quantidade' | 'Excluir item' | 'Nova venda' | 'Sair' | 'Cupom' | 'Peso' | 'Balança';
 type Props = {
+  lockControls?: React.ReactNode;
   attempt?: React.RefObject<Attempt | null>;
   deviceToken?: string;
   onClosed?: () => void;
@@ -84,7 +85,7 @@ function Clock() {
   return <time>{now.toLocaleString('pt-BR')}</time>;
 }
 
-export function SaleScreen({ media, attempt: saved, deviceToken, onClosed, preview, covered, delivery, onSaleEnded, design, ctx, session, operator, online, cart, setCart, onLogout }: Props) {
+export function SaleScreen({ lockControls, media, attempt: saved, deviceToken, onClosed, preview, covered, delivery, onSaleEnded, design, ctx, session, operator, online, cart, setCart, onLogout }: Props) {
   const device = usePdvLayout();
   const layout = preview?.device ?? device.layout;
   const orientation = preview?.device === 'tablet' ? 'portrait' : device.orientation;
@@ -544,6 +545,19 @@ export function SaleScreen({ media, attempt: saved, deviceToken, onClosed, previ
     );
     return button;
   }
+  const refreshCatalog = (
+          <button
+            className="tile"
+            aria-label="Atualizar catálogo"
+            disabled={loading}
+            onClick={() => {
+              setReload(reload + 1);
+              search('');
+            }}
+          >
+            <RefreshCw size={18} />
+          </button>
+  );
   const cashButton = !preview && deviceToken && phone && (
     <button className="tile cash-trigger" disabled={!online} onClick={openDrawer}>Caixa <kbd>F1</kbd></button>
   );
@@ -582,7 +596,7 @@ export function SaleScreen({ media, attempt: saved, deviceToken, onClosed, previ
     </>
   );
   return (
-    <section ref={root} className="sale" data-pdv-layout={layout} data-tile={design?.shape.tile} data-motion={design?.motion} data-testid="pdv-ready">
+    <section ref={root} className="sale" data-mobile={mobile || undefined} data-pdv-layout={layout} data-tile={design?.shape.tile} data-motion={design?.motion} data-testid="pdv-ready">
       {overlay && (page === 'home'
         ? <MobileHome token={deviceToken!} store={ctx.storeName} online={online}
           sale={()=>navigate('sale')} quick={()=>action('F10')}
@@ -590,8 +604,8 @@ export function SaleScreen({ media, attempt: saved, deviceToken, onClosed, previ
         : <QuickProduct tenant={ctx.tenantId} back={()=>navigate(origin)}
           add={(p,n)=>{insert(p,n);navigate('sale')}}/>)}
       {phone && !overlay && <header className="phone-steps">
-        {mobile && !viewingCart && <MobileTitle count={count} back={()=>{closeCamera();navigate('home')}} cart={()=>setStep('Carrinho')}/>}
-        <button className="tile" aria-label="Menu" onClick={() => { closeCamera(); menu.current?.showModal(); }}><Menu /></button>
+        {mobile && !viewingCart && <MobileTitle menu={()=>{closeCamera();menu.current?.showModal()}} count={count} back={()=>{closeCamera();navigate('home')}} cart={()=>setStep('Carrinho')}/>}
+        {(!mobile || viewingCart) && <button className="tile" aria-label="Menu" onClick={() => { closeCamera(); menu.current?.showModal(); }}><Menu /></button>}
         {(!mobile || viewingCart) && <span>{viewingCart ? '2 · Carrinho' : '1 · Produtos'} / 3</span>}
         {viewingCart && <button className="tile" onClick={() => setStep(transition(step, 'back', cart.lines.length))}>Voltar</button>}
       </header>}
@@ -610,7 +624,7 @@ export function SaleScreen({ media, attempt: saved, deviceToken, onClosed, previ
         <div className="flex gap-2">
           {layout === 'desktop' && cashButton}
           <label className="reference">
-            <ScanBarcode />
+            {mobile ? <Search/> : <ScanBarcode />}
             <input
               ref={input}
               aria-label="Referência + Enter"
@@ -622,18 +636,8 @@ export function SaleScreen({ media, attempt: saved, deviceToken, onClosed, previ
           </label>
           {!preview && layout !== 'desktop' && <button className="tile" aria-label="Câmera"
             title="Câmera" aria-pressed={camera} disabled={loading || !online}
-            onClick={() => setCamera(!camera)}><Camera /></button>}
-          <button
-            className="tile"
-            aria-label="Atualizar catálogo"
-            disabled={loading}
-            onClick={() => {
-              setReload(reload + 1);
-              search('');
-            }}
-          >
-            <RefreshCw size={18} />
-          </button>
+            onClick={() => setCamera(!camera)}>{mobile ? <ScanBarcode/> : <Camera />}</button>}
+          {!mobile && refreshCatalog}
         </div>
         {camera && online && !checkingOut && !panel && !covered && layout !== 'desktop' &&
           <CameraPanel close={closeCamera} read={readCode} />}
@@ -798,14 +802,16 @@ export function SaleScreen({ media, attempt: saved, deviceToken, onClosed, previ
         <dialog ref={menu} className="sale-dialog sale-menu" aria-label="Menu da venda"
           onClick={e => { if ((e.target as Element).closest('button')) menu.current?.close(); }}>
           <button className="tile">Fechar menu</button>
+          {lockControls}
+          {mobile && refreshCatalog}
           {actions}
         </dialog>
       ) : actions}
       {!phone && status}
       {mobile && !overlay && !viewingCart ? <footer className="dc-bottom">
-        <div className="dc-pair"><button className="dc-gold" onClick={()=>action('F10')}>⚡ Produto Rápido<small>Venda sem cadastro</small></button>
-        <button className="dc-green" onClick={()=>action('F5')}>Finalizar →</button></div>
-        <button className="phone-total" onClick={()=>setStep('Carrinho')}><span>🛒 <i>{count}</i> {count} {count===1?'item':'itens'}</span><span>Ver carrinho</span><span>Total <strong>{money(total)}</strong></span></button>
+        <div className="dc-pair"><button className="dc-gold" onClick={()=>action('F10')}><Zap/><span>Produto Rápido<small>(Venda sem cadastro)</small></span></button>
+        <button className="dc-green" onClick={()=>action('F5')}>Finalizar <ChevronRight/></button></div>
+        <button className="phone-total" onClick={()=>setStep('Carrinho')}><span><ShoppingCart size={34}/><i>{count}</i></span><span>{count} {count===1?'item':'itens'}<strong>Total: {money(total)}</strong></span><span className="sr-only">Ver carrinho</span></button>
       </footer> : phone && !overlay && <footer className="phone-total">
         <div><small>{cart.lines.length} {cart.lines.length === 1 ? 'item' : 'itens'} · Total</small>
           <strong>{money(total)}</strong></div>

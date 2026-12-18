@@ -39,7 +39,7 @@ export function ProductGrid({ products, cursor, choose, money }: Props) {
           aria-pressed={cursor === i} onClick={() => choose(p)}>
           <ProductPhoto product={p} badge={<StockBadge product={p} />} />
           <span className="sale-product-name">{p.name}</span>
-          <strong>{money(p.priceCents)}<span>/{p.unit}</span></strong>
+          <strong>{money(p.priceCents)}<span data-unit={p.unit}>/{p.unit}</span></strong>
           <small>{p.sku || p.codes[0]}</small>
         </button>
       ))}
