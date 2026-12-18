@@ -446,7 +446,7 @@ export function TemplateGallery({
       )}
       {active && preview && (!onPreviewChange || window.innerWidth < 900) && (
         <ThemeDialog title="Veja na sua loja" onClose={() => { setPreview(null); onPreviewChange?.(null); }}>
-          <div className="mx-auto max-w-sm space-y-4">
+          <div className="store-model-preview mx-auto max-w-sm space-y-4">
             <div>
               <span className="template-badge">Em prévia</span>
               <h3 className="mt-2 font-bold text-slate-900">{preview.name}</h3>

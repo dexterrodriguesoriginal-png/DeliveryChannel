@@ -630,3 +630,20 @@
 .replica-navbar {
   display: flex; align-items: center; justify-content: space-around; padding: 0 56px;
 }
+
+.theme-dialog:has(.store-model-preview) {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - 56px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  margin-top: env(safe-area-inset-top);
+}
+.theme-dialog:has(.store-model-preview) > header { flex: none; }
+.theme-dialog > div:has(.store-model-preview) {
+  min-height: 0;
+  overflow-y: auto;
+  padding-bottom: max(16px, env(safe-area-inset-bottom));
+}
+.store-model-preview .menu-design-catalog-preview {
+  height: clamp(280px, 100dvh - 330px, 600px);
+  overflow: auto;
+}
