@@ -86,7 +86,7 @@ async function unlock() {
   type(await screen.findByLabelText('PIN'), '1234');
   click('Desbloquear');
   await screen.findByTestId('pdv-ready');
-  const start = screen.queryByText('Nova Venda PDV');
+  const start = screen.queryByText('Nova Venda (PDV)');
   if (start && start.tagName === 'BUTTON') fireEvent.click(start);
   await screen.findByLabelText('Referência + Enter');
   await waitFor(() => expect(screen.queryByLabelText('Carregando produtos')).toBeNull());
@@ -919,9 +919,14 @@ it('abre o início em Solo e leva uma sugestão até o carrinho sem criar produt
   render(<PdvShell api={{ ...api, currentOperator: async () => null, soloOwner: async () => operator }} />);
   await screen.findByText('Resumo do Dia');
   expect(screen.queryByText('Quem vai operar?')).toBeNull();
-  click('Nova Venda PDV');
+  expect(screen.getByRole('navigation').querySelector('[aria-current]')?.textContent).toContain('PDV');
+  fireEvent.click(screen.getByLabelText('Perfil do operador'));
+  expect(screen.getByText('Bloquear')).toBeTruthy();
+  expect(screen.getByLabelText('Atualizar catálogo')).toBeTruthy();
+  click('Fechar menu');
+  click('Nova Venda (PDV)');
   expect(screen.getByPlaceholderText('Buscar produto ou código')).toBeTruthy();
-  click('⚡ Produto Rápido');
+  click('Produto Rápido');
   click('Bala');
   click('+');
   click('+ Adicionar à venda');
