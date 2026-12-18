@@ -265,3 +265,43 @@
   background: #087847;
   color: white;
 }
+.sale .dc-banner small,
+.sale .dc-bottom small {
+  color: inherit;
+}
+.dc-home header div + div button:first-of-type {
+  margin-left: 0;
+}
+.dc-home header button,
+.phone-steps button,
+.dc-quick header button {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+.dc-home header {
+  padding-block: 6px;
+}
+.dc-home header div + div {
+  margin-top: 0;
+}
+.dc-home main .dc-grid button {
+  min-height: 82px;
+}
+.dc-home nav button {
+  font-size: 14px;
+}
+.dc-home header div:first-child {
+  gap: 3px;
+}
+.sale .dc-quick form .dc-row {
+  gap: 3px;
+}
+.sale .dc-quick form .dc-row button {
+  min-width: 0;
+}
+.sale .dc-quick header,
+.sale .phone-steps {
+  padding: 6px;
+  gap: 5px;
+}

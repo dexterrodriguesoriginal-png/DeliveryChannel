@@ -61,3 +61,12 @@ it('keeps the desktop device within the visible height and remeasures across the
   act(() => window.dispatchEvent(new Event('resize')));
   expect(Number(ui.getByTestId('scaled-preview').dataset.scale)).toBeCloseTo(600 / 860);
 });
+
+it.each([375,820,1024])('mantém a barra inferior dentro da prévia do modal a %spx', width => {
+  vi.stubGlobal('innerWidth',width);
+  vi.spyOn(HTMLElement.prototype,'clientWidth','get').mockReturnValue(330);
+  vi.spyOn(HTMLElement.prototype,'clientHeight','get').mockReturnValue(410);
+  vi.spyOn(HTMLElement.prototype,'getBoundingClientRect').mockReturnValue({top:1200} as DOMRect);
+  const ui=render(<div className="store-model-preview"><ScaledPreview width={390} height={844}><footer>Barra</footer></ScaledPreview><button>Usar modelo</button></div>);
+  expect(Number(ui.getByTestId('scaled-preview').dataset.scale)).toBeCloseTo(410/844);
+});
