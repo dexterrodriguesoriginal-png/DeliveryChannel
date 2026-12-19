@@ -85,6 +85,9 @@ const scan = (text: string) => {
 async function unlock() {
   type(await screen.findByLabelText('PIN'), '1234');
   click('Desbloquear');
+  await screen.findByTestId('pdv-ready');
+  const start = screen.queryByText('Nova Venda (PDV)');
+  if (start && start.tagName === 'BUTTON') fireEvent.click(start);
   await screen.findByLabelText('Referência + Enter');
   await waitFor(() => expect(screen.queryByLabelText('Carregando produtos')).toBeNull());
 }
@@ -909,4 +912,32 @@ it.each(Object.entries(models))('%s alterna F9 e recebe leitura completa do prot
   });
   expect(setCart.mock.calls.at(-1)?.[0].lines[0].product.id).toBe('m');
   buffer.dispose();
+});
+
+it('abre o início em Solo e leva uma sugestão até o carrinho sem criar produto', async () => {
+  viewport(390);
+  render(<PdvShell api={{ ...api, currentOperator: async () => null, soloOwner: async () => operator }} />);
+  await screen.findByText('Resumo do Dia');
+  expect(screen.queryByText('Quem vai operar?')).toBeNull();
+  expect(screen.getByRole('navigation').querySelector('[aria-current]')?.textContent).toContain('PDV');
+  fireEvent.click(screen.getByLabelText('Perfil do operador'));
+  expect(screen.getByText('Bloquear')).toBeTruthy();
+  expect(screen.getByLabelText('Atualizar catálogo')).toBeTruthy();
+  click('Fechar menu');
+  click('Nova Venda (PDV)');
+  expect(screen.getByPlaceholderText('Buscar produto ou código')).toBeTruthy();
+  click('Produto Rápido');
+  click('Bala');
+  click('+');
+  click('+ Adicionar à venda');
+  await screen.findByText('Ver carrinho');
+  click('Ver carrinho');
+  expect(document.querySelector('.sale-line')?.textContent).toContain('Bala');
+  expect(document.querySelector('.phone-total')?.textContent).toMatch(/1,00/);
+});
+
+it('mantém a entrada de operador em Equipe', async () => {
+  render(<PdvShell api={{ ...api, currentOperator: async () => null, soloOwner: async () => null }} />);
+  await screen.findByText('Quem vai operar?');
+  expect(screen.getByText('Criar operador').getAttribute('href')).toContain('est-team');
 });
